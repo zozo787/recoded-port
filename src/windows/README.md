@@ -8,8 +8,8 @@ From the root of the repository, after the preparation in
 the [main README](../../README.md):
 
 ```sh
-cmake -G Ninja -B build
-cmake --build build --target windows
+cmake --preset recoded
+cmake --build --preset windows
 ```
 
 This makes `build/Recoded-windows.zip`, with one program and its notice in

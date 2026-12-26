@@ -5,7 +5,7 @@
 #
 # "mac" and "windows" make build/Recoded-mac.zip and build/Recoded-windows.zip.
 # Both are compiled with zig, so that either can be made on any system
-# (cmake/zig.cmake). Without a target, Linux gets the programs for tests.
+# (cmake/zig.cmake). CMakePresets.json has the same for editors. Without a target, Linux gets the programs for tests.
 #
 # The game's sources go through tools/wasm_build.py first, which writes them as
 # C for 64-bit machines (docs/HOW_IT_WORKS.md). That is done again when the
@@ -13,6 +13,9 @@
 # for changes made in build/game.
 cmake_minimum_required(VERSION 3.20...3.28)
 
+if(CMAKE_HOST_WIN32)
+    message(FATAL_ERROR "On Windows, the build is made in Ubuntu, with WSL: see README.md")
+endif()
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "")
 endif()
@@ -50,7 +53,8 @@ if(RECODED_CONVERT)
                            /opt/homebrew/opt/llvm@18/bin /opt/homebrew/opt/lld@18/bin
                            /usr/local/opt/llvm@18/bin /usr/local/opt/lld@18/bin)
         if(NOT ${name})
-            message(FATAL_ERROR "${program} is needed (clang, lld and llvm 18, binaryen): see README.md")
+            message(FATAL_ERROR "${program} is needed. On Ubuntu:\n  sudo apt install clang lld llvm wabt binaryen python3-venv\n"
+                                "On a Mac:\n  brew install llvm@18 lld@18 binaryen")
         endif()
         get_filename_component(folder "${${name}}" DIRECTORY)
         list(APPEND folders "--path=${folder}")
@@ -184,7 +188,7 @@ foreach(system macos-arm64 macos-x86_64 windows-x86_64)
     add_custom_target(${system}
         COMMAND "${CMAKE_COMMAND}" -G "${generator}" -S "${CMAKE_SOURCE_DIR}" -B "${folder}"
                 "-DCMAKE_TOOLCHAIN_FILE=${CMAKE_SOURCE_DIR}/cmake/zig.cmake" "-DRECODED_SYSTEM=${system}"
-                "-DRECODED_ZIG=$<$<BOOL:${RECODED_ZIG}>:${RECODED_ZIG}>" "-DPython3_EXECUTABLE=${Python3_EXECUTABLE}"
+                "-DRECODED_ZIG=${RECODED_ZIG}" "-DPython3_EXECUTABLE=${Python3_EXECUTABLE}"
                 -DRECODED_CONVERT=OFF -DCMAKE_BUILD_TYPE=Release
         COMMAND "${CMAKE_COMMAND}" --build "${folder}" --parallel ${processors}
         USES_TERMINAL VERBATIM COMMENT "Building for ${system}")

@@ -1,0 +1,7 @@
+{
+  "cmake.useCMakePresets": "always",
+  "cmake.configureOnOpen": false,
+  "files.watcherExclude": { "build/**": true, "decomp/**": true },
+  "search.exclude": { "build/**": true, "decomp/**": true },
+  "C_Cpp.files.exclude": { "build/**": true, "decomp/**": true }
+}

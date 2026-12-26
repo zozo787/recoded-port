@@ -1,0 +1,28 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "recoded",
+      "displayName": "Re:coded",
+      "description": "The Mac and Windows applications, from any system",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "both", "displayName": "Mac and Windows", "configurePreset": "recoded", "targets": ["mac", "windows"] },
+    { "name": "mac", "displayName": "Mac", "configurePreset": "recoded", "targets": ["mac"] },
+    { "name": "windows", "displayName": "Windows", "configurePreset": "recoded", "targets": ["windows"] },
+    {
+      "name": "linux",
+      "displayName": "Linux, for tests",
+      "configurePreset": "recoded",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }
+    }
+  ],
+  "testPresets": [
+    { "name": "controls", "displayName": "Controls", "configurePreset": "recoded", "output": { "outputOnFailure": true } }
+  ]
+}

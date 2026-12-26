@@ -47,32 +47,38 @@ picture is the DS's.
 
 ## Build and play
 
-The build is made with [CMake](https://cmake.org) and needs Python 3, clang, lld
-and llvm 18, wabt, binaryen and zig. On Ubuntu 24.04:
+The build is made with [CMake](https://cmake.org), and makes the Mac and the
+Windows application from the same system. What it needs, on Ubuntu 24.04:
 
 ```sh
 sudo apt install cmake ninja-build clang lld llvm wabt binaryen python3-venv
-python3 -m venv build/python
-. build/python/bin/activate
-pip install ziglang pillow
 ```
 
-Then, for the Mac, for Windows or for both, whatever the system it is built on:
+On a Mac (it should do the same there, but nobody has tried yet):
 
 ```sh
-cmake -G Ninja -B build
-cmake --build build --target mac windows
+brew install cmake ninja llvm@18 lld@18 binaryen
 ```
 
-The first time, this downloads the decompilation and compiles all of it, which
+On Windows, install Ubuntu with
+[WSL](https://learn.microsoft.com/windows/wsl/install), and work in it.
+
+**With VS Code:** open the folder of the repository, then Terminal > Run Build
+Task. This builds both; Terminal > Run Task has each alone. The extensions it
+proposes, CMake Tools and C/C++, give the same in the status bar. On Windows,
+open the folder from Ubuntu first, with the extension WSL.
+
+**In a terminal:**
+
+```sh
+cmake --preset recoded
+cmake --build --preset both     # or mac, or windows
+```
+
+The first time, this downloads the decompilation and what else is missing (zig,
+and wabt 1.0.34 when the system has another), then compiles the whole game: it
 takes several minutes. How to start the result: [Mac](src/mac/README.md),
 [Windows](src/windows/README.md).
-
-CMake compiles wabt 1.0.34 itself where the system has another version.
-
-Built and tested on Linux so far. On a Mac, the same should do with
-`brew install cmake ninja llvm@18 lld@18 binaryen`, but nobody has tried yet. On
-Windows, use Ubuntu in [WSL](https://learn.microsoft.com/windows/wsl/install).
 
 ## Where the game's code is
 
@@ -91,7 +97,7 @@ applied to the copy.
 | [`src/windows/`](src/windows/README.md) | Only what Windows needs |
 | `decomp/` | The decompilation (submodule) |
 | [`patches/`](patches/README.md) | What this port corrects in the game's sources |
-| `CMakeLists.txt`, `cmake/` | The build |
+| `CMakeLists.txt`, `CMakePresets.json`, `cmake/` | The build |
 | `tools/`, `tests/` | The conversion of the game's sources, and checks |
 | `docs/` | [How it works](docs/HOW_IT_WORKS.md), [testing](docs/TESTING.md) |
 

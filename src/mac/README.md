@@ -8,8 +8,8 @@ From the root of the repository, after the preparation in
 the [main README](../../README.md):
 
 ```sh
-cmake -G Ninja -B build
-cmake --build build --target mac
+cmake --preset recoded
+cmake --build --preset mac
 ```
 
 This makes `build/Recoded-mac.zip`, with one application for both

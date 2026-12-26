@@ -1,0 +1,35 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Prepare the build",
+      "type": "shell",
+      "command": "cmake --preset recoded",
+      "problemMatcher": []
+    },
+    {
+      "label": "Build Mac and Windows",
+      "type": "shell",
+      "command": "cmake --build --preset both",
+      "dependsOn": "Prepare the build",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "Build Mac",
+      "type": "shell",
+      "command": "cmake --build --preset mac",
+      "dependsOn": "Prepare the build",
+      "group": "build",
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "Build Windows",
+      "type": "shell",
+      "command": "cmake --build --preset windows",
+      "dependsOn": "Prepare the build",
+      "group": "build",
+      "problemMatcher": ["$gcc"]
+    }
+  ]
+}
