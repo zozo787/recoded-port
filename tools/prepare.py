@@ -50,7 +50,7 @@ def digest(paths, folder):
 
 def marked(path):
     """A file of the decompilation as it is before the patches."""
-    data = path.read_bytes()
+    data = path.read_bytes().replace(b"\r\n", b"\n")  # git may have written them so on Windows
     if path.suffix not in SOURCES:
         return data
     text, n = hardware.mark(path.relative_to(DECOMP).as_posix(), data.decode("utf-8", "surrogateescape"))

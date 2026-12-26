@@ -102,7 +102,7 @@ applied to the copy.
 | `docs/` | [How it works](docs/HOW_IT_WORKS.md), [testing](docs/TESTING.md) |
 
 A change to one application is made in the other too: both have the same
-version number, options and commands.
+version number, options and commands. To take part: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Rules
 
