@@ -7,7 +7,7 @@ screenshot, dump and save, under `build/`, which git ignores.
 
 ```sh
 python3 tools/build.py linux             # the native program
-build/common/linux/kh_eu_headless <rom.nds>
+build/native/linux/kh_eu_headless <rom.nds>
 python3 tools/host_build.py              # the 32-bit one, which needs lib32gcc-13-dev
 build/host32/kh_eu.elf <rom.nds>
 ```

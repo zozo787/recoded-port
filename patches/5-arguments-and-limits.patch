@@ -42,7 +42,7 @@ diff --git a/eu/src/overlays/ov059/calls/UpdateGlobalActorGaugePanel.c b/eu/src/
 diff --git a/src/arm9/audio/StopSeqArcOrDefault_0204d960.c b/src/arm9/audio/StopSeqArcOrDefault_0204d960.c
 --- a/src/arm9/audio/StopSeqArcOrDefault_0204d960.c
 +++ b/src/arm9/audio/StopSeqArcOrDefault_0204d960.c
-@@ -3,5 +3,13 @@
+@@ -3,6 +3,15 @@
  extern u8 *g_soundWork_0206084c;
 +#if defined(__MWERKS__)
  extern void func_0201d53c(int seqArcNo);
@@ -52,11 +52,13 @@ diff --git a/src/arm9/audio/StopSeqArcOrDefault_0204d960.c b/src/arm9/audio/Stop
  
 +#if defined(__MWERKS__)
  void StopSeqArcOrDefault_0204d960(int seqArcNo)
+ {
 +#else /* the other two stay in their registers on the DS */
 +void StopSeqArcOrDefault_0204d960(int seqArcNo, int index, int fadeFrame)
++{
 +#endif
- {
-@@ -10,3 +18,7 @@ void StopSeqArcOrDefault_0204d960(int seqArcNo)
+     if (seqArcNo == 0) {
+@@ -10,3 +19,7 @@ void StopSeqArcOrDefault_0204d960(int seqArcNo)
      }
 +#if defined(__MWERKS__)
      func_0201d53c(seqArcNo);
@@ -117,8 +119,8 @@ diff --git a/src/arm9/shared_engine/func_020367b0.c b/src/arm9/shared_engine/fun
 @@ -5 +6,8 @@ int func_020367b0(int arg0) {
  }
 +#else
-+/* Host: on the DS the node arrives in r1 and reaches func_0202fdb8 untouched;
-+   here it has to be passed on. */
++/* The node arrives in r1 and reaches func_0202fdb8 untouched
++   on the DS; elsewhere it has to be passed on. */
 +int func_020367b0(int arg0, int arg1) {
 +    return func_0202fdb8(arg0 + 0x10, arg1);
 +}
@@ -133,8 +135,8 @@ diff --git a/src/arm9/shared_engine/func_020367c0.c b/src/arm9/shared_engine/fun
 @@ -5 +6,8 @@ int func_020367c0(int arg0) {
  }
 +#else
-+/* Host: on the DS the node arrives in r1 and reaches func_0202fdcc untouched;
-+   here it has to be passed on. */
++/* The node arrives in r1 and reaches func_0202fdcc untouched
++   on the DS; elsewhere it has to be passed on. */
 +int func_020367c0(int arg0, int arg1) {
 +    return func_0202fdcc(arg0 + 0x10, arg1);
 +}
@@ -202,56 +204,6 @@ diff --git a/src/ov001/shared_engine/SpawnStageObjectActor_02096ae0.c b/src/ov00
 +        request->row = GetStageRowIndex_0209c228(assignRow);
 +#endif
      }
-diff --git a/src/ov001/shared_engine/func_ov001_02069464.c b/src/ov001/shared_engine/func_ov001_02069464.c
---- a/src/ov001/shared_engine/func_ov001_02069464.c
-+++ b/src/ov001/shared_engine/func_ov001_02069464.c
-@@ -3,2 +3,6 @@
- extern u8 func_ov001_02068dcc(u32 mask);
-+#if !defined(__MWERKS__)
-+extern int PollTimerTask_02069400();
-+extern int func_ov001_02069434();
-+#endif
- 
-@@ -12,6 +16,14 @@ BOOL func_ov001_02069464(u32 *slot)
-             *(u8 *)((int)slot + 0x11) = result;
-+#if defined(__MWERKS__)
-             *slot = 0x2069401;
-+#else
-+            *slot = (u32)PollTimerTask_02069400;
-+#endif
-             return 0;
-         }
-+#if defined(__MWERKS__)
-         *slot = 0x2069435;
-+#else
-+        *slot = (u32)func_ov001_02069434;
-+#endif
-     }
-diff --git a/src/ov001/shared_engine/func_ov001_02069de0.c b/src/ov001/shared_engine/func_ov001_02069de0.c
---- a/src/ov001/shared_engine/func_ov001_02069de0.c
-+++ b/src/ov001/shared_engine/func_ov001_02069de0.c
-@@ -4,2 +4,6 @@ extern int func_02021e44(u32 str);
- extern void func_01ff89a8(u32 src, void *dest, int len);
-+#if !defined(__MWERKS__)
-+extern int OpenNamedSessionArchive(int context);
-+extern int OpenDefaultSessionArchive(int context);
-+#endif
- 
-@@ -15,6 +19,14 @@ void func_ov001_02069de0(u32 *slot, int source, int isSecondary)
-     if (isSecondary != 0) {
-+#if defined(__MWERKS__)
-         *slot = 0x2069dcd;
-+#else
-+        *slot = (u32)OpenNamedSessionArchive;
-+#endif
-         return;
-     }
-+#if defined(__MWERKS__)
-     *slot = 0x2069dbd;
-+#else
-+    *slot = (u32)OpenDefaultSessionArchive;
-+#endif
-     return;
 diff --git a/src/ov002/unclassified_helpers/DispatchContextCommand_02066c78.c b/src/ov002/unclassified_helpers/DispatchContextCommand_02066c78.c
 --- a/src/ov002/unclassified_helpers/DispatchContextCommand_02066c78.c
 +++ b/src/ov002/unclassified_helpers/DispatchContextCommand_02066c78.c
@@ -271,23 +223,6 @@ diff --git a/src/ov002/unclassified_helpers/DispatchContextCommand_02066c78.c b/
 +            LoadStoredPlayerCard_020671f4(buffer, value);
 +#endif
              break;
-diff --git a/src/ov015/reviewed_helpers/func_ov015_02074d00.c b/src/ov015/reviewed_helpers/func_ov015_02074d00.c
---- a/src/ov015/reviewed_helpers/func_ov015_02074d00.c
-+++ b/src/ov015/reviewed_helpers/func_ov015_02074d00.c
-@@ -6,2 +6,5 @@ extern unsigned int func_ov015_020737c4();
- extern unsigned int func_ov015_020737d4();
-+#if !defined(__MWERKS__)
-+static u8 sWirelessWork[0xf00] __attribute__((aligned(32)));
-+#endif
- 
-@@ -11,3 +14,7 @@ unsigned int func_ov015_02074d00(void) {
-   func_ov015_020737c4(3);
-+#if defined(__MWERKS__)
-   result = FS_ReadFile_0201169c(0x20803e0,func_ov015_02074d44,(void *)0x2);
-+#else
-+  result = FS_ReadFile_0201169c(sWirelessWork,func_ov015_02074d44,(void *)0x2);
-+#endif
-   if (result != (void *)0x2) {
 diff --git a/src/ov015/wireless/advance_wireless_task_step_020737f0.c b/src/ov015/wireless/advance_wireless_task_step_020737f0.c
 --- a/src/ov015/wireless/advance_wireless_task_step_020737f0.c
 +++ b/src/ov015/wireless/advance_wireless_task_step_020737f0.c
@@ -390,9 +325,10 @@ diff --git a/src/ov040/unclassified_helpers/ShutdownScreenWork_020bd990.c b/src/
 +extern int func_ov001_02087214(int index);
 +#endif
  extern void func_ov019_020a3640(void *self);
-@@ -42,3 +46,7 @@ void ShutdownScreenWork_020bd990(void) {
-         func_ov035_020bafb4();
+@@ -41,4 +45,8 @@ void ShutdownScreenWork_020bd990(void) {
+     if (func_ov035_020bafb4() >= 0) {
 +#if defined(__MWERKS__)
+         func_ov035_020bafb4();
          func_ov019_020a3640(func_ov001_02087214());
 +#else /* the index is still in r0 on the DS */
 +        func_ov019_020a3640(func_ov001_02087214(func_ov035_020bafb4()));

@@ -7,11 +7,11 @@ is kept for the DS (`#if defined(__MWERKS__)`).
 
 | Patch | Files | What it is for |
 |---|---:|---|
-| `1-compiler` | 16 | What only the DS's compiler accepts: addresses of temporary values, casts on the left of an assignment, one ARM instruction. |
+| `1-compiler` | 17 | What only the DS's compiler accepts: addresses of temporary values, casts on the left of an assignment, one ARM instruction. |
 | `2-bit-fields` | 36 | Where a structure goes on after bit-fields: the DS's compiler leaves more room. |
 | `3-variable-arguments` | 29 | Functions with a variable number of arguments, which the game reads straight from the DS's stack. |
-| `4-shared-addresses` | 20 | On the DS, parts of the game that are never loaded together share addresses. The sources sometimes name the wrong one, or take a number for an address. |
-| `5-arguments-and-limits` | 23 | Arguments and results that only happen to be in the right register on the DS, and places where the game reads or writes just beyond a variable. |
+| `4-shared-addresses` | 24 | On the DS, parts of the game that are never loaded together share addresses. The sources sometimes name the wrong one, or take a number for an address. |
+| `5-arguments-and-limits` | 20 | Arguments and results that only happen to be in the right register on the DS, and places where the game reads or writes just beyond a variable. |
 | `6-wide-view-and-60-fps` | 4 | The game's tests of what is in view, which take in more for 16:9 and 60 FPS. |
 
 They are applied in this order by `tools/prepare.py`, to a copy of the sources in

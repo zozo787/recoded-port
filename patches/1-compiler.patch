@@ -11,6 +11,12 @@ diff --git a/eu/libs/nns/g2d/include/g2d_charcanvas_internal.h b/eu/libs/nns/g2d
 +    leadingZeros = value ? __builtin_clz(value) : 32;
 +#endif
      return 31 - leadingZeros;
+diff --git a/eu/src/calls/InitVBlankInterrupt.c b/eu/src/calls/InitVBlankInterrupt.c
+--- a/eu/src/calls/InitVBlankInterrupt.c
++++ b/eu/src/calls/InitVBlankInterrupt.c
+@@ -1 +1,2 @@
++#define OSi_VBlankInterruptHandler_01ff8000 OSi_VBlankInterruptHandler
+ #define InitVBlankInterrupt_020010cc InitVBlankInterrupt
 diff --git a/eu/src/calls/SweepSphereAgainstCylinder.c b/eu/src/calls/SweepSphereAgainstCylinder.c
 --- a/eu/src/calls/SweepSphereAgainstCylinder.c
 +++ b/eu/src/calls/SweepSphereAgainstCylinder.c
@@ -19,8 +25,8 @@ diff --git a/eu/src/calls/SweepSphereAgainstCylinder.c b/eu/src/calls/SweepSpher
 +#if defined(__MWERKS__)
          path.end = VecSum(&path.end, &Negated(velocity));
 +#else
-+        VecFx32 kh_rvalue0 = Negated(velocity);
-+        path.end = VecSum(&path.end, &kh_rvalue0);
++        VecFx32 rvalue0 = Negated(velocity);
++        path.end = VecSum(&path.end, &rvalue0);
 +#endif
          pathShape.data = &path;
 diff --git a/eu/src/overlays/ov015/calls/WH_StateInStartScan.c b/eu/src/overlays/ov015/calls/WH_StateInStartScan.c
@@ -54,7 +60,7 @@ diff --git a/src/arm9/graphics/InitVBlankInterrupt_020010cc.c b/src/arm9/graphic
  extern int GX_VBlankIntr(int enable);
 +#if !defined(__MWERKS__)
 +/* The ITCM routine at 0x01FF8000, which the DS code names by address. */
-+extern void OSi_VBlankInterruptHandler(void);
++extern void OSi_VBlankInterruptHandler_01ff8000(void);
 +#endif
  
 @@ -10,3 +14,7 @@ void InitVBlankInterrupt_020010cc(void) {
@@ -62,7 +68,7 @@ diff --git a/src/arm9/graphics/InitVBlankInterrupt_020010cc.c b/src/arm9/graphic
 +#if defined(__MWERKS__)
      OS_SetIrqFunction(1, (void *)0x1ff8000);
 +#else
-+    OS_SetIrqFunction(1, (void *)OSi_VBlankInterruptHandler);
++    OS_SetIrqFunction(1, (void *)OSi_VBlankInterruptHandler_01ff8000);
 +#endif
      OS_EnableIrqMask(1);
 diff --git a/src/arm9/library_msl_c/strcmp_02021fa8.c b/src/arm9/library_msl_c/strcmp_02021fa8.c
@@ -176,8 +182,8 @@ diff --git a/src/arm9/spatial_queries/SweepCylinderAgainstCylinder_020449b4.c b/
 +#if defined(__MWERKS__)
          GetUnitRejectionFromAxis_0204aea8(&axis, &delta, &Normalized(&halfA));
 +#else
-+        VecFx32 kh_rvalue0 = Normalized(&halfA);
-+        GetUnitRejectionFromAxis_0204aea8(&axis, &delta, &kh_rvalue0);
++        VecFx32 rvalue0 = Normalized(&halfA);
++        GetUnitRejectionFromAxis_0204aea8(&axis, &delta, &rvalue0);
 +#endif
          VEC_NormalizeUnchecked_01ff9f88(&axis, &axis);
 @@ -259,5 +264,16 @@ BOOL SweepCylinderAgainstCylinder_020449b4(CylinderShapeRef *refA, CylinderShape
@@ -185,16 +191,16 @@ diff --git a/src/arm9/spatial_queries/SweepCylinderAgainstCylinder_020449b4.c b/
 +#if defined(__MWERKS__)
                  const VecFx32 *nearEnd = &VecAdd(&delta, &Negated(*otherHalf));
 +#else
-+                VecFx32 kh_rvalue1 = Negated(*otherHalf);
-+                VecFx32 kh_rvalue2 = VecAdd(&delta, &kh_rvalue1);
-+                const VecFx32 *nearEnd = &kh_rvalue2;
++                VecFx32 rvalue1 = Negated(*otherHalf);
++                VecFx32 rvalue2 = VecAdd(&delta, &rvalue1);
++                const VecFx32 *nearEnd = &rvalue2;
 +#endif
                  VecFx32 rejA = RejectFromAxis(nearEnd, axisI, VEC_DotProduct_01ff9e6c(nearEnd, axisI));
 +#if defined(__MWERKS__)
                  const VecFx32 *farEnd = &VecAdd(&delta, otherHalf);
 +#else
-+                VecFx32 kh_rvalue3 = VecAdd(&delta, otherHalf);
-+                const VecFx32 *farEnd = &kh_rvalue3;
++                VecFx32 rvalue3 = VecAdd(&delta, otherHalf);
++                const VecFx32 *farEnd = &rvalue3;
 +#endif
                  VecFx32 rejB = RejectFromAxis(farEnd, axisI, VEC_DotProduct_01ff9e6c(farEnd, axisI));
 @@ -270,3 +286,8 @@ BOOL SweepCylinderAgainstCylinder_020449b4(CylinderShapeRef *refA, CylinderShape
@@ -202,8 +208,8 @@ diff --git a/src/arm9/spatial_queries/SweepCylinderAgainstCylinder_020449b4.c b/
 +#if defined(__MWERKS__)
                  const VecFx32 *unitSide = &Normalized(&side);
 +#else
-+                VecFx32 kh_rvalue4 = Normalized(&side);
-+                const VecFx32 *unitSide = &kh_rvalue4;
++                VecFx32 rvalue4 = Normalized(&side);
++                const VecFx32 *unitSide = &rvalue4;
 +#endif
                  VecFx32 normal = *unitSide;
 diff --git a/src/arm9/spatial_queries/SweepSphereAgainstPolygon_02042f54.c b/src/arm9/spatial_queries/SweepSphereAgainstPolygon_02042f54.c
@@ -214,8 +220,8 @@ diff --git a/src/arm9/spatial_queries/SweepSphereAgainstPolygon_02042f54.c b/src
 +#if defined(__MWERKS__)
      dirRef = &NormalizedDirection(velocity, verticalOnly);
 +#else
-+    VecFx32 kh_rvalue0 = NormalizedDirection(velocity, verticalOnly);
-+    dirRef = &kh_rvalue0;
++    VecFx32 rvalue0 = NormalizedDirection(velocity, verticalOnly);
++    dirRef = &rvalue0;
 +#endif
      dir = *dirRef;
 diff --git a/src/arm9/spatial_queries/TestBoxAgainstCylinder_0203b704.c b/src/arm9/spatial_queries/TestBoxAgainstCylinder_0203b704.c
@@ -226,14 +232,14 @@ diff --git a/src/arm9/spatial_queries/TestBoxAgainstCylinder_0203b704.c b/src/ar
 +#if defined(__MWERKS__)
                  VecFx32 toStart = func_0204bc78(&SubtractVec(&edgePoint, &cylinder->start), &box->axes[k], flatAxis);
 +#else
-+                VecFx32 kh_rvalue0 = SubtractVec(&edgePoint, &cylinder->start);
-+                VecFx32 toStart = func_0204bc78(&kh_rvalue0, &box->axes[k], flatAxis);
++                VecFx32 rvalue0 = SubtractVec(&edgePoint, &cylinder->start);
++                VecFx32 toStart = func_0204bc78(&rvalue0, &box->axes[k], flatAxis);
 +#endif
 +#if defined(__MWERKS__)
                  VecFx32 toEnd = func_0204bc78(&SubtractVec(&edgePoint, &cylinder->end), &box->axes[k], flatAxis);
 +#else
-+                VecFx32 kh_rvalue1 = SubtractVec(&edgePoint, &cylinder->end);
-+                VecFx32 toEnd = func_0204bc78(&kh_rvalue1, &box->axes[k], flatAxis);
++                VecFx32 rvalue1 = SubtractVec(&edgePoint, &cylinder->end);
++                VecFx32 toEnd = func_0204bc78(&rvalue1, &box->axes[k], flatAxis);
 +#endif
                  s32 endSide = VEC_DotProduct_01ff9e6c(&toEnd, &axis) >= 0 ? 1 : -1;
 diff --git a/src/arm9/spatial_queries/TestCylinderAgainstPolygon_0203c6bc.c b/src/arm9/spatial_queries/TestCylinderAgainstPolygon_0203c6bc.c
@@ -244,7 +250,7 @@ diff --git a/src/arm9/spatial_queries/TestCylinderAgainstPolygon_0203c6bc.c b/sr
 +#if defined(__MWERKS__)
                          const VecFx32 *cross = &CrossVec(&normal, &polygon->edges[i].direction);
 +#else
-+                        VecFx32 kh_rvalue0 = CrossVec(&normal, &polygon->edges[i].direction);
-+                        const VecFx32 *cross = &kh_rvalue0;
++                        VecFx32 rvalue0 = CrossVec(&normal, &polygon->edges[i].direction);
++                        const VecFx32 *cross = &rvalue0;
 +#endif
                          binormal = *cross;

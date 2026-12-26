@@ -7,7 +7,7 @@ diff --git a/eu/src/ov021/data/Rodata_ov021_020b5014.c b/eu/src/ov021/data/Rodat
  extern u8 data_ov061_020d8569[];
 +#else
 +/* The function of overlay 66, which the entry loads: on the DS it shares its
-+   address with this data of overlay 61, which the host keeps apart. */
++   address with this data of overlay 61, which other linkers keep apart. */
 +extern void CreateOv066SceneObject(void);
 +#define data_ov061_020d8569 CreateOv066SceneObject
 +#endif
@@ -19,8 +19,8 @@ diff --git a/eu/src/ov034/data/Data_ov034_020be980.c b/eu/src/ov034/data/Data_ov
  
 +#if !defined(__MWERKS__)
 +/* These four bytes are small numbers of the table, not an address: they only
-+   look like the address the symbol has on the DS, which it does not have in
-+   the host program. */
++   look like the address the symbol has on the DS, which it need not have
++   in another build. */
 +#define data_ov001_020a0101 ((u8 *)0x020A0101)
 +#endif
 +
@@ -32,8 +32,8 @@ diff --git a/eu/src/ov034/data/Data_ov034_020bfca0.c b/eu/src/ov034/data/Data_ov
  
 +#if !defined(__MWERKS__)
 +/* These four bytes are small numbers of the table, not an address: they only
-+   look like the address the symbol has on the DS, which it does not have in
-+   the host program. */
++   look like the address the symbol has on the DS, which it need not have
++   in another build. */
 +#define ScriptCmd_CreateElevatorObject ((u8 *)0x020A0605)
 +#define data_ov015_02080303 ((u8 *)0x02080303)
 +#define data_ov015_02080504 ((u8 *)0x02080504)
@@ -50,8 +50,8 @@ diff --git a/eu/src/ov034/data/Data_ov034_020c056c.c b/eu/src/ov034/data/Data_ov
  
 +#if !defined(__MWERKS__)
 +/* These four bytes are small numbers of the table, not an address: they only
-+   look like the address the symbol has on the DS, which it does not have in
-+   the host program. */
++   look like the address the symbol has on the DS, which it need not have
++   in another build. */
 +#define ScriptCmd_CreateElevatorObject ((u8 *)0x020A0605)
 +#define data_ov015_02080404 ((u8 *)0x02080404)
 +#define data_ov015_02080606 ((u8 *)0x02080606)
@@ -69,8 +69,8 @@ diff --git a/eu/src/ov039/data/Data_ov039_020be8f0.c b/eu/src/ov039/data/Data_ov
 @@ -35 +36,43 @@ void *gSecondaryMenuRegistryTail[23] = {
  };
 +#else
-+/* As gPrimaryMenuRegistryTail: on the host each descriptor is the one of
-+   the overlay the entry loads, not another overlay's at the same address. */
++/* As gPrimaryMenuRegistryTail: each descriptor is named in the overlay the
++   entry loads, not another overlay's at the same address. */
 +extern u8 gOv090SecondaryMenuDescriptor[];
 +extern u8 gOv092SecondaryMenuDescriptor[];
 +extern u8 gOv094SecondaryMenuDescriptor[];
@@ -117,13 +117,12 @@ diff --git a/eu/src/ov039/data/Data_ov039_020be950.c b/eu/src/ov039/data/Data_ov
  
 +#if defined(__MWERKS__)
  extern u8 data_ov034_020bfca0[];
-@@ -62 +63,66 @@ void *gPrimaryMenuRegistryTail[37] = {
+@@ -62 +63,65 @@ void *gPrimaryMenuRegistryTail[37] = {
  };
 +#else
-+/* The host build gives each overlay its own data, while on the DS the
-+   overlays below share addresses: each descriptor is named in the overlay
-+   the entry loads (the names above are those of another overlay at the
-+   same address, whose data the host keeps apart). */
++/* The overlays below share addresses on the DS: here each descriptor is named
++   in the overlay the entry loads. The names above are those of another overlay
++   at the same address, which is other data where overlays do not overlap. */
 +extern u8 gRootMenuDefinition[];
 +extern u8 gMatrixMenuHandlers[];
 +extern u8 gCommandMatrixMenuDescriptor[];
@@ -193,7 +192,7 @@ diff --git a/eu/src/ov051/data/Rodata_ov051_020c73f0.c b/eu/src/ov051/data/Rodat
  extern void RegisterOverlay053ActorFactory(void);
 +#else
 +/* The entry loads overlay 54 (gSelectionOverlayIds): on the DS its function
-+   shares its address with overlay 53's, which the host keeps apart. */
++   shares its address with overlay 53's, which other linkers keep apart. */
 +extern void RegisterOverlay054ActorFactory(void);
 +#define RegisterOverlay053ActorFactory RegisterOverlay054ActorFactory
 +#endif
@@ -221,6 +220,13 @@ diff --git a/eu/src/overlays/ov001/calls/FinishFadeTween.c b/eu/src/overlays/ov0
 @@ -1 +1,2 @@
 +#define StepFadeInTween_02066ce0 StepFadeInTween
  #define func_ov001_02066cb4 FinishFadeTween
+diff --git a/eu/src/overlays/ov001/calls/InitStringEventTrigger.c b/eu/src/overlays/ov001/calls/InitStringEventTrigger.c
+--- a/eu/src/overlays/ov001/calls/InitStringEventTrigger.c
++++ b/eu/src/overlays/ov001/calls/InitStringEventTrigger.c
+@@ -1 +1,3 @@
++#define OpenNamedSessionArchive_02069dcc OpenNamedSessionArchive
++#define OpenDefaultSessionArchive_02069dbc OpenDefaultSessionArchive
+ #define func_ov001_02069de0 InitStringEventTrigger
 diff --git a/eu/src/overlays/ov001/calls/LoadHudLayersAndRecordText.c b/eu/src/overlays/ov001/calls/LoadHudLayersAndRecordText.c
 --- a/eu/src/overlays/ov001/calls/LoadHudLayersAndRecordText.c
 +++ b/eu/src/overlays/ov001/calls/LoadHudLayersAndRecordText.c
@@ -240,11 +246,11 @@ diff --git a/eu/src/overlays/ov001/calls/LoadStageModels.cpp b/eu/src/overlays/o
 @@ -256,2 +256,9 @@ inline void LoadStageModels(u16 stageId, int variant, u16 parentId)
  void (*const sLoadStageModelsRef)(u16, int, u16) = LoadStageModels;
 +#if !defined(__MWERKS__)
-+/* Host: the reference above is a C++ const, local to this unit and dropped
++/* The reference above is a C++ const, local to this unit and dropped
 +   unused, and the definitions are inline: an external reference makes the
 +   compiler emit them. */
-+extern void (*const kh_LoadStageModelsRef)(u16, int, u16);
-+void (*const kh_LoadStageModelsRef)(u16, int, u16) = LoadStageModels;
++extern void (*const gLoadStageModelsRef)(u16, int, u16);
++void (*const gLoadStageModelsRef)(u16, int, u16) = LoadStageModels;
 +#endif
  
 diff --git a/eu/src/overlays/ov001/calls/UpdateEventTriggerDelay.c b/eu/src/overlays/ov001/calls/UpdateEventTriggerDelay.c
@@ -345,6 +351,56 @@ diff --git a/src/ov001/shared_engine/func_ov001_02066cb4.c b/src/ov001/shared_en
 +        result = (u32)StepFadeInTween_02066ce0;
 +#endif
      }
+diff --git a/src/ov001/shared_engine/func_ov001_02069464.c b/src/ov001/shared_engine/func_ov001_02069464.c
+--- a/src/ov001/shared_engine/func_ov001_02069464.c
++++ b/src/ov001/shared_engine/func_ov001_02069464.c
+@@ -3,2 +3,6 @@
+ extern u8 func_ov001_02068dcc(u32 mask);
++#if !defined(__MWERKS__)
++extern int PollTimerTask_02069400();
++extern int func_ov001_02069434();
++#endif
+ 
+@@ -12,6 +16,14 @@ BOOL func_ov001_02069464(u32 *slot)
+             *(u8 *)((int)slot + 0x11) = result;
++#if defined(__MWERKS__)
+             *slot = 0x2069401;
++#else
++            *slot = (u32)PollTimerTask_02069400;
++#endif
+             return 0;
+         }
++#if defined(__MWERKS__)
+         *slot = 0x2069435;
++#else
++        *slot = (u32)func_ov001_02069434;
++#endif
+     }
+diff --git a/src/ov001/shared_engine/func_ov001_02069de0.c b/src/ov001/shared_engine/func_ov001_02069de0.c
+--- a/src/ov001/shared_engine/func_ov001_02069de0.c
++++ b/src/ov001/shared_engine/func_ov001_02069de0.c
+@@ -4,2 +4,6 @@ extern int func_02021e44(u32 str);
+ extern void func_01ff89a8(u32 src, void *dest, int len);
++#if !defined(__MWERKS__)
++extern int OpenNamedSessionArchive_02069dcc(int context);
++extern int OpenDefaultSessionArchive_02069dbc(int context);
++#endif
+ 
+@@ -15,6 +19,14 @@ void func_ov001_02069de0(u32 *slot, int source, int isSecondary)
+     if (isSecondary != 0) {
++#if defined(__MWERKS__)
+         *slot = 0x2069dcd;
++#else
++        *slot = (u32)OpenNamedSessionArchive_02069dcc;
++#endif
+         return;
+     }
++#if defined(__MWERKS__)
+     *slot = 0x2069dbd;
++#else
++    *slot = (u32)OpenDefaultSessionArchive_02069dbc;
++#endif
+     return;
 diff --git a/src/ov001/unclassified_helpers/func_ov001_02068f4c.c b/src/ov001/unclassified_helpers/func_ov001_02068f4c.c
 --- a/src/ov001/unclassified_helpers/func_ov001_02068f4c.c
 +++ b/src/ov001/unclassified_helpers/func_ov001_02068f4c.c
@@ -362,3 +418,20 @@ diff --git a/src/ov001/unclassified_helpers/func_ov001_02068f4c.c b/src/ov001/un
 +    return (u32)PollEventTriggerList_02068f64;
 +#endif
  }
+diff --git a/src/ov015/reviewed_helpers/func_ov015_02074d00.c b/src/ov015/reviewed_helpers/func_ov015_02074d00.c
+--- a/src/ov015/reviewed_helpers/func_ov015_02074d00.c
++++ b/src/ov015/reviewed_helpers/func_ov015_02074d00.c
+@@ -6,2 +6,5 @@ extern unsigned int func_ov015_020737c4();
+ extern unsigned int func_ov015_020737d4();
++#if !defined(__MWERKS__)
++static u8 sWirelessWork[0xf00] __attribute__((aligned(32)));
++#endif
+ 
+@@ -11,3 +14,7 @@ unsigned int func_ov015_02074d00(void) {
+   func_ov015_020737c4(3);
++#if defined(__MWERKS__)
+   result = FS_ReadFile_0201169c(0x20803e0,func_ov015_02074d44,(void *)0x2);
++#else
++  result = FS_ReadFile_0201169c(sWirelessWork,func_ov015_02074d44,(void *)0x2);
++#endif
+   if (result != (void *)0x2) {
