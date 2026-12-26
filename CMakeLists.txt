@@ -90,7 +90,7 @@ if(RECODED_CONVERT)
 
     file(GLOB port_files CONFIGURE_DEPENDS src/*.c src/*.h patches/*.patch tools/*.py)
     list(FILTER port_files EXCLUDE REGEX
-         "src/(app|controls|front|main_headless|picture|raster_native|runtime_native)\\.[ch]$")
+         "src/(app|controls|front|main_headless|picture|raster_native|runtime_native|words)\\.[ch]$")
     if(EXISTS "${CMAKE_SOURCE_DIR}/decomp/.git") # the version of the decompilation
         execute_process(COMMAND git -C "${CMAKE_SOURCE_DIR}/decomp" rev-parse --absolute-git-dir
                         OUTPUT_VARIABLE folder OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
@@ -119,7 +119,7 @@ set_source_files_properties(${game_files} PROPERTIES GENERATED TRUE)
 if(RECODED_SYSTEM)
     set(out "${BUILD}/native/${RECODED_SYSTEM}")
     set(shared_sources ${game_sources} "${WABT}/wasm-rt-impl.c" src/runtime_native.c src/front.c src/raster_native.c
-                       src/controls.c src/picture.c)
+                       src/controls.c src/words.c src/picture.c)
     set(main src/mac/main_macos.c) # Linux too: it runs there under GNUstep, to try it
     if(RECODED_SYSTEM MATCHES "^windows")
         list(APPEND shared_sources src/windows/pads_windows.c src/windows/pad_reports.c)
@@ -204,8 +204,9 @@ add_dependencies(windows windows-x86_64)
 
 if(NOT MSVC)
     enable_testing()
-    add_executable(controls_test tests/controls_test.c src/controls.c)
+    add_executable(controls_test tests/controls_test.c src/controls.c src/words.c)
     target_include_directories(controls_test PRIVATE src)
     target_compile_options(controls_test PRIVATE -w)
     add_test(NAME controls COMMAND controls_test "${CMAKE_CURRENT_BINARY_DIR}/controls_test.txt")
+    add_test(NAME words COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/words_test.py")
 endif()

@@ -55,6 +55,7 @@ opens the system's frameworks when it starts.
 | `front.c` | Pictures, keys and sound between the game's thread and the window's. |
 | `main_headless.c` | No window: scripts and screenshots, as the 32-bit build. `KH_WINDOW=1` adds the work a window asks for, to time it. |
 | `controls.c` | Which key of the keyboard, of the mouse and of a controller is which of the console's; the file that keeps the choice. |
+| `words.c` | What the application says, in the cartridge's five languages. A text is `say("…")` in English everywhere else; a new one needs its line here. |
 | `picture.c` | Where the two screens go, how they are enlarged, the controller's pointer, the choices about picture and sound. |
 | `app.c`, `app.h` | What the applications do, whatever the system: their commands and options, the player's files, the device that plays, and the settings' window. Before the game that window is the launcher (the ROM, the options, Play); during it, it opens again from the menu. |
 
@@ -94,8 +95,10 @@ buttons; the four ways of its cross are buttons too. The Sound menu turns the
 sound off and sets its volume (`sound.txt`). `3d.txt` keeps the choices of the
 View menu, twelve numbers: 3D resolution, 24-bit colours, texture and text smoothing, 60 FPS, upper
 screen in 16:9, lower screen in a corner, hidden, in 16:9, flat pictures
-stretched, side by side, size of the window, full screen. The game follows the system's
-language and time zone; a pause of more than half a second (the computer asleep)
+stretched, side by side, size of the window, full screen. The language, chosen
+in the launcher (`language.txt`), is the system's at first; it is both the
+application's and the game's, which reads it when it starts. The game follows
+the system's time zone; a pause of more than half a second (the computer asleep)
 is not caught up with. Help > Diagnosis shows the state of the sound, the stylus and the
 wheel, for reports.
 

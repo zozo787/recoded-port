@@ -11,10 +11,10 @@
 
 int app_playing;
 char app_folder[700], app_save[800], app_log[800], app_rom[800];
-static char rom_note[800], detail_note[800], keys_note[800], device_note[800], sound_note[800]; /* the player's choices */
+static char rom_note[800], detail_note[800], keys_note[800], device_note[800], sound_note[800], language_note[800]; /* the player's choices */
 
 static int settings_made; /* the window */
-static void show_settings(void);
+static void show_settings(void), choose_control(int command, int value);
 
 /* --- Files ---------------------------------------------------------------------- */
 
@@ -24,7 +24,7 @@ void app_name_files(const char *folder, const char *between, const char *log)
         char *to;
         const char *name;
     } all[] = {{app_save, "recoded.sav"}, {rom_note, "rom.txt"}, {detail_note, "3d.txt"}, {keys_note, "keys.txt"},
-               {device_note, "device.txt"}, {sound_note, "sound.txt"}};
+               {device_note, "device.txt"}, {sound_note, "sound.txt"}, {language_note, "language.txt"}};
     snprintf(app_folder, sizeof app_folder, "%s", folder);
     for (unsigned i = 0; i < sizeof all / sizeof all[0]; i++)
         snprintf(all[i].to, 800, "%s%s%s", folder, between, all[i].name);
@@ -60,11 +60,10 @@ int app_offer_rom(const char *path, int again)
 {
     if (app_take_rom(path))
         return 1;
-    int next = sys_ask(app_check_rom(path) == 2 ? SAY("This is not the right game.", "Ce n'est pas le bon jeu.")
-                                                : SAY("This file cannot be read.", "Ce fichier ne peut pas être lu."),
-                       SAY("The European cartridge of Kingdom Hearts Re:coded is needed (code BK9P), as an unpacked .nds file.",
-                           "Il faut la cartouche européenne de Kingdom Hearts Re:coded (code BK9P), en fichier .nds décompressé."),
-                       again ? SAY("Choose another file", "Choisir un autre fichier") : "OK", again ? SAY("Cancel", "Annuler") : 0);
+    int next = sys_ask(app_check_rom(path) == 2 ? say("This is not the right game.")
+                                                : say("This file cannot be read."),
+                       say("The European cartridge of Kingdom Hearts Re:coded is needed (code BK9P), as an unpacked .nds file."),
+                       again ? say("Choose another file") : "OK", again ? say("Cancel") : 0);
     return again && next ? -1 : 0;
 }
 
@@ -132,6 +131,9 @@ static void read_device(void)
         if (fgets(chosen_pad, sizeof chosen_pad, f))
             chosen_pad[strcspn(chosen_pad, "\r\n")] = 0;
         fclose(f);
+        const char *english = unsay(chosen_pad); /* until 0.28 it was noted in the player's language */
+        if (english != chosen_pad)
+            snprintf(chosen_pad, sizeof chosen_pad, "%s", english);
     }
 }
 
@@ -171,6 +173,58 @@ void app_play_nothing(void)
     front_hold(0);
 }
 
+/* --- The language ------------------------------------------------------------------- */
+
+/* One for the application and for the game, which the console told which
+   (boot.c): KH_LANGUAGE when it is given, the player's choice, the system's. */
+static void take_language(int which)
+{
+    char number[2] = {(char)('0' + which), 0};
+    language = which;
+    khn_setenv("KH_LANGUAGE", number);
+}
+
+static void read_language(void)
+{
+    char code[8] = "";
+    const char *given = getenv("KH_LANGUAGE");
+    int which = given && *given > '0' && *given <= '0' + LANGUAGES ? *given - '0' : 0;
+    FILE *f = which ? 0 : khn_fopen(language_note, "rb");
+    if (f) {
+        if (fgets(code, sizeof code, f))
+            which = language_of(code);
+        fclose(f);
+    }
+    which = which ? which : sys_language();
+    take_language(which ? which : ENGLISH);
+}
+
+/* The launcher is made again in it; the game reads it when it starts. */
+static void choose_language(int which)
+{
+    if (which < ENGLISH || which > LANGUAGES || which == language)
+        return;
+    if (app_playing && !sys_ask(say("Change the language?"), say("The game starts again in the new language. What was not saved in the game is lost."),
+                                say("Change it"), say("Go on playing"))) {
+        show_settings();
+        return;
+    }
+    take_language(which);
+    FILE *f = khn_fopen(language_note, "wb");
+    if (f) {
+        fprintf(f, "%s\n", language_codes[which]);
+        fclose(f);
+    }
+    if (app_playing) {
+        sys_start_again(1);
+        return;
+    }
+    sys_words();
+    settings_made = 0;
+    ui_drop_settings();
+    app_open_settings(PAGE_PICTURE);
+}
+
 /* --- The choices ---------------------------------------------------------------------- */
 
 static int sound_unwritten;
@@ -184,6 +238,7 @@ static void note_sound(void)
 
 void app_read_choices(void)
 {
+    read_language();
     controls_reset();
     controls_load(keys_note);
     read_device();
@@ -220,42 +275,42 @@ static void set_level(int level)
 
 static const struct {
     int command, *value;
-    const char *english, *french;
+    const char *name;
 } switches[] = {
-    {DO_FINE, &fine_colors, "24-bit Colours", "Couleurs 24 bits"},
-    {DO_CRISP, &crisp_lines, "Texture and Text Smoothing", "Lissage des textures et textes"},
-    {DO_SMOOTH, &smooth_moves, "60 FPS", "60 FPS"},
-    {DO_SIDE, &side_by_side, "Screens Side by Side", "Écrans côte à côte"},
-    {DO_WIDE, &wide_view, "Upper Screen in 16:9", "Écran du haut en 16:9"},
-    {DO_LOWER, &wide_lower, "Lower Screen in 16:9", "Écran du bas en 16:9"},
-    {DO_STRETCH, &stretch_flat, "In 16:9, Stretch Menus and Dialogues", "En 16:9, étirer les menus et dialogues"},
-    {DO_CORNER, &lower_in_corner, "Upper in 16:9: Lower Screen in its Corner", "Haut en 16:9 : écran du bas dans un coin"},
-    {DO_HIDDEN, &lower_hidden, "Upper in 16:9: Hide the Lower Screen", "Haut en 16:9 : cacher l'écran du bas"},
-    {DO_FULL, &full_view, "Full Screen", "Plein écran"},
-    {DO_SOUND, &sound_on, "Sound On", "Son activé"}};
+    {DO_FINE, &fine_colors, "24-bit Colours"},
+    {DO_CRISP, &crisp_lines, "Texture and Text Smoothing"},
+    {DO_SMOOTH, &smooth_moves, "60 FPS"},
+    {DO_SIDE, &side_by_side, "Screens Side by Side"},
+    {DO_WIDE, &wide_view, "Upper Screen in 16:9"},
+    {DO_LOWER, &wide_lower, "Lower Screen in 16:9"},
+    {DO_STRETCH, &stretch_flat, "In 16:9, Stretch Menus and Dialogues"},
+    {DO_CORNER, &lower_in_corner, "Upper in 16:9: Lower Screen in its Corner"},
+    {DO_HIDDEN, &lower_hidden, "Upper in 16:9: Hide the Lower Screen"},
+    {DO_FULL, &full_view, "Full Screen"},
+    {DO_SOUND, &sound_on, "Sound On"}};
 enum { SWITCHES = sizeof switches / sizeof switches[0], PICTURE_SWITCHES = 9 };
 static const int details[3] = {1, 2, 4}, sizes[4] = {2, 3, 4, 6};
 
 static const struct {
     int command;
-    const char *english, *french;
-} titles[] = {{DO_DETAIL + 1, "3D Resolution: Native (DS)", "Résolution 3D : native (DS)"}, {DO_DETAIL + 2, "3D Resolution × 2", "Résolution 3D × 2"},
-              {DO_DETAIL + 4, "3D Resolution × 4", "Résolution 3D × 4"},
-              {DO_SIZE + 2, "Normal Size", "Taille normale"}, {DO_SIZE + 3, "Size × 1.5", "Taille × 1,5"},
-              {DO_SIZE + 4, "Size × 2", "Taille × 2"}, {DO_SIZE + 6, "Size × 3", "Taille × 3"},
-              {DO_SETTINGS, "Settings…", "Réglages…"}, {DO_KEYS, "Controls…", "Commandes…"}, {DO_VOLUME, "Volume…", "Volume…"},
-              {DO_LAUNCHER, "Back to the Launcher…", "Retour au lanceur…"}, {DO_QUIT, "Quit Re:coded", "Quitter Re:coded"}, {DO_ROM, "Choose another ROM…", "Choisir une autre ROM…"},
-              {DO_FOLDER, "Folder of the Save", "Dossier de la sauvegarde"}, {DO_LOUDER, "Louder", "Plus fort"},
-              {DO_SOFTER, "Softer", "Moins fort"}, {DO_STATE, "Diagnosis", "Diagnostic"}};
+    const char *name;
+} titles[] = {{DO_DETAIL + 1, "3D Resolution: Native (DS)"}, {DO_DETAIL + 2, "3D Resolution × 2"},
+              {DO_DETAIL + 4, "3D Resolution × 4"},
+              {DO_SIZE + 2, "Normal Size"}, {DO_SIZE + 3, "Size × 1.5"},
+              {DO_SIZE + 4, "Size × 2"}, {DO_SIZE + 6, "Size × 3"},
+              {DO_SETTINGS, "Settings…"}, {DO_KEYS, "Controls…"}, {DO_VOLUME, "Volume…"},
+              {DO_LAUNCHER, "Back to the Launcher…"}, {DO_QUIT, "Quit Re:coded"}, {DO_ROM, "Choose another ROM…"},
+              {DO_FOLDER, "Folder of the Save"}, {DO_LOUDER, "Louder"},
+              {DO_SOFTER, "Softer"}, {DO_STATE, "Diagnosis"}};
 
 const char *app_title(int command)
 {
     for (int i = 0; i < SWITCHES; i++)
         if (switches[i].command == command)
-            return SAY(switches[i].english, switches[i].french);
+            return say(switches[i].name);
     for (unsigned i = 0; i < sizeof titles / sizeof titles[0]; i++)
         if (titles[i].command == command)
-            return SAY(titles[i].english, titles[i].french);
+            return say(titles[i].name);
     return "";
 }
 
@@ -280,7 +335,6 @@ static int matters(int command)
     return 1;
 }
 
-static void choose_control(int command, int value);
 static int waiting_for = -1, waiting_pad; /* the row whose key is being chosen, in which column */
 
 void app_do(int command, int value)
@@ -295,9 +349,9 @@ void app_do(int command, int value)
     case DO_LAUNCHER:
         if (!app_playing)
             app_open_settings(PAGE_PICTURE);
-        else if (sys_ask(SAY("Back to the launcher?", "Retourner au lanceur ?"),
-                         SAY("The game stops. What was not saved in the game is lost.", "La partie s'arrête. Ce qui n'a pas été sauvegardé dans le jeu est perdu."),
-                         SAY("Back to the launcher", "Retour au lanceur"), SAY("Go on playing", "Continuer à jouer")))
+        else if (sys_ask(say("Back to the launcher?"),
+                         say("The game stops. What was not saved in the game is lost."),
+                         say("Back to the launcher"), say("Go on playing")))
             sys_start_again(0);
         return;
     case DO_FOLDER: sys_open_folder(); return;
@@ -334,6 +388,7 @@ void app_do(int command, int value)
     case DO_LOUDER: set_level((sound_on ? sound_level : 0) + 10); break;
     case DO_SOFTER: set_level((sound_on ? sound_level : 0) - 10); break;
     case DO_LEVEL: set_level(value); break;
+    case DO_LANGUAGE: choose_language(value + 1); return;
     case DO_PICK_DETAIL: chosen_detail = details[value > 0 && value < 3 ? value : 0]; break;
     case DO_PICK_SIZE: chosen_size = sizes[value > 0 && value < 4 ? value : 0]; fit = 1; break;
     case DO_WIDE:
@@ -381,7 +436,7 @@ void app_full_is(int yes)
 /* --- The settings' window: the game, the picture, the sound ------------------------------ */
 
 static Part rom_line, rom_button, play_button;
-static Part detail_menu, size_menu, switch_boxes[SWITCHES], level_label, level_slider;
+static Part detail_menu, size_menu, language_menu, switch_boxes[SWITCHES], level_label, level_slider;
 
 static void make_first_pages(int first)
 {
@@ -391,30 +446,35 @@ static void make_first_pages(int first)
     rom_button = ui_button(in, 520, 43, 164, 28, "", DO_ROM);
     ui_label(in, 606, 16, 80, 18, "version " KH_VERSION, PLAIN);
     if (first) {
-        ui_button(in, 14, 622, 130, 30, SAY("Quit", "Quitter"), DO_QUIT);
-        play_button = ui_button(in, 524, 618, 162, 36, SAY("Play", "Jouer"), DO_PLAY);
+        ui_button(in, 14, 622, 130, 30, say("Quit"), DO_QUIT);
+        play_button = ui_button(in, 524, 618, 162, 36, say("Play"), DO_PLAY);
     } else {
-        ui_label(in, 20, 628, 480, 20, SAY("The game goes on; a change is seen at once.", "Le jeu continue ; un changement se voit tout de suite."), PLAIN);
-        play_button = ui_button(in, 554, 622, 132, 30, SAY("Close", "Fermer"), DO_CLOSE);
+        ui_label(in, 20, 628, 480, 20, say("The game goes on; a change is seen at once."), PLAIN);
+        play_button = ui_button(in, 554, 622, 132, 30, say("Close"), DO_CLOSE);
     }
     ui_main_button(play_button, 1);
 
     in = ui_page(PAGE_PICTURE);
-    ui_label(in, 18, 16, 300, 20, SAY("3D resolution", "Résolution 3D"), STRONG);
+    ui_label(in, 18, 16, 300, 20, say("3D resolution"), STRONG);
     detail_menu = ui_menu(in, 18, 42, 290, DO_PICK_DETAIL);
     for (int i = 0; i < 3; i++)
-        ui_add(detail_menu, i == 0 ? "Native (DS)" : i == 1 ? "× 2" : "× 4");
-    ui_label(in, 18, 188, 300, 20, SAY("Window", "Fenêtre"), STRONG);
+        ui_add(detail_menu, i == 0 ? say("Native (DS)") : i == 1 ? "× 2" : "× 4");
+    ui_label(in, 18, 188, 300, 20, say("Window"), STRONG);
     size_menu = ui_menu(in, 18, 214, 290, DO_PICK_SIZE);
     for (int i = 0; i < 4; i++)
         ui_add(size_menu, app_title(DO_SIZE + sizes[i]));
-    ui_label(in, 345, 16, 300, 20, SAY("Screens", "Écrans"), STRONG);
+    ui_label(in, 345, 16, 300, 20, say("Screens"), STRONG);
     for (int i = 0; i < PICTURE_SWITCHES; i++)
         switch_boxes[i] = ui_box(in, i < 3 ? 18 : 345, i < 3 ? 80 + i * 28 : 42 + (i - 3) * 28, i < 3 ? 310 : 320,
                                  app_title(switches[i].command), switches[i].command);
     switch_boxes[PICTURE_SWITCHES] = ui_box(in, 18, 252, 310, app_title(DO_FULL), DO_FULL);
-    ui_label(in, 345, 218, 320, 20, SAY("Greyed: no effect with the current choices.",
-                                       "En gris : sans effet avec les autres choix actuels."), PLAIN);
+    ui_label(in, 345, 218, 320, 20, say("Greyed: no effect with the current choices."), PLAIN);
+
+    ui_label(in, 18, 300, 300, 20, say("Language"), STRONG);
+    language_menu = ui_menu(in, 18, 326, 290, DO_LANGUAGE);
+    for (int i = ENGLISH; i <= LANGUAGES; i++)
+        ui_add(language_menu, language_names[i]);
+    ui_label(in, 18, 360, 310, 20, first ? say("For the launcher and the game.") : say("To change it, the game starts again."), PLAIN);
 
     in = ui_page(PAGE_SOUND);
     switch_boxes[PICTURE_SWITCHES + 1] = ui_box(in, 18, 18, 300, app_title(DO_SOUND), DO_SOUND);
@@ -430,11 +490,11 @@ static void show_first_pages(void)
         if (*s == '/' || *s == '\\')
             name = s + 1;
     if (*name)
-        snprintf(text, sizeof text, SAY("Game: %s", "Jeu : %s"), name);
+        snprintf(text, sizeof text, say("Game: %s"), name);
     else
-        snprintf(text, sizeof text, "%s", SAY("Choose your copy of the European game (.nds) to begin.", "Choisis ta copie du jeu européen (.nds) pour commencer."));
+        snprintf(text, sizeof text, "%s", say("Choose your copy of the European game (.nds) to begin."));
     ui_text(rom_line, text);
-    ui_text(rom_button, *name ? SAY("Change ROM…", "Changer de ROM…") : SAY("Choose the ROM…", "Choisir la ROM…"));
+    ui_text(rom_button, *name ? say("Change ROM…") : say("Choose the ROM…"));
     if (!app_playing)
         ui_enable(play_button, *name != 0);
     for (int i = 0; i < 3; i++)
@@ -443,11 +503,12 @@ static void show_first_pages(void)
     for (int i = 0; i < 4; i++)
         if (sizes[i] == chosen_size)
             ui_set(size_menu, i);
+    ui_set(language_menu, language - 1);
     for (int i = 0; i < SWITCHES; i++) {
         ui_set(switch_boxes[i], *switches[i].value);
         ui_enable(switch_boxes[i], matters(switches[i].command));
     }
-    snprintf(text, sizeof text, SAY("Volume: %d%%", "Volume : %d %%"), sound_on ? sound_level : 0);
+    snprintf(text, sizeof text, say("Volume: %d%%"), sound_on ? sound_level : 0);
     ui_text(level_label, text);
     ui_set(level_slider, sound_on ? sound_level : 0);
 }
@@ -488,7 +549,7 @@ static void name_of(int is_pad, int code, char *out, size_t size)
     if (is_pad)
         snprintf(out, size, "%s", own ? own : controls_place_name(code));
     else if (!sys_key_name(code, out, size))
-        snprintf(out, size, SAY("key %d", "touche %d"), code);
+        snprintf(out, size, say("key %d"), code);
 }
 
 static void show_controls(void)
@@ -509,9 +570,9 @@ static void show_controls(void)
             for (int i = 0; i < n && at < 200; i++)
                 at += snprintf(text + at, sizeof text - (size_t)at, "%s%s", at ? ", " : "", controls_mouse_name(all[i]));
             if (which == waiting_for && pad == waiting_pad)
-                snprintf(text, sizeof text, "%s", pad ? SAY("Press a button…", "Appuie sur un bouton…")
-                         : off ? SAY("Click or wheel…", "Clique ou tourne la molette…")
-                               : SAY("Press a key or click…", "Appuie sur une touche ou clique…"));
+                snprintf(text, sizeof text, "%s", pad ? say("Press a button…")
+                         : off ? say("Click or wheel…")
+                               : say("Press a key or click…"));
             ui_text(keys_buttons[pad][which], text[0] ? text : "—");
         }
     for (int i = 0; i < MOUSE_INPUTS; i++) {
@@ -533,15 +594,11 @@ static void say_usual_line(void)
 {
     char text[400];
     if (!side)
-        snprintf(text, sizeof text, "%s%s", SAY("Click a box, then press the key you want, or click, or turn the wheel.",
-                                                "Clique sur une case, puis appuie sur la touche voulue, ou clique, ou tourne la molette."),
-                 !listed_count ? "" : SAY("\nOnly the device chosen above plays: not the controller now.",
-                                          "\nSeul le périphérique choisi en haut joue : pas la manette pour l'instant."));
+        snprintf(text, sizeof text, "%s%s", say("Click a box, then press the key you want, or click, or turn the wheel."),
+                 !listed_count ? "" : say("\nOnly the device chosen above plays: not the controller now."));
     else
-        snprintf(text, sizeof text, "%s%s", SAY("Click a box, then press a button of the controller.",
-                                                "Clique sur une case, puis appuie sur un bouton de la manette."),
-                 SAY("\nOnly the device chosen above plays: not the keyboard and mouse now.",
-                     "\nSeul le périphérique choisi en haut joue : pas le clavier ni la souris pour l'instant."));
+        snprintf(text, sizeof text, "%s%s", say("Click a box, then press a button of the controller."),
+                 say("\nOnly the device chosen above plays: not the keyboard and mouse now."));
     ui_text(keys_line, text);
 }
 
@@ -568,13 +625,10 @@ static void begin_choice(int number)
     held_before = seen_buttons();
     show_controls();
     ui_text(keys_line, waiting_pad
-        ? SAY("A button or a direction of the cross; of a stick when it is set to \"Buttons\".\nEscape: leave it as it is.",
-              "Un bouton ou une direction de la croix ; d'un stick s'il est réglé sur « Touches ».\nÉchap : ne rien changer.")
+        ? say("A button or a direction of the cross; of a stick when it is set to \"Buttons\".\nEscape: leave it as it is.")
         : controls_off_keyboard(waiting_for)
-            ? SAY("This one is on the mouse, no longer on the keyboard: right click, wheel click or the wheel.\nEscape: leave it as it is.",
-                  "Celle-ci est sur la souris, plus au clavier : clic droit, clic molette ou molette.\nÉchap : ne rien changer.")
-            : SAY("A key, right click, wheel click or the wheel. A click is added to the key.\nEscape: leave it as it is.",
-                  "Une touche, clic droit, clic molette ou molette. Un clic s'ajoute à la touche.\nÉchap : ne rien changer."));
+            ? say("This one is on the mouse, no longer on the keyboard: right click, wheel click or the wheel.\nEscape: leave it as it is.")
+            : say("A key, right click, wheel click or the wheel. A click is added to the key.\nEscape: leave it as it is."));
     ui_main_button(play_button, 0); /* Return can be chosen too */
     ui_listen();
 }
@@ -624,7 +678,7 @@ static void list_devices(int again)
     ui_cut(device_menu, 1);
     for (int i = 0; i < n; i++) {
         char title[110];
-        int length = snprintf(title, 90, "%s", pads_name(i)), like = 1;
+        int length = snprintf(title, 90, "%s", say(pads_name(i))), like = 1;
         for (int k = 0; k < i; k++)
             like += !strcmp(pads_name(k), pads_name(i));
         if (like > 1)
@@ -676,26 +730,26 @@ static void make_controls_page(void)
     enum { ROW = 28, TOP = 48, RIGHT_X = 424 };
     Part in = ui_page(PAGE_KEYS);
     side_count[0] = side_count[1] = 0;
-    ui_label(in, 18, 14, 95, 20, SAY("Device", "Périphérique"), PLAIN);
+    ui_label(in, 18, 14, 95, 20, say("Device"), PLAIN);
     device_menu = ui_menu(in, 112, 11, 292, DO_DEVICE);
-    ui_add(device_menu, SAY("Keyboard and mouse", "Clavier et souris"));
-    on_side(0, ui_label(in, RIGHT_X, 14, 230, 20, SAY("Mouse buttons", "Boutons de la souris"), PLAIN));
-    on_side(1, ui_label(in, RIGHT_X, 14, 230, 20, "Sticks", PLAIN));
+    ui_add(device_menu, say("Keyboard and mouse"));
+    on_side(0, ui_label(in, RIGHT_X, 14, 230, 20, say("Mouse buttons"), PLAIN));
+    on_side(1, ui_label(in, RIGHT_X, 14, 230, 20, say("Sticks"), PLAIN));
     for (int which = 0; which < CONTROLS; which++) {
         int y = TOP + which * ROW;
         ui_label(in, 18, y, 80, 20, controls_name(which), PLAIN);
         for (int pad = 0; pad < 2; pad++)
             keys_buttons[pad][which] = on_side(pad, ui_button(in, 104, y - 4, 300, 27, "", DO_CHOICE + 100 * pad + which));
         if (which < 2) {
-            static const char *const uses[STICK_USES][2] = {{"Directions", "Directions"}, {"Pointer", "Curseur"}, {"Buttons", "Touches"}};
-            on_side(1, ui_label(in, RIGHT_X, y, 100, 20, which ? SAY("Right stick", "Stick droit") : SAY("Left stick", "Stick gauche"), PLAIN));
+            static const char *const uses[STICK_USES] = {"Directions", "Pointer", "Buttons"};
+            on_side(1, ui_label(in, RIGHT_X, y, 100, 20, which ? say("Right stick") : say("Left stick"), PLAIN));
             stick_menus[which] = on_side(1, ui_menu(in, 532, y - 3, 126, DO_STICK + which));
             for (int i = 0; i < STICK_USES; i++)
-                ui_add(stick_menus[which], SAY(uses[i][0], uses[i][1]));
+                ui_add(stick_menus[which], say(uses[i]));
         } else if (which == 3) {
-            on_side(1, ui_label(in, RIGHT_X, y, 230, 20, SAY("Pointer on the lower screen", "Curseur sur l'écran du bas"), PLAIN));
+            on_side(1, ui_label(in, RIGHT_X, y, 230, 20, say("Pointer on the lower screen"), PLAIN));
         } else if (which == 4) {
-            on_side(1, ui_label(in, RIGHT_X, y, 70, 20, SAY("Touch", "Toucher"), PLAIN));
+            on_side(1, ui_label(in, RIGHT_X, y, 70, 20, say("Touch"), PLAIN));
             keys_buttons[1][CONTROLS_TOUCH] = on_side(1, ui_button(in, 498, y - 4, 160, 27, "", DO_CHOICE + 100 + CONTROLS_TOUCH));
         }
         if (which < MOUSE_INPUTS) {
@@ -706,12 +760,11 @@ static void make_controls_page(void)
                 ui_add(mouse_menus[which], controls_name(i));
         }
     }
-    on_side(0, ui_label(in, 18, 384, 640, 18, SAY("Stylus: the mouse's left button, on the lower screen", "Stylet : le clic gauche, sur l'écran du bas"),
+    on_side(0, ui_label(in, 18, 384, 640, 18, say("Stylus: the mouse's left button, on the lower screen"),
                         PLAIN));
     keys_line = ui_label(in, 18, 404, 640, 36, "", PLAIN);
-    ui_button(in, 16, 444, 160, 28, SAY("As Delivered", "Touches d'origine"), DO_DELIVERED);
-    alone_box = on_side(0, ui_box(in, 192, 447, 470, SAY("A DS key given to the mouse is no longer on the keyboard",
-                                                         "Une touche DS mise sur la souris n'est plus utilisable au clavier"), DO_ALONE));
+    ui_button(in, 16, 444, 160, 28, say("As Delivered"), DO_DELIVERED);
+    alone_box = on_side(0, ui_box(in, 192, 447, 470, say("A DS key given to the mouse is no longer on the keyboard"), DO_ALONE));
 }
 
 /* --- The window as a whole ------------------------------------------------------------- */
@@ -725,8 +778,8 @@ static void show_settings(void)
 void app_open_settings(int page)
 {
     if (!settings_made) {
-        const char *const names[PAGES] = {SAY("View", "Présentation"), SAY("Sound", "Son"), SAY("Controls", "Commandes")};
-        ui_make_settings(app_playing ? SAY("Settings", "Réglages") : "Re:coded", names, !app_playing);
+        const char *const names[PAGES] = {say("View"), say("Sound"), say("Controls")};
+        ui_make_settings(app_playing ? say("Settings") : "Re:coded", names, !app_playing);
         make_first_pages(!app_playing);
         make_controls_page();
         settings_made = 1;

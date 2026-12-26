@@ -3,9 +3,6 @@
 #ifndef KHN_CONTROLS_H
 #define KHN_CONTROLS_H
 
-extern int french;
-#define SAY(en, fr) (french ? (fr) : (en))
-
 /* The console's keys, as the game's side takes them (front_hold). */
 enum { A = 1, B = 2, SELECT = 4, START = 8, RIGHT = 16, LEFT = 32, UP = 64, DOWN = 128, R = 256, L = 512, X = 1024, Y = 2048 };
 

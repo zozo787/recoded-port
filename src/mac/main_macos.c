@@ -163,22 +163,10 @@ static void open_system(void)
 
 /* --- Words ------------------------------------------------------------------ */
 
-/* The system's language, for the application and for the game (the EU
-   cartridge has five; the console told it which: ../boot.c). */
-static void choose_language(void)
+int sys_language(void)
 {
-    static const char *const codes[] = {"en", "fr", "de", "it", "es"};
     id wanted = SEND0(id, get_class("NSLocale"), "preferredLanguages");
-    const char *s = SEND0(unsigned long, wanted, "count")
-                        ? SEND0(const char *, SEND1(id, wanted, "objectAtIndex:", 0ul), "UTF8String") : "en";
-    for (int i = 0; i < 5; i++)
-        if (!strncmp(s, codes[i], 2)) {
-            char number[2] = {(char)('1' + i), 0};
-            setenv("KH_LANGUAGE", number, 0);
-            french = i == 1;
-        }
-    if (getenv("KH_LANGUAGE")) /* to try the other one */
-        french = *getenv("KH_LANGUAGE") == '2';
+    return SEND0(unsigned long, wanted, "count") ? language_of(SEND0(const char *, SEND1(id, wanted, "objectAtIndex:", 0ul), "UTF8String")) : 0;
 }
 
 int sys_ask(const char *title, const char *more, const char *yes, const char *no)
@@ -247,7 +235,7 @@ int sys_choose_file(char *path, size_t size)
     SEND1(void, panel, "setCanChooseFiles:", YES);
     SEND1(void, panel, "setCanChooseDirectories:", NO);
     SEND1(void, panel, "setAllowsMultipleSelection:", NO);
-    SEND1(void, panel, "setMessage:", string(SAY("Choose your copy of the game (.nds)", "Choisis ta copie du jeu (.nds)")));
+    SEND1(void, panel, "setMessage:", string(say("Choose your copy of the game (.nds)")));
     if (SEND0(long, panel, "runModal") != 1)
         return 0;
     const char *chosen = SEND0(const char *, SEND0(id, SEND0(id, panel, "URL"), "path"), "UTF8String");
@@ -617,7 +605,7 @@ const char *pads_name(int i)
         return "";
     id name = understands(whole, "vendorName") ? SEND0(id, whole, "vendorName") : 0;
     const char *text = name ? SEND0(const char *, name, "UTF8String") : 0;
-    return text && *text ? text : SAY("Controller", "Manette");
+    return text && *text ? text : "Controller";
 }
 
 /* The controller's own word for a button. */
@@ -782,7 +770,7 @@ void sys_state(void)
     char text[900];
     state_of_things(text, sizeof text);
     fprintf(stderr, "kh_eu: %s\n", text);
-    sys_ask(SAY("Diagnosis", "Diagnostic"), text, "OK", 0);
+    sys_ask(say("Diagnosis"), text, "OK", 0);
 }
 
 /* Whether a menu is open or the window is being resized. */
@@ -819,9 +807,8 @@ static void say_end(void)
         return;
     if (over == 1)
         leave(0);
-    snprintf(text, sizeof text, SAY("What happened is written in this file, to join to a report:\n%s",
-                                    "Ce qui s'est passé est écrit dans ce fichier, à joindre à un signalement :\n%s"), app_log);
-    if (sys_ask(SAY("The game has stopped.", "Le jeu s'est arrêté."), text, SAY("Show the file", "Montrer le fichier"), SAY("Quit", "Quitter"))) {
+    snprintf(text, sizeof text, say("What happened is written in this file, to join to a report:\n%s"), app_log);
+    if (sys_ask(say("The game has stopped."), text, say("Show the file"), say("Quit"))) {
         SEND2(Bool, workspace(), "selectFile:inFileViewerRootedAtPath:", string(app_log), string(""));
         usleep(500000);
     }
@@ -1030,26 +1017,26 @@ int sys_key_name(int code, char *out, size_t size)
 {
     static const struct {
         int code;
-        const char *english, *french;
-    } named[] = {{36, "Return", "Entrée"}, {76, "Enter (keypad)", "Entrée (pavé)"}, {48, "Tab", "Tabulation"},
-                 {49, "Space", "Espace"}, {51, "Backspace", "Retour arrière"}, {117, "Delete", "Suppr."},
-                 {56, "Left Shift", "Maj. gauche"}, {60, "Right Shift", "Maj. droite"}, {59, "Left Control", "Contrôle gauche"},
-                 {62, "Right Control", "Contrôle droite"}, {58, "Left Option", "Option gauche"},
-                 {61, "Right Option", "Option droite"}, {123, "←", "←"}, {124, "→", "→"}, {125, "↓", "↓"}, {126, "↑", "↑"},
-                 {115, "Home", "Début"}, {119, "End", "Fin"}, {116, "Page Up", "Page préc."}, {121, "Page Down", "Page suiv."},
-                 {122, "F1", "F1"}, {120, "F2", "F2"}, {99, "F3", "F3"}, {118, "F4", "F4"}, {96, "F5", "F5"}, {97, "F6", "F6"},
-                 {98, "F7", "F7"}, {100, "F8", "F8"}, {101, "F9", "F9"}, {109, "F10", "F10"}, {103, "F11", "F11"},
-                 {111, "F12", "F12"}};
+        const char *name;
+    } named[] = {{36, "Return"}, {76, "Enter (keypad)"}, {48, "Tab"},
+                 {49, "Space"}, {51, "Backspace"}, {117, "Delete"},
+                 {56, "Left Shift"}, {60, "Right Shift"}, {59, "Left Control"},
+                 {62, "Right Control"}, {58, "Left Option"},
+                 {61, "Right Option"}, {123, "←"}, {124, "→"}, {125, "↓"}, {126, "↑"},
+                 {115, "Home"}, {119, "End"}, {116, "Page Up"}, {121, "Page Down"},
+                 {122, "F1"}, {120, "F2"}, {99, "F3"}, {118, "F4"}, {96, "F5"}, {97, "F6"},
+                 {98, "F7"}, {100, "F8"}, {101, "F9"}, {109, "F10"}, {103, "F11"},
+                 {111, "F12"}};
     static const char american[] = "ASDFHGZXCV\0BQWERYT123465=97-80]OU[IP\0LJ'K;\\,/NM."; /* by code */
     for (unsigned i = 0; i < sizeof named / sizeof named[0]; i++)
         if (named[i].code == code) {
-            snprintf(out, size, "%s", SAY(named[i].english, named[i].french));
+            snprintf(out, size, "%s", say(named[i].name));
             return 1;
         }
     if (code >= 65 && code <= 92) { /* the keypad writes the same as the digits */
         char on_it[24];
         if (layout_name(code, on_it, sizeof on_it)) {
-            snprintf(out, size, SAY("%s (keypad)", "%s (pavé)"), on_it);
+            snprintf(out, size, say("%s (keypad)"), on_it);
             return 1;
         }
     } else if (layout_name(code, out, size)) {
@@ -1302,13 +1289,18 @@ void ui_make_settings(const char *title, const char *const names[PAGES], int is_
     SEND1(void, tabs, "setDelegate:", delegate);
 }
 
+static Rect was_at; /* the launcher that this one follows */
+
 /* The launcher is in the middle; during the game, the window is beside the
    game's, as far as there is room. */
 static void place_settings(void)
 {
     id monitor = app_playing ? SEND0(id, window, "screen") : 0;
     if (!monitor) {
-        SEND0(void, settings, "center");
+        if (was_at.w)
+            SEND1(void, settings, "setFrameOrigin:", ((Point){was_at.x, was_at.y}));
+        else
+            SEND0(void, settings, "center");
         return;
     }
     Rect room = RECT(monitor, "visibleFrame"), by = RECT(window, "frame"), it = RECT(settings, "frame");
@@ -1340,8 +1332,10 @@ void ui_hide_settings(void)
 /* It is kept, unseen: the click that asked for this is still in it. */
 void ui_drop_settings(void)
 {
-    if (settings)
+    if (settings) {
+        was_at = RECT(settings, "frame");
         SEND1(void, settings, "orderOut:", (id)0);
+    }
     settings = 0;
 }
 
@@ -1383,20 +1377,20 @@ static void make_level(id menu)
     SEND1(void, menu, "addItem:", item);
 }
 
-static void make_menus(id application)
+void sys_words(void)
 {
     id bar = NEW("NSMenu"), menu = menu_in(bar, "Re:coded");
     entry(menu, DO_SETTINGS, ",");
     entry(menu, DO_KEYS, "k");
     line(menu);
-    SEND3(id, menu, "addItemWithTitle:action:keyEquivalent:", string(SAY("Hide Re:coded", "Masquer Re:coded")), selector("hide:"), string("h"));
+    SEND3(id, menu, "addItemWithTitle:action:keyEquivalent:", string(say("Hide Re:coded")), selector("hide:"), string("h"));
     line(menu);
     entry(menu, DO_LAUNCHER, "");
     entry(menu, DO_QUIT, "q");
-    menu = menu_in(bar, SAY("File", "Fichier"));
+    menu = menu_in(bar, say("File"));
     entry(menu, DO_ROM, "o");
     entry(menu, DO_FOLDER, "");
-    menu = menu_in(bar, SAY("View", "Présentation"));
+    menu = menu_in(bar, say("View"));
     entry(menu, DO_SIDE, "l");
     line(menu);
     entry(menu, DO_SIZE + 2, "1");
@@ -1419,14 +1413,14 @@ static void make_menus(id application)
     /* The system's own command: it would add another one to the menu. */
     id full = SEND3(id, menu, "addItemWithTitle:action:keyEquivalent:", string(app_title(DO_FULL)), selector("toggleFullScreen:"), string("f"));
     SEND1(void, full, "setKeyEquivalentModifierMask:", 1ul << 20 | 1ul << 18); /* control and command */
-    menu = menu_in(bar, SAY("Sound", "Son"));
+    menu = menu_in(bar, say("Sound"));
     entry(menu, DO_SOUND, "u");
     make_level(menu);
     entry(menu, DO_LOUDER, "+");
     entry(menu, DO_SOFTER, "-");
-    menu = menu_in(bar, SAY("Help", "Aide"));
+    menu = menu_in(bar, say("Help"));
     entry(menu, DO_STATE, "d");
-    SEND1(void, application, "setMainMenu:", bar);
+    SEND1(void, SEND0(id, get_class("NSApplication"), "sharedApplication"), "setMainMenu:", bar);
     sys_menus();
 }
 
@@ -1471,7 +1465,6 @@ int main(int count, char **words)
     open_system();
     id pool = autorelease_push ? autorelease_push() : NEW("NSAutoreleasePool");
     id application = SEND0(id, get_class("NSApplication"), "sharedApplication");
-    choose_language();
     app_read_choices();
     id cls = new_class(get_class("NSObject"), "RecodedDelegate", 0);
     add_to(cls, "applicationDidFinishLaunching:", (void *)on_launch, "v@:@");
@@ -1489,7 +1482,7 @@ int main(int count, char **words)
     delegate = NEW("RecodedDelegate");
     if (understands(application, "setActivationPolicy:"))
         SEND1(Bool, application, "setActivationPolicy:", 0l); /* a normal application, with a menu bar */
-    make_menus(application);
+    sys_words();
     SEND1(void, application, "setDelegate:", delegate);
     SEND0(void, application, "run");
     if (autorelease_pop)

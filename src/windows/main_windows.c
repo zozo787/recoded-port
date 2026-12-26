@@ -60,20 +60,14 @@ static void set_variable(const char *name, const char *value, int over)
         _putenv_s(name, value);
 }
 
-/* The system's language, for the application and for the game (the EU
-   cartridge has five; the console told it which: ../boot.c). */
-static void choose_language(void)
+int sys_language(void)
 {
     static const int codes[] = {LANG_ENGLISH, LANG_FRENCH, LANG_GERMAN, LANG_ITALIAN, LANG_SPANISH};
     int is = PRIMARYLANGID(GetUserDefaultUILanguage());
     for (int i = 0; i < 5; i++)
-        if (codes[i] == is) {
-            char number[2] = {(char)('1' + i), 0};
-            set_variable("KH_LANGUAGE", number, 0);
-            french = i == 1;
-        }
-    if (getenv("KH_LANGUAGE")) /* to try the other one */
-        french = *getenv("KH_LANGUAGE") == '2';
+        if (codes[i] == is)
+            return i + 1;
+    return 0;
 }
 
 static HWND window; /* the game's; hidden before it starts */
@@ -119,7 +113,7 @@ static void open_log(void)
 int sys_choose_file(char *path, size_t size)
 {
     wchar_t chosen[800] = L"", title[100];
-    wcscpy(title, wide(SAY("Choose your copy of the game (.nds)", "Choisis ta copie du jeu (.nds)")));
+    wcscpy(title, wide(say("Choose your copy of the game (.nds)")));
     OPENFILENAMEW panel = {.lStructSize = sizeof panel, .hwndOwner = settings && IsWindowVisible(settings) ? settings : window, .lpstrFile = chosen, .nMaxFile = 800,
                            .lpstrTitle = title, .lpstrFilter = L"Nintendo DS (*.nds)\0*.nds\0*.*\0*.*\0",
                            .Flags = OFN_FILEMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR | OFN_EXPLORER};
@@ -195,6 +189,7 @@ static void start_thread(void *(*code)(void *), size_t stack)
 
 #define TICK (WM_APP + 1)
 #define DROP (WM_APP + 2)
+#define PICKED (WM_APP + 3)
 static int dirty = 1;     /* the window must be drawn again whatever the game does */
 static int full_screen;
 static const char *drawn_by = "nothing yet";
@@ -536,32 +531,39 @@ static void entry(HMENU menu, int command, const char *key)
     AppendMenuW(menu, MF_STRING, (UINT_PTR)command, wide(text));
 }
 
-static void make_menus(void)
+void sys_words(void)
 {
     /* 0: a line between; a name begins a menu. */
     static const struct {
         int command;
-        const char *key, *english, *french;
-    } all[] = {{0, 0, "&File", "&Fichier"}, {DO_SETTINGS, "Ctrl+,", 0, 0}, {DO_KEYS, "Ctrl+K", 0, 0}, {0, 0, 0, 0}, {DO_ROM, "Ctrl+O", 0, 0},
-               {DO_FOLDER, "", 0, 0}, {0, 0, 0, 0}, {DO_LAUNCHER, "", 0, 0}, {DO_QUIT, "Ctrl+Q", 0, 0},
-               {0, 0, "&View", "&Présentation"}, {DO_SIDE, "Ctrl+L", 0, 0}, {0, 0, 0, 0}, {DO_SIZE + 2, "Ctrl+1", 0, 0},
-               {DO_SIZE + 3, "Ctrl+2", 0, 0}, {DO_SIZE + 4, "Ctrl+3", 0, 0}, {DO_SIZE + 6, "Ctrl+4", 0, 0}, {0, 0, 0, 0},
-               {DO_DETAIL + 1, "", 0, 0}, {DO_DETAIL + 2, "", 0, 0}, {DO_DETAIL + 4, "", 0, 0}, {DO_FINE, "", 0, 0}, {DO_CRISP, "", 0, 0},
-               {DO_SMOOTH, "", 0, 0}, {0, 0, 0, 0}, {DO_WIDE, "Ctrl+E", 0, 0}, {DO_LOWER, "", 0, 0}, {DO_STRETCH, "", 0, 0},
-               {DO_CORNER, "", 0, 0}, {DO_HIDDEN, "Ctrl+B", 0, 0}, {0, 0, 0, 0}, {DO_FULL, "F11", 0, 0},
-               {0, 0, "&Sound", "&Son"}, {DO_SOUND, "Ctrl+U", 0, 0}, {DO_VOLUME, "", 0, 0}, {DO_LOUDER, "Ctrl++", 0, 0}, {DO_SOFTER, "Ctrl+-", 0, 0},
-               {0, 0, "&Help", "&Aide"}, {DO_STATE, "Ctrl+D", 0, 0}};
-    HMENU menu = 0;
+        const char *key, *name;
+    } all[] = {{0, 0, "File"}, {DO_SETTINGS, "Ctrl+,", 0}, {DO_KEYS, "Ctrl+K", 0}, {0, 0, 0}, {DO_ROM, "Ctrl+O", 0},
+               {DO_FOLDER, "", 0}, {0, 0, 0}, {DO_LAUNCHER, "", 0}, {DO_QUIT, "Ctrl+Q", 0},
+               {0, 0, "View"}, {DO_SIDE, "Ctrl+L", 0}, {0, 0, 0}, {DO_SIZE + 2, "Ctrl+1", 0},
+               {DO_SIZE + 3, "Ctrl+2", 0}, {DO_SIZE + 4, "Ctrl+3", 0}, {DO_SIZE + 6, "Ctrl+4", 0}, {0, 0, 0},
+               {DO_DETAIL + 1, "", 0}, {DO_DETAIL + 2, "", 0}, {DO_DETAIL + 4, "", 0}, {DO_FINE, "", 0}, {DO_CRISP, "", 0},
+               {DO_SMOOTH, "", 0}, {0, 0, 0}, {DO_WIDE, "Ctrl+E", 0}, {DO_LOWER, "", 0}, {DO_STRETCH, "", 0},
+               {DO_CORNER, "", 0}, {DO_HIDDEN, "Ctrl+B", 0}, {0, 0, 0}, {DO_FULL, "F11", 0},
+               {0, 0, "Sound"}, {DO_SOUND, "Ctrl+U", 0}, {DO_VOLUME, "", 0}, {DO_LOUDER, "Ctrl++", 0}, {DO_SOFTER, "Ctrl+-", 0},
+               {0, 0, "Help"}, {DO_STATE, "Ctrl+D", 0}};
+    HMENU menu = 0, old = bar;
+    char title[80];
     bar = CreateMenu();
     for (unsigned i = 0; i < sizeof all / sizeof all[0]; i++) {
-        if (all[i].english) {
+        if (all[i].name) {
             menu = CreatePopupMenu();
-            AppendMenuW(bar, MF_POPUP, (UINT_PTR)menu, wide(SAY(all[i].english, all[i].french)));
+            snprintf(title, sizeof title, "&%s", say(all[i].name)); /* its first letter, with Alt */
+            AppendMenuW(bar, MF_POPUP, (UINT_PTR)menu, wide(title));
         } else if (all[i].command) {
             entry(menu, all[i].command, all[i].key);
         } else {
             AppendMenuW(menu, MF_SEPARATOR, 0, 0);
         }
+    }
+    if (old) {
+        SetMenu(window, bar);
+        DestroyMenu(old);
+        sys_menus();
     }
 }
 
@@ -685,7 +687,7 @@ void sys_state(void)
     char text[1400];
     state_of_things(text, sizeof text);
     fprintf(stderr, "kh_eu: %s\n", text);
-    sys_ask(SAY("Diagnosis", "Diagnostic"), text, "OK", 0);
+    sys_ask(say("Diagnosis"), text, "OK", 0);
 }
 
 /* The menu bar in full screen: it comes when the mouse is at the very top. */
@@ -712,10 +714,9 @@ static void say_end(void)
         leave(0);
     if (full_screen)
         ShowWindow(window, SW_MINIMIZE);
-    snprintf(text, sizeof text, SAY("What happened is written in this file, to join to a report:\n%s",
-                                    "Ce qui s'est passé est écrit dans ce fichier, à joindre à un signalement :\n%s"),
+    snprintf(text, sizeof text, say("What happened is written in this file, to join to a report:\n%s"),
              app_log);
-    if (sys_ask(SAY("The game has stopped.", "Le jeu s'est arrêté."), text, SAY("Show the file", "Montrer le fichier"), SAY("Quit", "Quitter"))) {
+    if (sys_ask(say("The game has stopped."), text, say("Show the file"), say("Quit"))) {
         snprintf(words, sizeof words, "/select,\"%s\"", app_log);
         ShellExecuteW(0, L"open", L"explorer.exe", wide(words), 0, SW_SHOWNORMAL);
         Sleep(500);
@@ -897,23 +898,23 @@ int sys_key_name(int code, char *out, size_t size)
 {
     static const struct {
         int code;
-        const char *english, *french;
-    } named[] = {{36, "Return", "Entrée"}, {76, "Enter (keypad)", "Entrée (pavé)"}, {48, "Tab", "Tabulation"},
-                 {49, "Space", "Espace"}, {51, "Backspace", "Retour arrière"}, {117, "Delete", "Suppr."}, {114, "Insert", "Inser."},
-                 {56, "Left Shift", "Maj. gauche"}, {60, "Right Shift", "Maj. droite"}, {59, "Left Control", "Ctrl gauche"},
-                 {62, "Right Control", "Ctrl droite"}, {58, "Alt", "Alt"}, {61, "Alt Gr", "Alt Gr"}, {110, "Menu", "Menu"},
-                 {123, "←", "←"}, {124, "→", "→"}, {125, "↓", "↓"}, {126, "↑", "↑"},
-                 {115, "Home", "Début"}, {119, "End", "Fin"}, {116, "Page Up", "Page préc."}, {121, "Page Down", "Page suiv."},
-                 {122, "F1", "F1"}, {120, "F2", "F2"}, {99, "F3", "F3"}, {118, "F4", "F4"}, {96, "F5", "F5"}, {97, "F6", "F6"},
-                 {98, "F7", "F7"}, {100, "F8", "F8"}, {101, "F9", "F9"}, {109, "F10", "F10"}, {103, "F11", "F11"},
-                 {111, "F12", "F12"}, {82, "0 (keypad)", "0 (pavé)"}, {83, "1 (keypad)", "1 (pavé)"}, {84, "2 (keypad)", "2 (pavé)"},
-                 {85, "3 (keypad)", "3 (pavé)"}, {86, "4 (keypad)", "4 (pavé)"}, {87, "5 (keypad)", "5 (pavé)"},
-                 {88, "6 (keypad)", "6 (pavé)"}, {89, "7 (keypad)", "7 (pavé)"}, {91, "8 (keypad)", "8 (pavé)"},
-                 {92, "9 (keypad)", "9 (pavé)"}, {65, ". (keypad)", ". (pavé)"}, {67, "* (keypad)", "* (pavé)"},
-                 {69, "+ (keypad)", "+ (pavé)"}, {75, "/ (keypad)", "/ (pavé)"}, {78, "- (keypad)", "- (pavé)"}};
+        const char *name;
+    } named[] = {{36, "Return"}, {76, "Enter (keypad)"}, {48, "Tab"},
+                 {49, "Space"}, {51, "Backspace"}, {117, "Delete"}, {114, "Insert"},
+                 {56, "Left Shift"}, {60, "Right Shift"}, {59, "Left Ctrl"},
+                 {62, "Right Ctrl"}, {58, "Alt"}, {61, "Alt Gr"}, {110, "Menu"},
+                 {123, "←"}, {124, "→"}, {125, "↓"}, {126, "↑"},
+                 {115, "Home"}, {119, "End"}, {116, "Page Up"}, {121, "Page Down"},
+                 {122, "F1"}, {120, "F2"}, {99, "F3"}, {118, "F4"}, {96, "F5"}, {97, "F6"},
+                 {98, "F7"}, {100, "F8"}, {101, "F9"}, {109, "F10"}, {103, "F11"},
+                 {111, "F12"}, {82, "0"}, {83, "1"}, {84, "2"},
+                 {85, "3"}, {86, "4"}, {87, "5"},
+                 {88, "6"}, {89, "7"}, {91, "8"},
+                 {92, "9"}, {65, "."}, {67, "*"},
+                 {69, "+"}, {75, "/"}, {78, "-"}};
     for (unsigned i = 0; i < sizeof named / sizeof named[0]; i++)
         if (named[i].code == code) {
-            snprintf(out, size, "%s", SAY(named[i].english, named[i].french));
+            snprintf(out, size, code >= 65 && code <= 92 && code != 76 ? say("%s (keypad)") : "%s", say(named[i].name));
             return 1;
         }
     /* What the current layout writes on it, so that the names are those the
@@ -1069,11 +1070,24 @@ static LRESULT CALLBACK on_page(HWND w, UINT message, WPARAM a, LPARAM b)
     return DefWindowProcW(w, message, a, b);
 }
 
+static HWND picked; /* the menu whose choice was not told yet */
+static int row_before;
+
 static LRESULT CALLBACK on_settings(HWND w, UINT message, WPARAM a, LPARAM b)
 {
     int number = LOWORD(a), what = HIWORD(a);
     switch (message) {
-    case DROP: DestroyWindow(w); return 0;
+    case DROP:
+        DestroyWindow(w);
+        if (settings) /* it was under this one */
+            RedrawWindow(settings, 0, 0, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+        return 0;
+    case PICKED: /* in a list still open, the arrows only go through it */
+        if (picked == (HWND)b && !SendMessageW(picked, CB_GETDROPPEDSTATE, 0, 0)) {
+            picked = 0;
+            app_do(number, (int)SendMessageW((HWND)b, CB_GETCURSEL, 0, 0));
+        }
+        return 0;
     case WM_CLOSE: app_do(app_playing ? DO_CLOSE : DO_QUIT, 0); return 0;
     case WM_HSCROLL:
         if (b)
@@ -1088,8 +1102,15 @@ static LRESULT CALLBACK on_settings(HWND w, UINT message, WPARAM a, LPARAM b)
             app_do(GetDlgCtrlID(main_button), 0);
         else if (!b && number == IDCANCEL && app_playing) /* Escape */
             app_do(DO_CLOSE, 0);
-        else if (b && what == CBN_SELCHANGE && GetWindowLongPtrW((HWND)b, GWLP_USERDATA) == A_MENU)
-            app_do(number, (int)SendMessageW((HWND)b, CB_GETCURSEL, 0, 0));
+        else if (b && (what == CBN_SELCHANGE || what == CBN_CLOSEUP) && GetWindowLongPtrW((HWND)b, GWLP_USERDATA) == A_MENU) {
+            picked = what == CBN_SELCHANGE ? (HWND)b : picked;
+            PostMessageW(w, PICKED, (WPARAM)number, b);
+        } else if (b && what == CBN_DROPDOWN) {
+            row_before = (int)SendMessageW((HWND)b, CB_GETCURSEL, 0, 0);
+        } else if (b && what == CBN_SELENDCANCEL && picked == (HWND)b) { /* Escape */
+            picked = 0;
+            SendMessageW((HWND)b, CB_SETCURSEL, (WPARAM)row_before, 0);
+        }
         else if (b && what == BN_CLICKED)
             app_do(number, 0);
         return 0;
@@ -1133,6 +1154,9 @@ void ui_make_settings(const char *title, const char *const names[PAGES], int is_
     }
 }
 
+static int moved; /* where the launcher that this one follows was */
+static POINT was_at;
+
 /* The launcher is in the middle; during the game, the window is beside the
    game's, as far as there is room. */
 static void place_settings(void)
@@ -1148,6 +1172,10 @@ static void place_settings(void)
     int y = (by.top + by.bottom - h) / 2;
     x = x + w > room.right ? room.right - w : x;
     y = y + h > room.bottom ? room.bottom - h : y;
+    if (moved && !app_playing) {
+        SetWindowPos(settings, 0, was_at.x, was_at.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        return;
+    }
     SetWindowPos(settings, 0, x < room.left ? room.left : x, y < room.top ? room.top : y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
@@ -1168,14 +1196,19 @@ void ui_hide_settings(void)
     SetActiveWindow(window);
 }
 
-/* It goes once the click that asked for it is over. */
+/* It goes once the click that asked for it is over, and until then stays under
+   the next one. */
 void ui_drop_settings(void)
 {
     HWND old = settings;
+    RECT it;
     settings = main_button = 0;
     if (!old)
         return;
-    ShowWindow(old, SW_HIDE);
+    if (app_playing)
+        ShowWindow(old, SW_HIDE);
+    moved = !IsIconic(old) && GetWindowRect(old, &it);
+    was_at = (POINT){it.left, it.top};
     PostMessageW(old, DROP, 0, 0);
 }
 
@@ -1257,13 +1290,12 @@ int main(void)
     CoInitializeEx(0, COINIT_APARTMENTTHREADED);
     INITCOMMONCONTROLSEX some = {sizeof some, ICC_STANDARD_CLASSES | ICC_BAR_CLASSES | ICC_TAB_CLASSES};
     InitCommonControlsEx(&some);
-    choose_language();
     find_places();
     open_log();
     app_read_choices();
     int play_now = read_words();
     ask_for_full_speed();
-    make_menus();
+    sys_words();
     WNDCLASSW c = {.lpfnWndProc = on_message, .hInstance = program, .lpszClassName = L"Recoded",
                    .hCursor = LoadCursorW(0, IDC_ARROW), .hIcon = LoadIconW(program, MAKEINTRESOURCEW(1)),
                    .hbrBackground = GetStockObject(BLACK_BRUSH)};

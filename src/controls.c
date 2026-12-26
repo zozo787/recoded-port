@@ -4,6 +4,7 @@
  * the names of its controller buttons and of what the mouse has for it.
  */
 #include "controls.h"
+#include "words.h"
 #include "runtime_native.h"
 
 #include <stdio.h>
@@ -162,32 +163,31 @@ unsigned controls_pad_keys(PadState pad)
     return keys;
 }
 
-int french;
 
 const char *controls_name(int which)
 {
-    static const char *const directions[4][2] = {{"Up", "Haut"}, {"Down", "Bas"}, {"Left", "Gauche"}, {"Right", "Droite"}};
-    return which < 8 ? controls_names[which] : SAY(directions[which - 8][0], directions[which - 8][1]);
+    static const char *const directions[4] = {"Up", "Down", "Left", "Right"};
+    return which < 8 ? controls_names[which] : say(directions[which - 8]);
 }
 
 const char *controls_place_name(int button)
 {
-    static const char *const places[PAD_BUTTONS][2] = {
-        {"Bottom button", "Bouton du bas"}, {"Right button", "Bouton de droite"}, {"Left button", "Bouton de gauche"},
-        {"Top button", "Bouton du haut"}, {"L1", "L1"}, {"R1", "R1"}, {"L2", "L2"}, {"R2", "R2"}, {"Menu", "Menu"},
-        {"Options", "Options"}, {"Left stick, pressed", "Stick gauche enfoncé"}, {"Right stick, pressed", "Stick droit enfoncé"},
-        {"Left stick ↑", "Stick gauche ↑"}, {"Left stick ↓", "Stick gauche ↓"}, {"Left stick ←", "Stick gauche ←"}, {"Left stick →", "Stick gauche →"},
-        {"Right stick ↑", "Stick droit ↑"}, {"Right stick ↓", "Stick droit ↓"}, {"Right stick ←", "Stick droit ←"}, {"Right stick →", "Stick droit →"},
-        {"Cross ↑", "Croix ↑"}, {"Cross ↓", "Croix ↓"}, {"Cross ←", "Croix ←"}, {"Cross →", "Croix →"}};
-    return SAY(places[button][0], places[button][1]);
+    static const char *const places[PAD_BUTTONS] = {
+        "Bottom button", "Right button", "Left button",
+        "Top button", "L1", "R1", "L2", "R2", "Menu",
+        "Options", "Left stick, pressed", "Right stick, pressed",
+        "Left stick ↑", "Left stick ↓", "Left stick ←", "Left stick →",
+        "Right stick ↑", "Right stick ↓", "Right stick ←", "Right stick →",
+        "Cross ↑", "Cross ↓", "Cross ←", "Cross →"};
+    return say(places[button]);
 }
 
 const char *controls_mouse_name(int input)
 {
-    static const char *const names[MOUSE_INPUTS][2] = {
-        {"Right click", "Clic droit"}, {"Wheel click", "Clic molette"}, {"Wheel up", "Molette haut"},
-        {"Wheel down", "Molette bas"}, {"Button 4", "Bouton 4"}, {"Button 5", "Bouton 5"}};
-    return SAY(names[input][0], names[input][1]);
+    static const char *const names[MOUSE_INPUTS] = {
+        "Right click", "Wheel click", "Wheel up",
+        "Wheel down", "Button 4", "Button 5"};
+    return say(names[input]);
 }
 
 void controls_reset(void)

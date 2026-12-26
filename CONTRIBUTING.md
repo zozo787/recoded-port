@@ -34,7 +34,7 @@ that say why.
 ## Before a pull request
 
 1. Build both applications: `cmake --build --preset both`.
-2. Run the test of the controls: `cmake --build build --target controls_test`, then
+2. Run the tests of the controls and of the texts: `cmake --build build --target controls_test`, then
    `ctest --preset controls`.
 3. Try the change in the game, with your own ROM. [TESTING](docs/TESTING.md) has
    what helps: running without a window, pictures at chosen frames.

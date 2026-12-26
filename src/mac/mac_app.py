@@ -65,7 +65,7 @@ def main():
         "CFBundleExecutable": "Recoded", "CFBundleIdentifier": "port.khrecoded.native", "CFBundleName": "Re:coded",
         "CFBundleDisplayName": APP.stem, "CFBundlePackageType": "APPL", "CFBundleIconFile": "Recoded",
         "CFBundleInfoDictionaryVersion": "6.0", "CFBundleShortVersionString": version(), "CFBundleVersion": version().split(".")[1],
-        "CFBundleDevelopmentRegion": "en", "CFBundleLocalizations": ["en", "fr"], "CFBundleAllowMixedLocalizations": True,
+        "CFBundleDevelopmentRegion": "en", "CFBundleLocalizations": ["en", "fr", "de", "it", "es"], "CFBundleAllowMixedLocalizations": True,
         "LSMinimumSystemVersion": "11.0", "LSApplicationCategoryType": "public.app-category.games",
         "NSPrincipalClass": "NSApplication", "NSHighResolutionCapable": True, "GCSupportsControllerUserInteraction": True,
         "NSDesktopFolderUsageDescription": why, "NSDocumentsFolderUsageDescription": why,

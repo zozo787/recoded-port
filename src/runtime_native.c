@@ -375,6 +375,11 @@ FILE *khn_fopen(const char *path, const char *mode)
     return _wfopen(wide, how);
 }
 
+void khn_setenv(const char *name, const char *value)
+{
+    _putenv_s(name, value);
+}
+
 static ssize_t pread(int fd, void *to, unsigned n, s64 at)
 {
     return _lseeki64(fd, at, SEEK_SET) < 0 ? -1 : _read(fd, to, n);
@@ -393,6 +398,11 @@ static int open_file(const char *name, int writable)
 FILE *khn_fopen(const char *path, const char *mode)
 {
     return fopen(path, mode);
+}
+
+void khn_setenv(const char *name, const char *value)
+{
+    setenv(name, value, 1);
 }
 #endif
 

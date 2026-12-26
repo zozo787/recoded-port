@@ -9,10 +9,11 @@
 
 #include "controls.h"
 #include "picture.h"
+#include "words.h"
 
 #include <stddef.h>
 
-#define KH_VERSION "0.28"
+#define KH_VERSION "0.29"
 #define TITLE "Kingdom Hearts Re:coded"
 
 /* --- Commands: of the menus and of the settings' window ----------------------- */
@@ -23,7 +24,7 @@ enum {
     DO_DETAIL = 130, /* + 1, 2 or 4 */
     DO_SIZE = 140,   /* + the size in halves */
     /* the window's only; those with a value give it to app_do */
-    DO_PLAY = 150, DO_CLOSE, DO_PICK_DETAIL, DO_PICK_SIZE, DO_LEVEL, DO_DEVICE, DO_ALONE, DO_DELIVERED,
+    DO_PLAY = 150, DO_CLOSE, DO_PICK_DETAIL, DO_PICK_SIZE, DO_LANGUAGE, DO_LEVEL, DO_DEVICE, DO_ALONE, DO_DELIVERED,
     DO_STICK = 160, DO_MOUSE = 170,
     DO_CHOICE = 200 /* + the console's key, + 100 for a controller */
 };
@@ -55,7 +56,7 @@ int app_say_state(char *text, size_t size); /* for reports, without the system's
 /* The controllers: windows/pads_windows.c, or mac/main_macos.c. */
 int pads_count(void);
 int pads_id(int i); /* a number of its own while it is connected */
-const char *pads_name(int i);
+const char *pads_name(int i); /* its own, or an English one of words.c */
 PadState pads_state(int i);
 const char *pads_button_name(int i, int button); /* what is written on it, 0 when that is not known */
 
@@ -90,8 +91,10 @@ void ui_listen(void);           /* the next key is for app_waiting_key, wherever
 void ui_main_button(Part part, int yes); /* Return presses it */
 void ui_show_settings(int page);
 void ui_hide_settings(void);
-void ui_drop_settings(void); /* that one will not be seen again */
+void ui_drop_settings(void); /* that one will not be seen again; the next launcher takes its place */
 
+int sys_language(void);  /* the system's own, 0 when it is none of the five */
+void sys_words(void);    /* the menus, again: the language has changed */
 void sys_menus(void);    /* ticks and volume have changed */
 void sys_play(void);     /* starts the game, in its window */
 void sys_fit(void);      /* the game's window takes the size of what it shows */

@@ -51,7 +51,7 @@ jobs:
         run: ${{ matrix.install }}
       - name: Prepare the build
         run: cmake --preset recoded
-      - name: Test the controls
+      - name: Test the controls and the texts
         run: |
           cmake --build build --target controls_test
           ctest --preset controls

@@ -40,6 +40,7 @@ was doing.
 - 3D Resolution: the DS's own, × 2 or × 4
 - 24-bit Colours, Texture and Text Smoothing, 60 FPS
 - 16:9 for the upper screen, screens side by side, full screen
+- The game and the launcher in English, French, German, Italian or Spanish
 - Keyboard, mouse as the stylus, and controllers, with every key to choose
 
 Each is an option of its own. With the 3D resolution on "Native (DS)", the

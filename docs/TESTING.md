@@ -18,7 +18,7 @@ save is written next to the ROM: name another with `KH_SAVE`.
 
 | Variable | Meaning |
 |---|---|
-| `KH_LANGUAGE` | 1 English to 5 Spanish. |
+| `KH_LANGUAGE` | 1 English, 2 French, 3 German, 4 Italian, 5 Spanish. In the applications it comes before the choice made in the launcher. |
 | `KH_INPUT` | Buttons by frame: `KH_INPUT="2000:START,2006:"` holds Start from frame 2000 to 2005. Names: A B SELECT START RIGHT LEFT UP DOWN R L X Y, joined by `+`; `T<x>.<y>` touches pixel (x, y) of the lower screen with the stylus (`100:T128.96,104:`). Up to 4096 entries. For tests in the field: `G<x>/<z>` walks to a place, `A*` presses A now and then, `Y*` also answers Yes, `F*` fights the nearest enemy; `J<x>/<y>/<z>` puts the player at a place and `H` keeps the player's HP full and strength high, the same way in every build. `Z` resets the console once, as the game does to go back to its title. |
 | `KH_3D_SCALE` | 1, 2 or 4: "3D Resolution" in the applications: how finely the 3D is drawn, each way. The screenshots grow with it. At 1, the default, the picture is the DS's. |
 | `KH_3D_FINE` | "24-bit Colours". 1: at 2 or 4, colours of 8 bits a channel from the renderer to the window, instead of 5: light and shade make no steps. On in the applications. |
@@ -81,9 +81,10 @@ through generated calls and not through its stops (about 300 per frame).
 The reports of `hw_inventory.py` and `host_build.py` (what is left out, how each
 symbol of the DS toolchain is provided) are written in `build/reports`.
 
-The controls have a test of their own, `tests/controls_test.c`: `ctest --test-dir
-build`, once built. On GitHub, the workflow `.github/workflows/build.yml` runs it
-and builds both applications at each change of the code, without a ROM. It does
+Two parts have a test of their own: the controls, `tests/controls_test.c`, and
+the application's texts, `tests/words_test.py`, which finds one that is missing
+in a language. `ctest --test-dir build` runs both, once built. On GitHub, the
+workflow `.github/workflows/build.yml` runs them and builds both applications at each change of the code, without a ROM. It does
 not keep them.
 
 ## What has been played

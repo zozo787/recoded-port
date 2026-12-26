@@ -113,7 +113,7 @@ static void look_for_xinput(int slot)
     if (!p)
         return;
     p->slot = slot;
-    snprintf(p->name, sizeof p->name, "%s", SAY("Xbox controller", "Manette Xbox"));
+    snprintf(p->name, sizeof p->name, "%s", "Xbox controller");
     fprintf(stderr, "kh_eu: controller: XInput %d\n", slot);
 }
 
@@ -268,7 +268,7 @@ static void open_pad(const wchar_t *path)
     if (found && (p->maker == SONY || p->maker == NINTENDO)) /* they call themselves "Wireless Controller" */
         snprintf(p->name, sizeof p->name, "%s", listed);
     else if (!WideCharToMultiByte(CP_UTF8, 0, name, -1, p->name, sizeof p->name, 0, 0) || !p->name[0])
-        snprintf(p->name, sizeof p->name, "%s", found ? listed : SAY("Controller", "Manette"));
+        snprintf(p->name, sizeof p->name, "%s", found ? listed : "Controller");
     if (p->maker == NINTENDO && (p->model == PRO || p->model == JOY_L || p->model == JOY_R) && writes)
         wake_nintendo(p);
     fprintf(stderr, "kh_eu: controller: %s, %04x:%04x version %x, %s, %d axes%s, reports of %u and %u bytes%s\n", p->name, p->maker, p->model,
