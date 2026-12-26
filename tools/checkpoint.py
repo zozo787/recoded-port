@@ -9,7 +9,7 @@
 `start` takes the variables of the host shell (KH_INPUT, KH_MOVIES...).
 A RUN is `name NAME=VALUE...` in one argument, such as
 "left KH_INPUT=28100:LEFT,28130: KH_EXIT_FRAME=28400 KH_SHOT_EVERY=20";
-its screenshots and log go to DIR/name. See src/console/checkpoint.c.
+its screenshots and log go to DIR/name. See src/checkpoint.c.
 """
 import concurrent.futures as cf
 import os

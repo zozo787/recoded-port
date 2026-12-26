@@ -4,14 +4,14 @@
 
 #include <stdio.h>
 
-int khn_run(int argc, char **argv); /* runtime.c: the game, until it ends */
+int khn_run(int argc, char **argv); /* runtime_native.c: the game, until it ends */
 unsigned char *khn_memory(void);    /* the game's memory: a game address is an offset in it */
 void khn_wait_for_save(void);       /* until then, three seconds at most */
 int khn_writing(void);              /* the save was written to less than a moment ago */
 FILE *khn_fopen(const char *path, const char *mode); /* names of files are UTF-8, on Windows too */
 void khn_finish(int code);          /* the front end's last word before the program ends (main_*.c) */
 
-void raster_draw(unsigned char *ram, unsigned frame); /* raster_native.c: a 3D frame (../console/raster.h) */
+void raster_draw(unsigned char *ram, unsigned frame); /* raster_native.c: a 3D frame (raster.h) */
 
 /* front.c: what passes between the game's thread and the window's. */
 enum { FRONT_PEN = 12 }; /* key bits 0-11: A B SELECT START RIGHT LEFT UP DOWN R L X Y */
@@ -19,7 +19,7 @@ enum { FRONT_PEN = 12 }; /* key bits 0-11: A B SELECT START RIGHT LEFT UP DOWN R
 int front_open(void);
 unsigned front_input(void);
 /* How much larger than the DS to draw the 3D, 0 when nobody said; FRONT_FINE is
-   added for colours of 8 bits a channel (KH_FINE of ../console/raster.h). */
+   added for colours of 8 bits a channel (KH_FINE of raster.h). */
 enum { FRONT_FINE = 16, FRONT_CRISP = 32, FRONT_SMOOTH = 64, FRONT_WIDE = 128 }; /* the last ones: KH_CRISP, KH_SMOOTH, KH_WIDE */
 enum { FRONT_WIDTH = 342 }; /* KH_WIDTH: the upper picture's, in pixels of the DS, where FRONT_WIDE is added */
 int front_scale(void);

@@ -1,5 +1,5 @@
 /*
- * The renderer (../console/raster.c), compiled for this machine instead of being
+ * The renderer (raster.c), compiled for this machine instead of being
  * converted with the game, and shared between several threads: groups of
  * lines are handed out to whoever is free. The game waits for the frame, so
  * the memory it is drawn from stays still.
@@ -8,7 +8,7 @@
  * cores, which do the same work for a fraction of the heat. When the game has
  * to wait long for them, too often, they ask for as much as the game.
  */
-#include "runtime.h"
+#include "runtime_native.h"
 
 #include <pthread.h>
 #include <stdatomic.h>
@@ -28,7 +28,7 @@ typedef unsigned int kh_u32;
 static unsigned char *memory;
 #define KH_AT(a) ((void *)(memory + (a)))
 #define KH_RASTER_NATIVE
-#include "../console/raster.c"
+#include "raster.c"
 
 #define GROUPS 24 /* of 8 DS lines */
 #define MOST 5    /* threads: the game's and four more, as many as a Mac has frugal cores */

@@ -1,6 +1,6 @@
 /*
  * Draws the 3D frames KH_GX_DUMP=1 saved, outside the game, with the shell's
- * own renderer (../src/console/raster.c). Built and run by gx_replay.py.
+ * own renderer (../src/raster.c). Built and run by gx_replay.py.
  *
  * gx_replay [-a] [-s] [-x scale] [-f] [-c] [-r times] dump.bin out.ppm: -a without
  * anti-aliasing, -s without shadow polygons, -x 2 or 4 times as large, -f with
@@ -13,8 +13,8 @@
 #include <time.h>
 
 /* Linked below 4 GB (-no-pie): what is static has a 32-bit address. */
-#include "../src/console/gx3d.c"
-#include "../src/console/raster.c"
+#include "../src/gx3d.c"
+#include "../src/raster.c"
 
 kh_u8 kh_ds_space[KH_DS_SIZE] __attribute__((aligned(4096)));
 kh_u8 *kh_io_alias = kh_ds_space + 0x02400000;

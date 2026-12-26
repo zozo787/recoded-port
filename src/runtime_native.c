@@ -1,7 +1,7 @@
 /*
  * The native program around the converted game: memory, files, clocks and
  * threads, for Linux and macOS (x86-64 and arm64) and for Windows (x86-64). The game asks for them
- * through the functions named khn_* in platform_wasm.c and ../console/cpu.c.
+ * through the functions named khn_* in platform_wasm.c and cpu.c.
  *
  * Usage: kh_eu <your dump of the EU cartridge>
  */
@@ -27,7 +27,7 @@
 
 #include "khn_layout.h"
 #include "khn_reset.h"
-#include "runtime.h"
+#include "runtime_native.h"
 
 struct w2c_khn {
     int unused;
@@ -510,7 +510,7 @@ static void prepare_game(void)
     ram = w2c_game_memory(&khn_game)->data;
     if (w2c_game_kh_check_layout(&khn_game) != KHN_IO)
         report("khn_layout.h is not this build's");
-    /* What the Linux build's tool writes into the program (../console/overlay.c). */
+    /* What the Linux build's tool writes into the program (overlay.c). */
     memcpy(ram + KHN_RESET_TABLE, khn_reset, sizeof khn_reset);
     *(u32 *)(ram + KHN_RESET_COUNT) = sizeof khn_reset / sizeof khn_reset[0];
     running = &stacks[0];

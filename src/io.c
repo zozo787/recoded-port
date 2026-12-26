@@ -190,7 +190,7 @@ void kh_io_after_write(kh_u32 addr, int size)
     }
 }
 
-#if !defined(__wasm__) /* there every access is checked: common/hooks.h */
+#if !defined(__wasm__) /* there every access is checked: hooks.h */
 /*
  * Direct calls instead of stops. After the link, host_build.py rewrites each
  * game instruction whose memory operand is a fixed address in the page (mov,

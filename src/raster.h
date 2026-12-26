@@ -1,7 +1,7 @@
 /*
  * Between the geometry engine (gx3d.c) and the renderer (raster.c): one frame
  * to draw. The native 64-bit program compiles the renderer outside the
- * converted game (common/raster_native.c), so what the two share holds
+ * converted game (raster_native.c), so what the two share holds
  * the game's memory as 32-bit addresses.
  */
 #ifndef KH_HOST_RASTER_H

@@ -34,7 +34,7 @@
 
 #include "app.h"
 #include "pads.h"
-#include "runtime.h"
+#include "runtime_native.h"
 
 /* --- Words ------------------------------------------------------------------ */
 
@@ -61,7 +61,7 @@ static void set_variable(const char *name, const char *value, int over)
 }
 
 /* The system's language, for the application and for the game (the EU
-   cartridge has five; the console told it which: ../console/boot.c). */
+   cartridge has five; the console told it which: ../boot.c). */
 static void choose_language(void)
 {
     static const int codes[] = {LANG_ENGLISH, LANG_FRENCH, LANG_GERMAN, LANG_ITALIAN, LANG_SPANISH};

@@ -1,8 +1,8 @@
 /*
  * The platform of the converted build (tools/wasm_build.py): the shell's
  * calls to the operating system, passed to the native program around the
- * converted game (runtime.c) through the imports named "khn". It takes the
- * place of ../console/platform_linux.c.
+ * converted game (runtime_native.c) through the imports named "khn". It takes the
+ * place of platform_linux.c.
  */
 #include "host.h"
 #include "raster.h"

@@ -51,7 +51,7 @@ def main():
     for deps in OBJECTS.rglob("*.d"):
         for word in deps.read_text().replace("\\\n", " ").split()[1:]:
             path = Path(os.path.normpath(GAME / "eu" / word))
-            if path.suffix in (".c", ".h", ".cpp") and "/data/" not in str(path) and ROOT / "src/console" not in path.parents:
+            if path.suffix in (".c", ".h", ".cpp") and "/data/" not in str(path) and ROOT / "src" not in path.parents:
                 used.add(path)
     found = 0
     for path in sorted(used):

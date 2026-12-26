@@ -3,7 +3,7 @@
  * after its own helpers: what the DS does differently from WebAssembly.
  *
  * - An access to the ARM9 I/O page (KHN_IO in the game's memory) goes through
- *   the shell's hooks (../console/io.c) and to the page's alias, as the trapped
+ *   the shell's hooks (io.c) and to the page's alias, as the trapped
  *   page does in the Linux build.
  * - A call to a DS code address the game holds as a number goes to the
  *   converted function there (kh_code_redirect).

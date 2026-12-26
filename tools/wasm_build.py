@@ -5,7 +5,7 @@ The sources assume 32-bit addresses throughout. Instead of rewriting them,
 this compiles them for a 32-bit machine that every 64-bit one can host:
 
   sources -> LLVM IR -> WebAssembly objects -> one module -> C (wasm2c)
-          -> native code, linked with common
+          -> native code, linked with the program around it
 
 The game's memory is one block, and its addresses are offsets in it. Nothing
 of WebAssembly is left at run time.
@@ -42,14 +42,13 @@ import wasm_obj as wo  # noqa: E402
 ROOT, GAME, EU = eu_units.ROOT, eu_units.GAME, eu_units.EU
 OUT = eu_units.BUILD / "native"
 IR, OBJ, GEN, C = OUT / "ir", OUT / "obj", OUT / "gen", OUT / "c"
-NATIVE = ROOT / "src/common"
-MAC, WINDOWS = ROOT / "src/mac", ROOT / "src/windows"
-HOST = ROOT / "src/console"
+SHARED = eu_units.SHARED
+MAC, WINDOWS = SHARED / "mac", SHARED / "windows"
 TARGET = "--target=wasm32-unknown-unknown"
 I386_ONLY = {"--target=" + hb.TARGET, "-mno-sse", "-mstackrealign", "-fno-pic", "-fno-pie", "-g", "-c",
              "-fno-omit-frame-pointer"}
-CFLAGS = [TARGET, "-mbulk-memory", "-include", str(NATIVE / "abi.h")] + [f for f in hb.CFLAGS if f not in I386_ONLY]
-FLAGS_KEY = hashlib.sha1(("5" + repr(CFLAGS) + (NATIVE / "abi.h").read_text()).encode()).hexdigest()
+CFLAGS = [TARGET, "-mbulk-memory", "-include", str(SHARED / "abi.h")] + [f for f in hb.CFLAGS if f not in I386_ONLY]
+FLAGS_KEY = hashlib.sha1(("5" + repr(CFLAGS) + (SHARED / "abi.h").read_text()).encode()).hexdigest()
 hb.OUT, hb.OBJ, hb.GEN, hb.CFLAGS = OUT, OBJ, GEN, CFLAGS
 BASE = 0x10000000       # above every DS address, as the Linux build
 STACK = 4 << 20
@@ -227,7 +226,7 @@ TARGETS = re.compile(r"label %([-\w.$]+|\"[^\"]+\")")
 
 def loop_checks(text):
     """Loops that may wait for something an interrupt does get a call of
-    kh_loop (../src/console/time.c), which lets one in when nothing else has for
+    kh_loop (../src/time.c), which lets one in when nothing else has for
     long: on the DS it comes between any two instructions. Those that neither
     call anything nor read volatile memory do not wait."""
     out, at, found = [], 0, False
@@ -384,7 +383,7 @@ def compile_shell(sources, out_dir):
         out = out_dir / (src.stem + ".o")
         ir = out.with_suffix(".ll")
         run(["clang", *["-O2" if f == "-O1" else f for f in CFLAGS if f != "-w"], "-S", "-emit-llvm", "-x", "c", "-std=gnu99",
-             "-I", str(HOST), "-I", str(GAME / "include"), "-I", str(EU), "-Wno-unused-parameter",
+             "-I", str(SHARED), "-I", str(GAME / "include"), "-I", str(EU), "-Wno-unused-parameter",
              "-Wno-main-return-type", "-o", str(ir), str(src)])
         run(["clang", TARGET, "-mbulk-memory", "-O2", "-w", "-fdata-sections", "-Xclang", "-disable-llvm-passes",
              "-x", "ir", "-c", "-o", str(out), str(ir)])
@@ -620,8 +619,8 @@ def build_module(args):
             print("[native] %s: takes a structure by copy and its address is used" % n)
     # What one unit takes for data and another for a function: symbols.txt
     # and the definitions decide.
-    shell = compile_shell(sorted(p for p in HOST.glob("*.c") if p.name not in ("platform_linux.c", "raster.c"))
-                          + [NATIVE / "platform_wasm.c"], OUT / "shell")
+    shell = compile_shell([p for p in eu_units.console_files() if p.name not in ("platform_linux.c", "raster.c")]
+                          + [SHARED / "platform_wasm.c"], OUT / "shell")
     functions = {n: "function" for n, s in symbols.items() if s[1] == "function"}
     functions.update({s.name: "function" for p in shell for s in read_object(str(p)).symbols
                       if s.kind == wo.FUNCTION and s.visible and not s.undefined})
@@ -963,7 +962,7 @@ WINDOWS_LIBRARIES = ("user32", "gdi32", "comdlg32", "comctl32", "winmm", "ole32"
 
 
 def to_native(args):
-    """The generated C and common, for the machine asked for."""
+    """The generated C and the program around it, for the machine asked for."""
     support = next(p for p in (Path("/usr/share/wabt/wasm2c"), Path("/usr/local/share/wabt/wasm2c"),
                                Path("/opt/homebrew/share/wabt/wasm2c")) if p.exists())
     out = OUT / args.target
@@ -980,22 +979,22 @@ def to_native(args):
         zig = os.environ.get("KH_ZIG", sys.executable + " -m ziglang").split()
         cc = [*zig, "cc", "-target", {"macos-arm64": "aarch64-macos.11.0", "macos-x86_64": "x86_64-macos.11.0",
                                        "windows-x86_64": "x86_64-windows-gnu"}[args.target]]
-    flags = ["-O2", "-w", "-fno-strict-aliasing", "-fwrapv", "-I", str(C), "-I", str(NATIVE), "-I", str(support),
+    flags = ["-O2", "-w", "-fno-strict-aliasing", "-fwrapv", "-I", str(C), "-I", str(SHARED), "-I", str(support),
              "-DWASM_RT_TRAP_HANDLER=khn_trap", "-DWASM_RT_USE_STACK_DEPTH_COUNT=0",
              "-ffile-prefix-map=%s=." % ROOT]  # no folder of the builder's in the program
-    sources = sorted(C.glob("game_*.c")) + [support / "wasm-rt-impl.c", NATIVE / "runtime.c",
-                                             NATIVE / "front.c", NATIVE / "raster_native.c", NATIVE / "controls.c",
-                                             NATIVE / "picture.c"]
-    fronts = {"kh_eu_headless": NATIVE / "main_headless.c", "Recoded": MAC / "main_macos.c"}
-    applications = [NATIVE / "app.c"]  # their common part
+    sources = sorted(C.glob("game_*.c")) + [support / "wasm-rt-impl.c", SHARED / "runtime_native.c",
+                                             SHARED / "front.c", SHARED / "raster_native.c", SHARED / "controls.c",
+                                             SHARED / "picture.c"]
+    fronts = {"kh_eu_headless": SHARED / "main_headless.c", "Recoded": MAC / "main_macos.c"}
+    applications = [SHARED / "app.c"]  # their common part
     windows = args.target.startswith("windows")
     if windows:
         fronts["Recoded"] = WINDOWS / "main_windows.c"
         sources += [WINDOWS / "pads_windows.c", WINDOWS / "pad_reports.c"]
-        flags.append("-DWASM_RT_SKIP_SIGNAL_RECOVERY=1")  # runtime.c looks at the game's faults, and at no others
+        flags.append("-DWASM_RT_SKIP_SIGNAL_RECOVERY=1")  # runtime_native.c looks at the game's faults, and at no others
 
-    headers = b"".join(p.read_bytes() for d in (C, NATIVE, WINDOWS, support) for p in sorted(d.glob("*.h")))
-    headers += b"".join((HOST / n).read_bytes() for n in ("raster.c", "raster.h", "crisp.h"))  # included there
+    headers = b"".join(p.read_bytes() for d in (C, SHARED, WINDOWS, support) for p in sorted(d.glob("*.h")))
+    headers += (SHARED / "raster.c").read_bytes()  # included in raster_native.c
 
     def one(src):
         o = out / (src.stem + ".o")

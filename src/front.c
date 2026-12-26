@@ -1,9 +1,9 @@
 /*
  * What passes between the game, which runs on its own thread, and the window
- * and the sound output of the native program (../mac, ../windows): the pictures,
+ * and the sound output of the native program (mac, windows): the pictures,
  * the player's keys and stylus, the sound.
  */
-#include "runtime.h"
+#include "runtime_native.h"
 
 #include <pthread.h>
 #include <stdatomic.h>

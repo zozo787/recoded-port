@@ -14,7 +14,7 @@ OWN_ICON = ROOT / "build/icon.png"
 
 
 def version():
-    return re.search(r'#define KH_VERSION "([\d.]+)"', (ROOT / "src/common/app.h").read_text(encoding="utf-8")).group(1)
+    return re.search(r'#define KH_VERSION "([\d.]+)"', (ROOT / "src/app.h").read_text(encoding="utf-8")).group(1)
 
 
 def pictures_from(path):

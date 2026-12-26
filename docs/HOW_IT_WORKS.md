@@ -4,7 +4,7 @@ From the game's sources to a program of the Mac or of Windows. How to build and
 play it: [README](../README.md). Settings for tests: [TESTING.md](TESTING.md).
 
 There are two ways to the same game, from the same sources and the same shell
-(`src/console`, what stands for the console):
+(the files of `src/` that stand for the console, listed [below](#what-stands-for-the-console)):
 
 - the **native 64-bit program**, which is the one to play;
 - a **32-bit Linux program**, closer to the DS, used to check the other one.
@@ -18,7 +18,7 @@ applies `patches/`. What the patches are for, and how to change them:
 
 Addresses are marked by `tools/hardware.py`: every literal I/O register, palette,
 VRAM, OAM, data TCM and shared-work-area address becomes `KH_HW(0x04000008)`.
-`src/console/kh_hw.h`, included ahead of every source, maps it into `kh_ds_space`, the
+`src/kh_hw.h`, included ahead of every source, maps it into `kh_ds_space`, the
 memory standing for the DS range 0x02000000-0x07FFFFFF, with main RAM mirrored
 every 4 MB as on the DS except the data TCM. A literal behind a pointer cast is
 always marked. Otherwise it is left alone when it is a bit-mask, shift or
@@ -28,14 +28,14 @@ address, is marked only in address arithmetic, in an address-named macro, or as
 the initial value of a pointer or address variable. Main RAM literals are not
 marked: they are as often sizes and constants as addresses.
 
-## The native 64-bit program (`src/common`, `src/mac`, `src/windows`)
+## The native 64-bit program (`src`, `src/mac`, `src/windows`)
 
 The game keeps addresses in 32-bit fields and tables, so a 64-bit program
 cannot simply be compiled from it. `tools/wasm_build.py` goes through a 32-bit
 machine that every host can carry: the C sources are compiled to WebAssembly,
-linked, and translated back to C (`wasm2c`); that C, the files of `src/common`
-and those of the system are then compiled for the host. The result is an ordinary native
-program: no browser, no interpreter, no emulated processor.
+linked, and translated back to C (`wasm2c`); that C, the files of the table
+below and those of the system are then compiled for the host. The result is an
+ordinary native program: no browser, no interpreter, no emulated processor.
 
 `tools/build.py` runs it for the systems asked for, then the packager of each.
 
@@ -43,12 +43,12 @@ It needs clang and wasm-ld, wabt (`wasm2c`), binaryen (`wasm-opt`) and, for
 macOS and Windows, zig (`pip install ziglang`); no Apple SDK: the application
 opens the system's frameworks when it starts.
 
-| File of `src/common` | |
+| File of `src` | |
 |---|---|
 | `abi.h` | Structure alignment of the DS compiler, included everywhere. |
 | `platform_wasm.c` | The platform layer, inside the module. |
-| `runtime.c`, `hooks.h` | Memory, files, clocks, thread stacks (fibers on Windows), the I/O page. |
-| `raster_native.c` | The renderer of the shell (`src/console/raster.c`), compiled for the machine and shared between several threads (`KH_3D_THREADS` sets how many). On a Mac they ask for its frugal cores, unless the game has to wait for them. `KH_3D_SLOW=1` draws each pixel by itself, to compare. |
+| `runtime_native.c`, `runtime_native.h`, `hooks.h` | Memory, files, clocks, thread stacks (fibers on Windows), the I/O page. |
+| `raster_native.c` | The renderer of the shell (`src/raster.c`), compiled for the machine and shared between several threads (`KH_3D_THREADS` sets how many). On a Mac they ask for its frugal cores, unless the game has to wait for them. `KH_3D_SLOW=1` draws each pixel by itself, to compare. |
 | `front.c` | Pictures, keys and sound between the game's thread and the window's. |
 | `main_headless.c` | No window: scripts and screenshots, as the 32-bit build. `KH_WINDOW=1` adds the work a window asks for, to time it. |
 | `controls.c` | Which key of the keyboard, of the mouse and of a controller is which of the console's; the file that keeps the choice. |
@@ -65,7 +65,7 @@ same trace and the same pictures from the start to the end of the first world
 On the DS an interrupt comes between any two instructions. Here one is taken
 when the game halts, looks at a hardware register or talks to the ARM7; so that
 no loop waits for ever, `wasm_build.py` also puts a check (`kh_loop`,
-`src/console/time.c`) in every loop of the game that calls something or reads volatile
+`src/time.c`) in every loop of the game that calls something or reads volatile
 memory (`KH_TRACE=loop` tells when it was needed).
 
 ## The application
@@ -152,12 +152,12 @@ MobiClip lookup table's own symbol (the decoder reads it from the overlay
 image), and three calls to addresses where no overlay has a function
 (`module:none` in `relocs.txt`).
 
-## What stands for the console (`src/console`)
+## What stands for the console
 
 What a DS provides around the game, without a C library (the game brings its
 own MSL):
 
-| File | Role |
+| File of `src` | Role |
 |---|---|
 | `platform_linux.c` | The only file that talks to the OS: `_start` (on a stack below 2 GB: the game tells pointers from file IDs by bit 31), Linux i386 system calls, files, clocks (through the vDSO), a 1 ms tick, the trapped I/O page (plain loads and stores emulated in the handler), shared-memory mappings, division faults, calls to raw DS code addresses, a pipe to an audio player, crash report with the frame-pointer chain, `KH_TRACE=prof` sampling. The native program has another in its place. |
 | `boot.c` | Fills the shared work area (card header from the ROM, owner settings, buttons, lock IDs), does what the crt0 entry does (data TCM autoload, palette and OAM reset, IRQ vector, constructors), gives the arenas host bounds, and calls `main()`. |

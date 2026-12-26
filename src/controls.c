@@ -4,7 +4,7 @@
  * the names of its controller buttons and of what the mouse has for it.
  */
 #include "controls.h"
-#include "runtime.h"
+#include "runtime_native.h"
 
 #include <stdio.h>
 #include <stdlib.h>

@@ -27,5 +27,5 @@ what the program says is in `~/Library/Logs/Recoded.log`.
 
 | File | |
 |---|---|
-| `main_macos.c` | Windows, menus, keyboard, mouse, controllers and sound, as `../common/app.h` asks for them. On Linux it runs under GNUstep, to try it. |
+| `main_macos.c` | Windows, menus, keyboard, mouse, controllers and sound, as `../app.h` asks for them. On Linux it runs under GNUstep, to try it. |
 | `mac_app.py` | Puts the application and its zip together. |

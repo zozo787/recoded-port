@@ -18,7 +18,7 @@
  * ~/Library/Logs/Recoded.log has what the game says.
  */
 #include "app.h"
-#include "runtime.h"
+#include "runtime_native.h"
 
 #include <dlfcn.h>
 #include <fcntl.h>
@@ -164,7 +164,7 @@ static void open_system(void)
 /* --- Words ------------------------------------------------------------------ */
 
 /* The system's language, for the application and for the game (the EU
-   cartridge has five; the console told it which: ../console/boot.c). */
+   cartridge has five; the console told it which: ../boot.c). */
 static void choose_language(void)
 {
     static const char *const codes[] = {"en", "fr", "de", "it", "es"};

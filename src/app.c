@@ -3,7 +3,7 @@
  */
 #include "app.h"
 
-#include "runtime.h"
+#include "runtime_native.h"
 
 #include <stdio.h>
 #include <stdlib.h>

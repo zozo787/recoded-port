@@ -2,7 +2,7 @@
  * The application, whatever the system: its commands, the player's files, the
  * device that plays, and the settings' window, which is also what comes before
  * the game (app.c). Each system gives it a window, menus and the parts to put
- * there (../mac/main_macos.c, ../windows/main_windows.c).
+ * there (mac/main_macos.c, windows/main_windows.c).
  */
 #ifndef KHN_APP_H
 #define KHN_APP_H
@@ -52,7 +52,7 @@ int app_play_keys(unsigned others);  /* once a tick: others, the keyboard and mo
 void app_play_nothing(void);
 int app_say_state(char *text, size_t size); /* for reports, without the system's own lines */
 
-/* The controllers: ../windows/pads_windows.c, or ../mac/main_macos.c. */
+/* The controllers: windows/pads_windows.c, or mac/main_macos.c. */
 int pads_count(void);
 int pads_id(int i); /* a number of its own while it is connected */
 const char *pads_name(int i);

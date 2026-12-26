@@ -74,11 +74,9 @@ applied to the copy.
 
 | Directory | |
 |---|---|
-| `src/` | The code of the port |
-| [`src/mac/`](src/mac/README.md) | The Mac application |
-| [`src/windows/`](src/windows/README.md) | The Windows application |
-| `src/common/` | What both share: launcher, options, controls, picture, and the program under them |
-| `src/console/` | What stands for the console: display, 3D, sound, files, saves |
+| `src/` | What Mac and Windows share: launcher, options, controls, picture, and what stands for the console (display, 3D, sound, files, saves) |
+| [`src/mac/`](src/mac/README.md) | Only what the Mac needs |
+| [`src/windows/`](src/windows/README.md) | Only what Windows needs |
 | `decomp/` | The decompilation (submodule) |
 | [`patches/`](patches/README.md) | What this port corrects in the game's sources |
 | `tools/`, `tests/` | Build and checks |

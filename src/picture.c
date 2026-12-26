@@ -1,5 +1,5 @@
 /*
- * What the applications have in common (../mac, ../windows): where
+ * What the applications have in common (mac, windows): where
  * the two screens go in the window, how they are enlarged, the controller's
  * pointer, and the player's choices about the picture and the sound.
  *
@@ -7,8 +7,8 @@
  */
 #include "picture.h"
 
-#include "../console/crisp.h"
-#include "runtime.h"
+#include "crisp.h"
+#include "runtime_native.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -126,7 +126,7 @@ static unsigned dot(const void *in, int x, int y)
 }
 
 /* A screen of the DS's size, SHARP times as large, without steps along its
-   slanted lines (../console/crisp.h). Only the lines that changed since the last
+   slanted lines (crisp.h). Only the lines that changed since the last
    time are looked at again. */
 static void enlarge_crisp(const unsigned *in, unsigned *out, int screen)
 {

@@ -1,6 +1,6 @@
 """Marks the DS hardware addresses in the game's sources: 0x04000008 becomes KH_HW(0x04000008).
 
-src/console/kh_hw.h, included ahead of every source, maps the address into the
+src/kh_hw.h, included ahead of every source, maps the address into the
 memory that stands for the DS's.
 
 What is marked: an integer literal in an I/O, palette, VRAM, OAM, data TCM or

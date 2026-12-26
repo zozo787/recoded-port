@@ -1,7 +1,7 @@
 /*
  * Host view of a DS hardware address.
  *
- * Host builds compile every game source with `-include console/kh_hw.h`.
+ * Host builds compile every game source with `-include kh_hw.h`.
  * `KH_HW(a)` then names the byte of `kh_ds_space` that stands for the DS
  * address `a`, instead of the address itself. `kh_ds_space` covers the DS
  * range 0x02000000-0x07FFFFFF: main RAM, the data TCM, shared WRAM, I/O,

@@ -1,7 +1,7 @@
 /* The converted game without a window: scripted input and screenshots, as the
    Linux build (KH_INPUT, KH_SHOT_EVERY...). For tests. KH_WINDOW=1: the
    game composes every picture and its sound, as for a window. */
-#include "runtime.h"
+#include "runtime_native.h"
 
 #include <stdlib.h>
 

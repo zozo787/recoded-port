@@ -9,7 +9,7 @@
  * Which corners, by the weights of the two diagonals around each: the idea of
  * the pixel art filters of the xBR family, written anew, with stricter rules
  * for right angles. Shared by the textures (raster.c), the 2D layers over the
- * 3D (video.c) and the window (../common/picture.c).
+ * 3D (video.c) and the window (picture.c).
  */
 #ifndef KH_HOST_CRISP_H
 #define KH_HOST_CRISP_H

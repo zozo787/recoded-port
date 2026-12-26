@@ -16,7 +16,17 @@ ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
 GAME = BUILD / "game"  # the game's sources, as prepare.py makes them
 EU = GAME / "eu"
+SHARED = ROOT / "src"  # the port's files for every system; those of one are in mac/ and windows/
+# The files of the native program, around the converted game. The others stand
+# for the console and are compiled with the game.
+NATIVE_FILES = {"app.c", "controls.c", "front.c", "main_headless.c", "picture.c", "platform_wasm.c",
+                "raster_native.c", "runtime_native.c"}
 SHARED_INCLUDE = re.compile(r'#include "(src/[^"]+\.(?:c|cpp|cp|cc))"')
+
+
+def console_files():
+    """The files of src/ that stand for the console, sorted."""
+    return sorted(p for p in SHARED.glob("*.c") if p.name not in NATIVE_FILES)
 
 
 def units():

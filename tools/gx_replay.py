@@ -7,7 +7,7 @@
 
 The dumps (gx_<frame>.bin) come from a run with KH_GX_DUMP=1, beside its
 screenshots. They hold the game's textures: keep them under build/.
-Builds tools/gx_replay.c with the shell's own src/console/raster.c.
+Builds tools/gx_replay.c with the shell's own src/raster.c.
 """
 import re
 import struct
@@ -40,7 +40,7 @@ def main():
     if len(sys.argv) < 3:
         raise SystemExit(__doc__)
     EXE.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["clang", "-O2", "-w", "-no-pie", "-DKH_HOST=1", "-I", str(ROOT / "src/console"), "-o", str(EXE),
+    subprocess.run(["clang", "-O2", "-w", "-no-pie", "-DKH_HOST=1", "-I", str(ROOT / "src"), "-o", str(EXE),
                     str(ROOT / "tools/gx_replay.c")], check=True)
     dumps = sys.argv[2:]
     if sys.argv[1] == "--time":
