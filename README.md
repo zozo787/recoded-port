@@ -54,10 +54,10 @@ Windows application from the same system. What it needs, on Ubuntu 24.04:
 sudo apt install cmake ninja-build clang lld llvm wabt binaryen python3-venv
 ```
 
-On a Mac (it should do the same there, but nobody has tried yet):
+On macOS 13 or later (it should do the same there, but nobody has tried yet):
 
 ```sh
-brew install cmake ninja llvm@18 lld@18 binaryen
+brew install cmake ninja llvm@18 binaryen
 ```
 
 On Windows, install Ubuntu with

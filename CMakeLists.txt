@@ -50,11 +50,10 @@ if(RECODED_CONVERT)
         string(MAKE_C_IDENTIFIER "${name}" name)
         find_program(${name} ${program} DOC "The program ${program}"
                      HINTS /usr/lib/llvm-18/bin
-                           /opt/homebrew/opt/llvm@18/bin /opt/homebrew/opt/lld@18/bin
-                           /usr/local/opt/llvm@18/bin /usr/local/opt/lld@18/bin)
+                           /opt/homebrew/opt/llvm@18/bin /usr/local/opt/llvm@18/bin)
         if(NOT ${name})
             message(FATAL_ERROR "${program} is needed. On Ubuntu:\n  sudo apt install clang lld llvm wabt binaryen python3-venv\n"
-                                "On a Mac:\n  brew install llvm@18 lld@18 binaryen")
+                                "On a Mac:\n  brew install cmake ninja llvm@18 binaryen")
         endif()
         get_filename_component(folder "${${name}}" DIRECTORY)
         list(APPEND folders "--path=${folder}")

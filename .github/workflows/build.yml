@@ -1,5 +1,6 @@
-# Builds both applications from a fresh copy, without a ROM. It only tells
-# whether they build: they hold the game's compiled code, so they are not kept.
+# Builds both applications from a fresh copy, without a ROM: the Mac's on a Mac,
+# the one for Windows on Ubuntu, as with WSL (README.md). It only tells whether
+# they build: they hold the game's compiled code, so they are not kept.
 name: Build
 
 on:
@@ -19,9 +20,25 @@ concurrency:
 
 jobs:
   build:
-    name: Mac and Windows
-    runs-on: ubuntu-24.04
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.machine }}
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Mac
+            preset: mac
+            machine: macos-15
+            install: brew install ninja llvm@18 binaryen
+            program: build/Recoded-mac.zip Contents/MacOS/Recoded
+          - name: Windows
+            preset: windows
+            machine: ubuntu-24.04
+            install: >-
+              sudo apt-get update &&
+              sudo apt-get install -y --no-install-recommends cmake ninja-build clang lld llvm wabt binaryen
+            program: build/Recoded-windows.zip Recoded.exe
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,22 +48,19 @@ jobs:
         with:
           python-version: '3.13'
       - name: Install the compilers
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake ninja-build clang lld llvm wabt binaryen
-          python -m pip install ziglang==0.17.1
+        run: ${{ matrix.install }}
       - name: Prepare the build
-        run: cmake -G Ninja -B build
+        run: cmake --preset recoded
       - name: Test the controls
         run: |
           cmake --build build --target controls_test
-          ctest --test-dir build --output-on-failure
-      - name: Build the Mac application
-        run: cmake --build build --target mac
-      - name: Build the Windows application
-        if: ${{ !cancelled() }}
-        run: cmake --build build --target windows
-      - name: Check both packages
+          ctest --preset controls
+      - name: Build the application
+        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Check the package
         run: |
-          unzip -l build/Recoded-mac.zip | grep 'Contents/MacOS/Recoded$'
-          unzip -l build/Recoded-windows.zip | grep 'Recoded.exe$'
+          set -- ${{ matrix.program }}
+          unzip -l "$1" | grep "$2\$"
+      - name: Start the program, which asks for a ROM
+        if: matrix.preset == 'mac'
+        run: build/native/macos-arm64/kh_eu_headless 2>&1 | tee /dev/stderr | grep BK9P
