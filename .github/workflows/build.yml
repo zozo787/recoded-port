@@ -1,0 +1,51 @@
+# Builds both applications from a fresh copy, without a ROM. It only tells
+# whether they build: they hold the game's compiled code, so they are not kept.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  pull_request:
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Mac and Windows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install the compilers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld llvm wabt binaryen
+          python -m pip install ziglang==0.17.1
+      - name: Test the controls
+        run: |
+          mkdir -p build
+          clang -w -I src tests/controls_test.c src/controls.c -o build/controls_test
+          build/controls_test build/controls_test.txt
+      - name: Build the Mac application
+        run: python tools/build.py mac
+      - name: Build the Windows application
+        if: ${{ !cancelled() }}
+        run: python tools/build.py windows
+      - name: Check both packages
+        run: |
+          unzip -l build/Recoded-mac.zip | grep 'Contents/MacOS/Recoded$'
+          unzip -l build/Recoded-windows.zip | grep 'Recoded.exe$'

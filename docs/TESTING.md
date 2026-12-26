@@ -81,7 +81,9 @@ through generated calls and not through its stops (about 300 per frame).
 The reports of `hw_inventory.py` and `host_build.py` (what is left out, how each
 symbol of the DS toolchain is provided) are written in `build/reports`.
 
-The controls have a test of their own, `tests/controls_test.c`.
+The controls have a test of their own, `tests/controls_test.c`. On GitHub, the
+workflow `.github/workflows/build.yml` runs it and builds both applications at
+each change of the code, without a ROM. It does not keep them.
 
 ## What has been played
 

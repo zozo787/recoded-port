@@ -12,6 +12,9 @@ the European cartridge, as a `.nds` file, when it starts.
 This is an independent fan project, not made, approved or supported by Square
 Enix, Disney or Nintendo. No rights are granted to the game or its trademarks.
 
+**This project is made with the help of AI**, for its code, its tests and its
+documentation.
+
 > **Status: working, still in development.** The game can be played from beginning
 > to end, but expect bugs, and keep a copy of your save. Current version: 0.28.
 
@@ -21,14 +24,14 @@ Enix, Disney or Nintendo. No rights are granted to the game or its trademarks.
 |---|---|
 | Story | Played to the end credits, by scripted tests that skip some rooms |
 | Sound, movies, saves | Working |
-| Side quests and optional floors | Only sampled |
+| Side quests and optional floors | Visited in every world by automatic tests, not all finished |
 | Mac | Played on a real Mac |
-| Windows | Tested under Wine only, not yet on a real PC |
+| Windows | Tried on a real PC: the game and its settings work |
 | Tag Mode (wireless) | Opens, but never finds another player |
 | Other versions of the game | Not supported: only the European one (`BK9P`) |
 
-To come: a full play-through with the side quests, and tests on real Windows PCs
-with more controllers. If something goes wrong, Help > Diagnosis and the log file
+To come: a full play-through with the side quests, and tests on more Windows PCs
+and controllers. If something goes wrong, Help > Diagnosis and the log file
 ([Mac](src/mac/README.md), [Windows](src/windows/README.md)) say what the program
 was doing.
 
