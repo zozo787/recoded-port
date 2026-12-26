@@ -1,2 +1,62 @@
+# What is built, downloaded or tried: all of it is in build/
 build/
+build-*/
+cmake-build-*/
+out/
+CMakeCache.txt
+CMakeFiles/
+CMakeUserPresets.json
+compile_commands.json
+Testing/
+
+# Never here: the game, its saves, and applications made from it
+*.nds
+*.srl
+*.sav
+*.dsv
+*.dst
+*.zip
+*.7z
+*.rar
+*.app/
+*.dmg
+*.exe
+*.dll
+*.pdb
+*.o
+*.obj
+*.res
+*.wasm
+
+# What the program says, and pictures of tests
+*.log
+*.dmp
+*.ppm
+
+# Python
 __pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editors: only what everyone needs is kept
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+.vs/
+.idea/
+.cache/
+*.swp
+*~
+
+# Systems
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+
+# Keys
+.env
+*.pem
+*.p12
