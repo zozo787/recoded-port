@@ -1,0 +1,310 @@
+/*
+ * What passes between the game, which runs on its own thread, and the window
+ * and the sound output of the native program (../mac, ../windows): the pictures,
+ * the player's keys and stylus, the sound.
+ */
+#include "runtime.h"
+
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+static int started;
+
+void front_start(void)
+{
+    started = 1;
+}
+
+int front_open(void)
+{
+    return started;
+}
+
+/* --- Pictures --------------------------------------------------------------- */
+
+/* Four of each, 0x00RRGGBB, that change hands and are not copied: the one the
+   game fills, the last one complete, the window's and the one it had before. */
+static struct {
+    unsigned colors[2][FRONT_ROOM];
+    int scales[2], widths[2];
+} store[4];
+static int filled = 0, complete = 1, taken_now = 2, taken_before = 3;
+static int fresh;
+static _Atomic int picture_rate; /* pictures in the last whole second: 60 at the DS's speed */
+static _Atomic int load; /* of the processor in that second: 100 is one core all the time */
+static _Atomic int wanted_scale;
+
+int front_scale(void)
+{
+    return wanted_scale;
+}
+
+void front_set_scale(int scale)
+{
+    wanted_scale = scale;
+}
+
+int front_rate(void)
+{
+    return picture_rate;
+}
+
+int front_load(void)
+{
+    return load;
+}
+
+static void count_picture(void)
+{
+    static time_t second;
+    static int count;
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    if (t.tv_sec != second) {
+        picture_rate = t.tv_sec == second + 1 ? count : 0;
+        static double worked, at;
+        struct timespec used;
+        clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &used);
+        double work = used.tv_sec + used.tv_nsec / 1e9, now = t.tv_sec + t.tv_nsec / 1e9;
+        load = (int)((work - worked) / (now - at) * 100 + 0.5);
+        worked = work, at = now;
+        second = t.tv_sec;
+        count = 0;
+    }
+    count++;
+}
+
+static void convert(const void *from, int scale, int which, int screen)
+{
+    static unsigned colors[0x8000];
+    if (!colors[1])
+        for (unsigned c = 0; c < 0x8000; c++) {
+            unsigned r = c & 31, g = c >> 5 & 31, b = c >> 10 & 31;
+            colors[c] = (r << 3 | r >> 2) << 16 | (g << 3 | g >> 2) << 8 | (b << 3 | b >> 2);
+        }
+    int times = scale & (FRONT_FINE - 1), width = scale & FRONT_WIDE ? FRONT_WIDTH : 256, count = 192 * width * times * times;
+    unsigned *restrict to = store[which].colors[screen];
+    if (scale & FRONT_FINE) {
+        const unsigned *restrict all = from;
+        for (int i = 0; i < count; i++)
+            to[i] = (all[i] & 255) << 16 | (all[i] & 0xFF00) | (all[i] >> 16 & 255);
+    } else {
+        const unsigned short *restrict few = from;
+        for (int i = 0; i < count; i++)
+            to[i] = colors[few[i] & 0x7FFF];
+    }
+    store[which].scales[screen] = times;
+    store[which].widths[screen] = width;
+}
+
+void front_picture(const void *top, int top_scale, const void *bottom, int bottom_scale)
+{
+    count_picture();
+    convert(top, top_scale, filled, 0);
+    convert(bottom, bottom_scale, filled, 1);
+    pthread_mutex_lock(&lock);
+    int was = complete;
+    complete = filled;
+    filled = was;
+    fresh = 1;
+    pthread_mutex_unlock(&lock);
+}
+
+int front_take(unsigned *now[2], unsigned *before[2], int scales[2], int widths[2])
+{
+    pthread_mutex_lock(&lock);
+    int is = fresh;
+    if (is) {
+        int was = taken_before;
+        taken_before = taken_now;
+        taken_now = complete;
+        complete = was;
+    }
+    fresh = 0;
+    pthread_mutex_unlock(&lock);
+    for (int s = 0; s < 2; s++) {
+        now[s] = store[taken_now].colors[s];
+        before[s] = store[taken_before].colors[s];
+        scales[s] = store[taken_now].scales[s];
+        widths[s] = store[taken_now].widths[s];
+    }
+    return is;
+}
+
+/* --- Keys and stylus -------------------------------------------------------- */
+
+#define SHORTEST 3 /* frames: a press is seen that long at least */
+static unsigned held;        /* bits 0-11 the keys, 12 the stylus */
+static int pen_x, pen_y;
+static int left[13];         /* frames a press still lasts */
+
+static void press(unsigned bits, unsigned mask)
+{
+    pthread_mutex_lock(&lock);
+    for (int i = 0; i < 13; i++)
+        if ((bits & ~held) >> i & 1)
+            left[i] = SHORTEST;
+    held = (held & ~mask) | bits;
+    pthread_mutex_unlock(&lock);
+}
+
+void front_hold(unsigned keys)
+{
+    press(keys & 0xFFF, 0xFFF);
+}
+
+/* A wheel's notch is no press that lasts: it makes one, long enough to be
+   seen, then a pause as long, so that each notch counts. Those waiting are few,
+   so that the game stops with the wheel; the other way forgets them. */
+#define MOST_TAPS 4
+static unsigned tap;          /* the key */
+static int tap_left, tap_more; /* frames of this one, presses after it */
+
+void front_tap(unsigned key)
+{
+    pthread_mutex_lock(&lock);
+    if (key != tap || !tap_left) {
+        tap = key & 0xFFF;
+        tap_left = 2 * SHORTEST;
+        tap_more = 0;
+    } else if (tap_more < MOST_TAPS - 1) {
+        tap_more++;
+    }
+    pthread_mutex_unlock(&lock);
+}
+
+void front_pen(int down, int x, int y)
+{
+    if (down) {
+        pthread_mutex_lock(&lock);
+        pen_x = x < 0 ? 0 : x > 255 ? 255 : x;
+        pen_y = y < 0 ? 0 : y > 191 ? 191 : y;
+        pthread_mutex_unlock(&lock);
+    }
+    press(down ? 1u << FRONT_PEN : 0, 1u << FRONT_PEN);
+}
+
+/* Once a frame. */
+unsigned front_input(void)
+{
+    pthread_mutex_lock(&lock);
+    unsigned bits = held;
+    for (int i = 0; i < 13; i++)
+        if (left[i]) {
+            left[i]--;
+            bits |= 1u << i;
+        }
+    if (tap_left) {
+        if (tap_left > SHORTEST)
+            bits |= tap;
+        if (!--tap_left && tap_more) {
+            tap_more--;
+            tap_left = 2 * SHORTEST;
+        }
+    }
+    bits |= (unsigned)pen_x << 16 | (unsigned)pen_y << 24;
+    pthread_mutex_unlock(&lock);
+    return bits;
+}
+
+/* --- Sound ------------------------------------------------------------------ */
+
+/* The game makes 32768 samples a second of its clock; the output takes them
+   by its own. The output reads a little faster or slower to keep WANTED
+   samples waiting. */
+#define ROOM 16384u /* a power of two */
+#define WANTED 2000 /* 61 ms */
+static short ring[ROOM][2];
+static _Atomic unsigned written, taken;
+
+/* For reports: what came in and went out. */
+static _Atomic unsigned made, asked, gaps;
+static _Atomic int loudest;
+
+void front_sound(const short *samples, unsigned frames)
+{
+    if (!started)
+        return;
+    made += frames;
+    for (unsigned i = 0; i < frames * 2; i += 16)
+        if (samples[i] > loudest)
+            loudest = samples[i];
+    unsigned at = atomic_load_explicit(&written, memory_order_relaxed);
+    unsigned room = ROOM - 8 - (at - atomic_load_explicit(&taken, memory_order_acquire));
+    if (frames > room)
+        frames = room; /* nobody listens */
+    for (unsigned i = 0; i < frames; i++)
+        memcpy(ring[(at + i) % ROOM], samples + i * 2, 4);
+    atomic_store_explicit(&written, at + frames, memory_order_release);
+}
+
+static _Atomic float wanted_volume = 1;
+
+void front_set_volume(double volume)
+{
+    wanted_volume = volume < 0 ? 0 : volume > 1 ? 1 : (float)volume;
+}
+
+void front_sound_state(char *out, unsigned size)
+{
+    snprintf(out, size, "made %u, asked %u, waiting %d, gaps %u, loudest %d", made, asked, (int)(written - taken), gaps, loudest);
+}
+
+void front_listen(short *out, unsigned frames, double rate)
+{
+    static double part;      /* of a sample, past `taken` */
+    static double level = WANTED;
+    static int flowing;
+    unsigned at = atomic_load_explicit(&taken, memory_order_relaxed);
+    int waiting = (int)(atomic_load_explicit(&written, memory_order_acquire) - at);
+    /* Old sound is left out: when it begins, and after the start-up, where the
+       game is ahead of its clock for a moment. */
+    if (waiting > (flowing ? WANTED * 4 : WANTED * 2)) {
+        at += (unsigned)(waiting - WANTED);
+        waiting = WANTED;
+        level = WANTED;
+    }
+    if (!flowing && waiting >= WANTED) {
+        flowing = 1;
+        level = WANTED;
+    }
+    level += (waiting - level) * 0.02;
+    double off = (level - WANTED) / WANTED;
+    double step = (1 + (off > 1 ? 1 : off) * 0.01) * 32768 / rate;
+    asked += frames;
+    unsigned i = 0;
+    for (; flowing && i < frames; i++) {
+        if (waiting < 4) {
+            flowing = 0;
+            gaps++;
+            break;
+        }
+        double t = part;
+        for (int side = 0; side < 2; side++) { /* a cubic through four samples */
+            double a = ring[at % ROOM][side], b = ring[(at + 1) % ROOM][side];
+            double c = ring[(at + 2) % ROOM][side], d = ring[(at + 3) % ROOM][side];
+            double v = b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+            out[i * 2 + side] = (short)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+        }
+        part += step;
+        int whole = (int)part;
+        part -= whole;
+        at += (unsigned)whole;
+        waiting -= whole;
+    }
+    memset(out + i * 2, 0, (frames - i) * 4);
+    /* The game goes on at its own pace whatever the volume. A change is spread
+       over a hundredth of a second: at once, it would click. */
+    static float volume = 1;
+    float wanted = wanted_volume, step_by = (float)(100 / rate);
+    for (unsigned k = 0; k < frames && (volume != 1 || wanted != 1); k++) {
+        volume = volume < wanted - step_by ? volume + step_by : volume > wanted + step_by ? volume - step_by : wanted;
+        for (int side = 0; side < 2; side++)
+            out[k * 2 + side] = (short)((float)out[k * 2 + side] * volume);
+    }
+    atomic_store_explicit(&taken, at, memory_order_release);
+}

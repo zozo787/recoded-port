@@ -1,0 +1,400 @@
+diff --git a/eu/src/overlays/ov001/calls/ReleaseActorSoundSlotsByKey.c b/eu/src/overlays/ov001/calls/ReleaseActorSoundSlotsByKey.c
+--- a/eu/src/overlays/ov001/calls/ReleaseActorSoundSlotsByKey.c
++++ b/eu/src/overlays/ov001/calls/ReleaseActorSoundSlotsByKey.c
+@@ -13,3 +13,7 @@ void ReleaseActorSoundSlotsByKey(int owner,u32 firstId,u32 secondId) {
+     slot = (u8 *)(owner + 0x3b4 + index * 2);
++#if defined(__MWERKS__)
+     if ((((slot[1] != '\0') && (entry = (u16 *)GetStageEntrySlot(), entry != (u16 *)0x0)
++#else /* the number is still in r0 on the DS */
++    if ((((slot[1] != '\0') && (entry = (u16 *)GetStageEntrySlot(slot[1]), entry != (u16 *)0x0)
++#endif
+          ) && (*(int *)(entry + 2) != 0)) &&
+diff --git a/eu/src/overlays/ov040/calls/ApplyRewardEntryOffset.c b/eu/src/overlays/ov040/calls/ApplyRewardEntryOffset.c
+--- a/eu/src/overlays/ov040/calls/ApplyRewardEntryOffset.c
++++ b/eu/src/overlays/ov040/calls/ApplyRewardEntryOffset.c
+@@ -2,3 +2,7 @@
+ 
++#if defined(__MWERKS__)
+ extern unsigned int LoadMovieCounter(void);
++#else
++extern unsigned int LoadMovieCounter(int which);
++#endif
+ extern void StoreMovieCounter(int entry, unsigned int value);
+@@ -10,3 +14,7 @@ void ApplyRewardEntryOffset(int entry, int offset)
+     if (entry != 0) {
++#if defined(__MWERKS__)
+         baseValue = LoadMovieCounter();
++#else /* still in r0 on the DS */
++        baseValue = LoadMovieCounter(entry);
++#endif
+         StoreMovieCounter(entry, baseValue + offset);
+diff --git a/eu/src/overlays/ov059/calls/UpdateGlobalActorGaugePanel.c b/eu/src/overlays/ov059/calls/UpdateGlobalActorGaugePanel.c
+--- a/eu/src/overlays/ov059/calls/UpdateGlobalActorGaugePanel.c
++++ b/eu/src/overlays/ov059/calls/UpdateGlobalActorGaugePanel.c
+@@ -6,3 +6,7 @@ extern u32 GaugePanel_Update;
+ void UpdateGlobalActorGaugePanel(void) {
++#if defined(__MWERKS__)
+     ((void (*)(u32))&GaugePanel_Update)(gOverlay059ActorGlobalStorage + 5412);
++#else /* the owner is still in r1 on the DS */
++    ((void (*)(u32, u32))&GaugePanel_Update)(gOverlay059ActorGlobalStorage + 5412, gOverlay059ActorGlobalStorage);
++#endif
+ }
+diff --git a/src/arm9/audio/StopSeqArcOrDefault_0204d960.c b/src/arm9/audio/StopSeqArcOrDefault_0204d960.c
+--- a/src/arm9/audio/StopSeqArcOrDefault_0204d960.c
++++ b/src/arm9/audio/StopSeqArcOrDefault_0204d960.c
+@@ -3,5 +3,13 @@
+ extern u8 *g_soundWork_0206084c;
++#if defined(__MWERKS__)
+ extern void func_0201d53c(int seqArcNo);
++#else
++extern void func_0201d53c(int seqArcNo, int index, int fadeFrame);
++#endif
+ 
++#if defined(__MWERKS__)
+ void StopSeqArcOrDefault_0204d960(int seqArcNo)
++#else /* the other two stay in their registers on the DS */
++void StopSeqArcOrDefault_0204d960(int seqArcNo, int index, int fadeFrame)
++#endif
+ {
+@@ -10,3 +18,7 @@ void StopSeqArcOrDefault_0204d960(int seqArcNo)
+     }
++#if defined(__MWERKS__)
+     func_0201d53c(seqArcNo);
++#else
++    func_0201d53c(seqArcNo, index, fadeFrame);
++#endif
+ }
+diff --git a/src/arm9/core_matching/CompleteFileTransfer_0200b178.c b/src/arm9/core_matching/CompleteFileTransfer_0200b178.c
+--- a/src/arm9/core_matching/CompleteFileTransfer_0200b178.c
++++ b/src/arm9/core_matching/CompleteFileTransfer_0200b178.c
+@@ -6,3 +6,7 @@ extern void func_0200494c(int state);
+ extern void func_02002af8(void *queue);
++#if defined(__MWERKS__)
+ extern void func_0200a200(void *file);
++#else
++extern void func_0200a200(void *file, int result);
++#endif
+ extern int func_0200a67c(void *archive, int arg);
+@@ -26,3 +30,7 @@ void CompleteFileTransfer_0200b178(void *context, int result)
+ 
++#if defined(__MWERKS__)
+     func_0200a200(file);
++#else /* the result is still in r1 on the DS */
++    func_0200a200(file, result);
++#endif
+     next = (void *)func_0200a67c(context, 1);
+diff --git a/src/arm9/packed_bits/WritePackedBits_0202d560.c b/src/arm9/packed_bits/WritePackedBits_0202d560.c
+--- a/src/arm9/packed_bits/WritePackedBits_0202d560.c
++++ b/src/arm9/packed_bits/WritePackedBits_0202d560.c
+@@ -12,3 +12,9 @@ void WritePackedBits_0202d560(u32 *base, u32 bitOffset, u32 bitCount, u32 value)
+             bitCount -= n;
++#if defined(__MWERKS__)
+             *base = (*base & ~mask) | (mask & (value >> bitCount));
++#else
++            /* Runs longer than a word are cleared with this: the ARM shift
++               by 32 or more gives 0, which C does not promise. */
++            *base = (*base & ~mask) | (bitCount < 32 ? mask & (value >> bitCount) : 0);
++#endif
+             base++;
+diff --git a/src/arm9/random_number_generation/InitRandomFromEntropy_02029ad8.c b/src/arm9/random_number_generation/InitRandomFromEntropy_02029ad8.c
+--- a/src/arm9/random_number_generation/InitRandomFromEntropy_02029ad8.c
++++ b/src/arm9/random_number_generation/InitRandomFromEntropy_02029ad8.c
+@@ -39,2 +39,7 @@ void InitRandomFromEntropy_02029ad8(void)
+ 
++#if !defined(__MWERKS__)
++    /* The DS code mixes into whatever the registers held. */
++    seed32 = 0;
++    seed64 = 0;
++#endif
+     OS_GetLowEntropyData_02004c24(entropy);
+diff --git a/src/arm9/shared_engine/func_020367b0.c b/src/arm9/shared_engine/func_020367b0.c
+--- a/src/arm9/shared_engine/func_020367b0.c
++++ b/src/arm9/shared_engine/func_020367b0.c
+@@ -2,2 +2,3 @@ extern int func_0202fdb8();
+ 
++#if defined(__MWERKS__)
+ int func_020367b0(int arg0) {
+@@ -5 +6,8 @@ int func_020367b0(int arg0) {
+ }
++#else
++/* Host: on the DS the node arrives in r1 and reaches func_0202fdb8 untouched;
++   here it has to be passed on. */
++int func_020367b0(int arg0, int arg1) {
++    return func_0202fdb8(arg0 + 0x10, arg1);
++}
++#endif
+diff --git a/src/arm9/shared_engine/func_020367c0.c b/src/arm9/shared_engine/func_020367c0.c
+--- a/src/arm9/shared_engine/func_020367c0.c
++++ b/src/arm9/shared_engine/func_020367c0.c
+@@ -2,2 +2,3 @@ extern int func_0202fdcc();
+ 
++#if defined(__MWERKS__)
+ int func_020367c0(int arg0) {
+@@ -5 +6,8 @@ int func_020367c0(int arg0) {
+ }
++#else
++/* Host: on the DS the node arrives in r1 and reaches func_0202fdcc untouched;
++   here it has to be passed on. */
++int func_020367c0(int arg0, int arg1) {
++    return func_0202fdcc(arg0 + 0x10, arg1);
++}
++#endif
+diff --git a/src/arm9/spatial_queries/MoveActorAndSnapToGround_02037870.c b/src/arm9/spatial_queries/MoveActorAndSnapToGround_02037870.c
+--- a/src/arm9/spatial_queries/MoveActorAndSnapToGround_02037870.c
++++ b/src/arm9/spatial_queries/MoveActorAndSnapToGround_02037870.c
+@@ -426,2 +426,7 @@ void MoveActorAndSnapToGround_02037870(VecFx32 *pos, VecFx32 *vel, CollActor *ac
+     query.unk_3D = 1;
++#if !defined(__MWERKS__)
++    /* The game never sets this byte before the first query and reads whatever the stack holds: whether a
++       moving target is swept along with the actor. Give it the default of CollisionQuery_Init. */
++    query.unk_3E = 1;
++#endif
+     query.onContact = MakeCallback(func_02036d20, &state);
+diff --git a/src/arm9/spatial_queries/ResolveContactPushOut_020382b0.c b/src/arm9/spatial_queries/ResolveContactPushOut_020382b0.c
+--- a/src/arm9/spatial_queries/ResolveContactPushOut_020382b0.c
++++ b/src/arm9/spatial_queries/ResolveContactPushOut_020382b0.c
+@@ -196,3 +196,7 @@ void ResolveContactPushOut_020382b0(void *world, s32 unused, Mover *mover, Hit *
+     VecFx32 otherNormal;
++#if defined(__MWERKS__)
+     u8 history[4];
++#else
++    u8 history[6]; /* one per pass of the loop; the ROM's last two land on a spent temporary */
++#endif
+     u8 count;
+diff --git a/src/ov001/shared_engine/ReadActiveMenuState_0206c328.c b/src/ov001/shared_engine/ReadActiveMenuState_0206c328.c
+--- a/src/ov001/shared_engine/ReadActiveMenuState_0206c328.c
++++ b/src/ov001/shared_engine/ReadActiveMenuState_0206c328.c
+@@ -8,2 +8,3 @@ typedef struct MenuContext {
+ extern MenuContext *data_ov001_020a0484;
++#if defined(__MWERKS__)
+ extern void func_ov001_0206b95c(void *state, u8 *out);
+@@ -18 +19,14 @@ void ReadActiveMenuState_0206c328(u8 *out)
+ }
++#else
++/* Its callers use what ResolveWaitTarget leaves in r0, or the 0 stored here. */
++extern int func_ov001_0206b95c(void *state, u8 *out);
++
++int ReadActiveMenuState_0206c328(u8 *out)
++{
++    if (data_ov001_020a0484 == NULL) {
++        *out = 0;
++        return 0;
++    }
++    return func_ov001_0206b95c(data_ov001_020a0484->state, out);
++}
++#endif
+diff --git a/src/ov001/shared_engine/SpawnStageObjectActor_02096ae0.c b/src/ov001/shared_engine/SpawnStageObjectActor_02096ae0.c
+--- a/src/ov001/shared_engine/SpawnStageObjectActor_02096ae0.c
++++ b/src/ov001/shared_engine/SpawnStageObjectActor_02096ae0.c
+@@ -39,3 +39,7 @@ extern SpawnedActor *GetStageActor_0209c040(int id);
+ extern SpawnRequest *GetStageController_0209c120(u32 id);
++#if defined(__MWERKS__)
+ extern u16 GetStageRowIndex_0209c228(void);
++#else
++extern u16 GetStageRowIndex_0209c228(int offset);
++#endif
+ 
+@@ -60,3 +64,7 @@ int SpawnStageObjectActor_02096ae0(int assignRow, SpawnParams *params, VecFx32 *
+     if (assignRow) {
++#if defined(__MWERKS__)
+         request->row = GetStageRowIndex_0209c228();
++#else /* still in r0 on the DS */
++        request->row = GetStageRowIndex_0209c228(assignRow);
++#endif
+     }
+diff --git a/src/ov001/shared_engine/func_ov001_02069464.c b/src/ov001/shared_engine/func_ov001_02069464.c
+--- a/src/ov001/shared_engine/func_ov001_02069464.c
++++ b/src/ov001/shared_engine/func_ov001_02069464.c
+@@ -3,2 +3,6 @@
+ extern u8 func_ov001_02068dcc(u32 mask);
++#if !defined(__MWERKS__)
++extern int PollTimerTask_02069400();
++extern int func_ov001_02069434();
++#endif
+ 
+@@ -12,6 +16,14 @@ BOOL func_ov001_02069464(u32 *slot)
+             *(u8 *)((int)slot + 0x11) = result;
++#if defined(__MWERKS__)
+             *slot = 0x2069401;
++#else
++            *slot = (u32)PollTimerTask_02069400;
++#endif
+             return 0;
+         }
++#if defined(__MWERKS__)
+         *slot = 0x2069435;
++#else
++        *slot = (u32)func_ov001_02069434;
++#endif
+     }
+diff --git a/src/ov001/shared_engine/func_ov001_02069de0.c b/src/ov001/shared_engine/func_ov001_02069de0.c
+--- a/src/ov001/shared_engine/func_ov001_02069de0.c
++++ b/src/ov001/shared_engine/func_ov001_02069de0.c
+@@ -4,2 +4,6 @@ extern int func_02021e44(u32 str);
+ extern void func_01ff89a8(u32 src, void *dest, int len);
++#if !defined(__MWERKS__)
++extern int OpenNamedSessionArchive(int context);
++extern int OpenDefaultSessionArchive(int context);
++#endif
+ 
+@@ -15,6 +19,14 @@ void func_ov001_02069de0(u32 *slot, int source, int isSecondary)
+     if (isSecondary != 0) {
++#if defined(__MWERKS__)
+         *slot = 0x2069dcd;
++#else
++        *slot = (u32)OpenNamedSessionArchive;
++#endif
+         return;
+     }
++#if defined(__MWERKS__)
+     *slot = 0x2069dbd;
++#else
++    *slot = (u32)OpenDefaultSessionArchive;
++#endif
+     return;
+diff --git a/src/ov002/unclassified_helpers/DispatchContextCommand_02066c78.c b/src/ov002/unclassified_helpers/DispatchContextCommand_02066c78.c
+--- a/src/ov002/unclassified_helpers/DispatchContextCommand_02066c78.c
++++ b/src/ov002/unclassified_helpers/DispatchContextCommand_02066c78.c
+@@ -27,3 +27,7 @@ extern void func_ov002_02067974(u32 value, u32 extra, void *buffer);
+ 
++#if defined(__MWERKS__)
+ extern void LoadStoredPlayerCard_020671f4(void *buffer);
++#else
++extern void LoadStoredPlayerCard_020671f4(void *buffer, int index);
++#endif
+ extern u32 GetContextSlotCount_020672f4(void);
+@@ -128,3 +132,7 @@ u32 DispatchContextCommand_02066c78(u32 command, u32 value, u32 extra, void *buf
+         case 0:
++#if defined(__MWERKS__)
+             LoadStoredPlayerCard_020671f4(buffer);
++#else /* the index is still in r1 on the DS */
++            LoadStoredPlayerCard_020671f4(buffer, value);
++#endif
+             break;
+diff --git a/src/ov015/reviewed_helpers/func_ov015_02074d00.c b/src/ov015/reviewed_helpers/func_ov015_02074d00.c
+--- a/src/ov015/reviewed_helpers/func_ov015_02074d00.c
++++ b/src/ov015/reviewed_helpers/func_ov015_02074d00.c
+@@ -6,2 +6,5 @@ extern unsigned int func_ov015_020737c4();
+ extern unsigned int func_ov015_020737d4();
++#if !defined(__MWERKS__)
++static u8 sWirelessWork[0xf00] __attribute__((aligned(32)));
++#endif
+ 
+@@ -11,3 +14,7 @@ unsigned int func_ov015_02074d00(void) {
+   func_ov015_020737c4(3);
++#if defined(__MWERKS__)
+   result = FS_ReadFile_0201169c(0x20803e0,func_ov015_02074d44,(void *)0x2);
++#else
++  result = FS_ReadFile_0201169c(sWirelessWork,func_ov015_02074d44,(void *)0x2);
++#endif
+   if (result != (void *)0x2) {
+diff --git a/src/ov015/wireless/advance_wireless_task_step_020737f0.c b/src/ov015/wireless/advance_wireless_task_step_020737f0.c
+--- a/src/ov015/wireless/advance_wireless_task_step_020737f0.c
++++ b/src/ov015/wireless/advance_wireless_task_step_020737f0.c
+@@ -2,3 +2,7 @@ extern void func_020737c4(int state);
+ extern int func_02011738(void *fn, void *arg);
++#if defined(__MWERKS__)
+ extern void func_020737d4(void);
++#else
++extern void func_020737d4(int code);
++#endif
+ extern void func_02073830(void);
+@@ -8,2 +12,3 @@ int advance_wireless_task_step_020737f0(void) {
+     func_020737c4(3);
++#if defined(__MWERKS__)
+     if (func_02011738((void *)&func_02073830, &data_0207ea20) == 2) {
+@@ -12,2 +17,9 @@ int advance_wireless_task_step_020737f0(void) {
+     func_020737d4();
++#else /* the result is still in r0 on the DS */
++    int code = func_02011738((void *)&func_02073830, &data_0207ea20);
++    if (code == 2) {
++        return 1;
++    }
++    func_020737d4(code);
++#endif
+     func_020737c4(9);
+diff --git a/src/ov016/field_objects/MoveFieldObjectWithCollision_020a34fc.c b/src/ov016/field_objects/MoveFieldObjectWithCollision_020a34fc.c
+--- a/src/ov016/field_objects/MoveFieldObjectWithCollision_020a34fc.c
++++ b/src/ov016/field_objects/MoveFieldObjectWithCollision_020a34fc.c
+@@ -89,2 +89,3 @@ void MoveFieldObjectWithCollision_020a34fc(FieldObject *object, BOOL keepVelocit
+     CollisionQuery query;
++#if defined(__MWERKS__)
+     s32 swept[6];
+@@ -92,2 +93,13 @@ void MoveFieldObjectWithCollision_020a34fc(FieldObject *object, BOOL keepVelocit
+     CollisionShape shape;
++#else
++    /* The sweep reads the delta and the swept box right after the shape, as the ROM's frame has them. */
++    struct {
++        CollisionShape shape;
++        VecFx32 delta;
++        s32 box[6];
++    } sweep;
++#define swept sweep.box
++#define sweepDelta sweep.delta
++#define shape sweep.shape
++#endif
+     VecFx32 carrier;
+diff --git a/src/ov016/field_objects/OnMode11FieldObjectHit_020a3b44.c b/src/ov016/field_objects/OnMode11FieldObjectHit_020a3b44.c
+--- a/src/ov016/field_objects/OnMode11FieldObjectHit_020a3b44.c
++++ b/src/ov016/field_objects/OnMode11FieldObjectHit_020a3b44.c
+@@ -45,4 +45,11 @@ extern void func_ov016_020a566c(void *self, void *other, void *contact, HitInfo
+ 
++#if defined(__MWERKS__)
+ void OnMode11FieldObjectHit_020a3b44(void *self, void *other, void *contact, HitInfo *hit, HitContext context)
+ {
++#else
++/* The caller goes through a pointer and passes four words; not every ABI passes a structure that way. */
++void OnMode11FieldObjectHit_020a3b44(void *self, void *other, void *contact, HitInfo *hit, FieldObject *contextObj, int contextArg1, int contextArg2, int contextArg3)
++{
++    HitContext context = { contextObj, contextArg1, contextArg2, contextArg3 };
++#endif
+     FieldObject *obj = context.obj;
+diff --git a/src/ov016/field_objects/OnMode7FieldObjectHit_020a4694.c b/src/ov016/field_objects/OnMode7FieldObjectHit_020a4694.c
+--- a/src/ov016/field_objects/OnMode7FieldObjectHit_020a4694.c
++++ b/src/ov016/field_objects/OnMode7FieldObjectHit_020a4694.c
+@@ -55,4 +55,11 @@ extern void OnFieldUnitPushedUp_020a566c(void *self, u16 other, const VecFx32 *p
+ 
++#if defined(__MWERKS__)
+ void OnMode7FieldObjectHit_020a4694(void *self, u16 other, const VecFx32 *push, HitInfo *hit, HitContext context)
+ {
++#else
++/* The caller goes through a pointer and passes four words; not every ABI passes a structure that way. */
++void OnMode7FieldObjectHit_020a4694(void *self, u16 other, const VecFx32 *push, HitInfo *hit, int contextObj, int contextArg1, int contextArg2, int contextArg3)
++{
++    HitContext context = { contextObj, contextArg1, contextArg2, contextArg3 };
++#endif
+     FieldObject *obj = (FieldObject *)context.obj;
+diff --git a/src/ov024/unclassified_helpers/FillRandomEmptySlots_020b6188.c b/src/ov024/unclassified_helpers/FillRandomEmptySlots_020b6188.c
+--- a/src/ov024/unclassified_helpers/FillRandomEmptySlots_020b6188.c
++++ b/src/ov024/unclassified_helpers/FillRandomEmptySlots_020b6188.c
+@@ -24,3 +24,11 @@ void FillRandomEmptySlots_020b6188(Ov024Board *board, int count) {
+                 board->slotValues[slotIndex] = PickRandomSetBit_020b6554(freeMask);
++#if defined(__MWERKS__)
+                 freeMask ^= 1 << board->slotValues[slotIndex];
++#else
++                /* -1 when no piece is left: the ARM shift then gives 0,
++                   which C does not promise. */
++                if (board->slotValues[slotIndex] >= 0) {
++                    freeMask ^= 1 << board->slotValues[slotIndex];
++                }
++#endif
+                 break;
+diff --git a/src/ov040/unclassified_helpers/ShutdownScreenWork_020bd990.c b/src/ov040/unclassified_helpers/ShutdownScreenWork_020bd990.c
+--- a/src/ov040/unclassified_helpers/ShutdownScreenWork_020bd990.c
++++ b/src/ov040/unclassified_helpers/ShutdownScreenWork_020bd990.c
+@@ -29,3 +29,7 @@ extern FieldEntry *GetBoundedEntryField_0206db5c(int index);
+ extern int func_ov035_020bafb4(void);
++#if defined(__MWERKS__)
+ extern int func_ov001_02087214(void);
++#else
++extern int func_ov001_02087214(int index);
++#endif
+ extern void func_ov019_020a3640(void *self);
+@@ -42,3 +46,7 @@ void ShutdownScreenWork_020bd990(void) {
+         func_ov035_020bafb4();
++#if defined(__MWERKS__)
+         func_ov019_020a3640(func_ov001_02087214());
++#else /* the index is still in r0 on the DS */
++        func_ov019_020a3640(func_ov001_02087214(func_ov035_020bafb4()));
++#endif
+     }

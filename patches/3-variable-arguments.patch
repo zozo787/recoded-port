@@ -1,0 +1,325 @@
+diff --git a/eu/src/overlays/ov027/calls/FormatPackedWideText.c b/eu/src/overlays/ov027/calls/FormatPackedWideText.c
+--- a/eu/src/overlays/ov027/calls/FormatPackedWideText.c
++++ b/eu/src/overlays/ov027/calls/FormatPackedWideText.c
+@@ -10,3 +10,7 @@ u16 *FormatPackedWideText(const PackedResourceView *view, s32 index,
+      */
++#if defined(__wasm__)
++    args = KH_VA_ARGS(capacity);
++#else
+     args = (char *)(((u32)&capacity & ~3U) + 4);
++#endif
+     VFormatPackedWideText(view, index, dest, capacity, args);
+diff --git a/eu/src/overlays/ov036/calls/FormatPanelWideText.c b/eu/src/overlays/ov036/calls/FormatPanelWideText.c
+--- a/eu/src/overlays/ov036/calls/FormatPanelWideText.c
++++ b/eu/src/overlays/ov036/calls/FormatPanelWideText.c
+@@ -11,3 +11,7 @@ u16 *FormatPanelWideText(const u16 *format, u16 *dest, u32 destLength, ...)
+ 
++#if defined(__wasm__)
++    args = (VaList)KH_VA_ARGS(destLength);
++#else
+     VA_START(args, destLength);
++#endif
+     FormatWideTextV_020be2e0(format, dest, destLength, args);
+diff --git a/eu/src/overlays/ov041/calls/ShowStageHudMessage.c b/eu/src/overlays/ov041/calls/ShowStageHudMessage.c
+--- a/eu/src/overlays/ov041/calls/ShowStageHudMessage.c
++++ b/eu/src/overlays/ov041/calls/ShowStageHudMessage.c
+@@ -4,3 +4,7 @@
+ typedef char *va_list;
++#if defined(__wasm__)
++#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
++#else
+ #define va_start(ap, last) ((ap) = (char *)(((int)&(last) & ~3) + 4))
++#endif
+ #define va_arg(ap, type) (*(type *)(((ap) += 4) - 4))
+diff --git a/src/arm9/library_nitro_os/OS_SNPrintf_02002468.c b/src/arm9/library_nitro_os/OS_SNPrintf_02002468.c
+--- a/src/arm9/library_nitro_os/OS_SNPrintf_02002468.c
++++ b/src/arm9/library_nitro_os/OS_SNPrintf_02002468.c
+@@ -3,3 +3,7 @@ extern void *Text_VSNPrintf();
+ void *OS_SNPrintf_02002468(char *dst, unsigned int len, const char *fmt, ...) {
++#if defined(__wasm__)
++    return Text_VSNPrintf(dst, len, fmt, KH_VA_ARGS(fmt));
++#else
+     return Text_VSNPrintf(dst, len, fmt, (void *)(((unsigned int)&fmt & ~3u) + 4));
++#endif
+ }
+diff --git a/src/arm9/library_nitro_os/OS_SNPrintf_0202e080.c b/src/arm9/library_nitro_os/OS_SNPrintf_0202e080.c
+--- a/src/arm9/library_nitro_os/OS_SNPrintf_0202e080.c
++++ b/src/arm9/library_nitro_os/OS_SNPrintf_0202e080.c
+@@ -3,3 +3,7 @@ extern void *Text_VSNPrintf();
+ void *OS_SNPrintf_0202e080(char *dst, unsigned int len, const char *fmt, ...) {
++#if defined(__wasm__)
++    return Text_VSNPrintf(dst, len, fmt, KH_VA_ARGS(fmt));
++#else
+     return Text_VSNPrintf(dst, len, fmt, (void *)(((unsigned int)&fmt & ~3u) + 4));
++#endif
+ }
+diff --git a/src/arm9/library_nitro_os/OS_SPrintf_02002428.c b/src/arm9/library_nitro_os/OS_SPrintf_02002428.c
+--- a/src/arm9/library_nitro_os/OS_SPrintf_02002428.c
++++ b/src/arm9/library_nitro_os/OS_SPrintf_02002428.c
+@@ -3,3 +3,7 @@ extern void *OS_VSPrintf();
+ void *OS_SPrintf_02002428(char *dst, const char *fmt, ...) {
++#if defined(__wasm__)
++    return OS_VSPrintf(dst, fmt, KH_VA_ARGS(fmt));
++#else
+     return OS_VSPrintf(dst, fmt, (void *)(((unsigned int)&fmt & ~3u) + 4));
++#endif
+ }
+diff --git a/src/arm9/library_nitro_wm/WMi_CheckStateEx_02011088.c b/src/arm9/library_nitro_wm/WMi_CheckStateEx_02011088.c
+--- a/src/arm9/library_nitro_wm/WMi_CheckStateEx_02011088.c
++++ b/src/arm9/library_nitro_wm/WMi_CheckStateEx_02011088.c
+@@ -256,3 +256,7 @@ extern u16 data_020597fc;
+ typedef char *va_list;
++#if defined(__wasm__)
++#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
++#else
+ #define va_start(ap, last) ((ap) = (char *)(((int)&(last) & ~3) + 4))
++#endif
+ #define va_arg(ap, type) (*(type *)(((ap) += 4) - 4))
+diff --git a/src/arm9/library_nitro_wm/WMi_SendCommandDirect_02010ff4.c b/src/arm9/library_nitro_wm/WMi_SendCommandDirect_02010ff4.c
+--- a/src/arm9/library_nitro_wm/WMi_SendCommandDirect_02010ff4.c
++++ b/src/arm9/library_nitro_wm/WMi_SendCommandDirect_02010ff4.c
+@@ -256,3 +256,7 @@ extern u16 data_ov105_020bfa20;
+ typedef char *va_list;
++#if defined(__wasm__)
++#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
++#else
+ #define va_start(ap, last) ((ap) = (char *)(((int)&(last) & ~3) + 4))
++#endif
+ #define va_arg(ap, type) (*(type *)(((ap) += 4) - 4))
+diff --git a/src/arm9/library_nitro_wm/WMi_SendCommand_02010f80.c b/src/arm9/library_nitro_wm/WMi_SendCommand_02010f80.c
+--- a/src/arm9/library_nitro_wm/WMi_SendCommand_02010f80.c
++++ b/src/arm9/library_nitro_wm/WMi_SendCommand_02010f80.c
+@@ -256,3 +256,7 @@ extern u16 data_ov105_020bfa20;
+ typedef char *va_list;
++#if defined(__wasm__)
++#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
++#else
+ #define va_start(ap, last) ((ap) = (char *)(((int)&(last) & ~3) + 4))
++#endif
+ #define va_arg(ap, type) (*(type *)(((ap) += 4) - 4))
+diff --git a/src/arm9/library_nitro_wm/WmGetCommandBuffer4Arm7_02010f38.c b/src/arm9/library_nitro_wm/WmGetCommandBuffer4Arm7_02010f38.c
+--- a/src/arm9/library_nitro_wm/WmGetCommandBuffer4Arm7_02010f38.c
++++ b/src/arm9/library_nitro_wm/WmGetCommandBuffer4Arm7_02010f38.c
+@@ -256,3 +256,7 @@ extern u16 data_ov105_020bfa20;
+ typedef char *va_list;
++#if defined(__wasm__)
++#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
++#else
+ #define va_start(ap, last) ((ap) = (char *)(((int)&(last) & ~3) + 4))
++#endif
+ #define va_arg(ap, type) (*(type *)(((ap) += 4) - 4))
+diff --git a/src/arm9/math/AverageVecs_0204b604.c b/src/arm9/math/AverageVecs_0204b604.c
+--- a/src/arm9/math/AverageVecs_0204b604.c
++++ b/src/arm9/math/AverageVecs_0204b604.c
+@@ -4,3 +4,7 @@
+ typedef char *va_list;
++#if defined(__wasm__)
++#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
++#else
+ #define va_start(ap, last) ((ap) = (char *)(((int)&(last) & ~3) + 4))
++#endif
+ #define va_arg(ap, type) (*(type *)(((ap) += 4) - 4))
+diff --git a/src/arm9/string_utility/func_0202e060.c b/src/arm9/string_utility/func_0202e060.c
+--- a/src/arm9/string_utility/func_0202e060.c
++++ b/src/arm9/string_utility/func_0202e060.c
+@@ -6,3 +6,7 @@ void *func_0202e060(void *dst, const char *fmt, ...)
+ {
++#if defined(__wasm__)
++    return func_0202e09c(dst, 0x7fffffff, fmt, KH_VA_ARGS(fmt));
++#else
+     return func_0202e09c(dst, 0x7fffffff, fmt, (void *)(((u32)&fmt & ~3u) + 4));
++#endif
+ }
+diff --git a/src/ov001/field_manager/ShowFieldMessageLine_02072ad0.c b/src/ov001/field_manager/ShowFieldMessageLine_02072ad0.c
+--- a/src/ov001/field_manager/ShowFieldMessageLine_02072ad0.c
++++ b/src/ov001/field_manager/ShowFieldMessageLine_02072ad0.c
+@@ -3,3 +3,7 @@
+ typedef char *va_list;
++#if defined(__wasm__)
++#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
++#else
+ #define va_start(ap, last) ((ap) = (char *)(((int)&(last) & ~3) + 4))
++#endif
+ 
+diff --git a/src/ov001/shared_engine/CreateOverlayTask_0206a6f4.c b/src/ov001/shared_engine/CreateOverlayTask_0206a6f4.c
+--- a/src/ov001/shared_engine/CreateOverlayTask_0206a6f4.c
++++ b/src/ov001/shared_engine/CreateOverlayTask_0206a6f4.c
+@@ -9,3 +9,9 @@ void CreateOverlayTask_0206a6f4(u32 firstArg, ...)
+ {
++#if defined(__wasm__)
++    int args[8]; /* here the named argument is not beside the others */
++    KH_VA_COPY(args, firstArg, 8);
++    g_overlayTask_0209eae8 = func_0202a448(data_ov001_0209eaec, args);
++#else
+     g_overlayTask_0209eae8 = func_0202a448(data_ov001_0209eaec, &firstArg);
++#endif
+ }
+diff --git a/src/ov001/text_rendering/FormatWideText_0208c338.c b/src/ov001/text_rendering/FormatWideText_0208c338.c
+--- a/src/ov001/text_rendering/FormatWideText_0208c338.c
++++ b/src/ov001/text_rendering/FormatWideText_0208c338.c
+@@ -11,3 +11,7 @@ u16 *FormatWideText_0208c338(const u16 *format, u16 *dest, u32 destLength, ...)
+ 
++#if defined(__wasm__)
++    args = (VaList)KH_VA_ARGS(destLength);
++#else
+     VA_START(args, destLength);
++#endif
+     FormatWideTextV_0208c324(format, dest, destLength, args);
+diff --git a/src/ov027/reviewed_helpers/func_ov027_020ba2e0.c b/src/ov027/reviewed_helpers/func_ov027_020ba2e0.c
+--- a/src/ov027/reviewed_helpers/func_ov027_020ba2e0.c
++++ b/src/ov027/reviewed_helpers/func_ov027_020ba2e0.c
+@@ -1,3 +1,7 @@
+ typedef char *va_list;
++#if defined(__wasm__)
++#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
++#else
+ #define va_start(ap, last) ((ap) = (char *)(((int)&(last) & ~3) + 4))
++#endif
+ 
+diff --git a/src/ov036/text_rendering/func_ov036_020be2d4.c b/src/ov036/text_rendering/func_ov036_020be2d4.c
+--- a/src/ov036/text_rendering/func_ov036_020be2d4.c
++++ b/src/ov036/text_rendering/func_ov036_020be2d4.c
+@@ -11,3 +11,7 @@ u16 *func_ov036_020be2d4(const u16 *format, u16 *dest, u32 destLength, ...)
+ 
++#if defined(__wasm__)
++    args = (VaList)KH_VA_ARGS(destLength);
++#else
+     VA_START(args, destLength);
++#endif
+     FormatWideTextV_020be2c0(format, dest, destLength, args);
+diff --git a/src/ov039/widget_layers/FormatStateText_020bccac.c b/src/ov039/widget_layers/FormatStateText_020bccac.c
+--- a/src/ov039/widget_layers/FormatStateText_020bccac.c
++++ b/src/ov039/widget_layers/FormatStateText_020bccac.c
+@@ -1,3 +1,7 @@
+ typedef char *va_list;
++#if defined(__wasm__)
++#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
++#else
+ #define va_start(ap, last) ((ap) = (char *)(((int)&(last) & ~3) + 4))
++#endif
+ 
+diff --git a/src/ov046/unclassified_helpers/MaxOfArgs_020c09ac.c b/src/ov046/unclassified_helpers/MaxOfArgs_020c09ac.c
+--- a/src/ov046/unclassified_helpers/MaxOfArgs_020c09ac.c
++++ b/src/ov046/unclassified_helpers/MaxOfArgs_020c09ac.c
+@@ -3,3 +3,7 @@
+ typedef char *va_list;
++#if defined(__wasm__)
++#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
++#else
+ #define va_start(ap, last) ((ap) = (char *)(((int)&(last) & ~3) + 4))
++#endif
+ #define va_arg(ap, type) (*(type *)(((ap) += 4) - 4))
+diff --git a/src/ov047/math/MaxOfInts_020c627c.c b/src/ov047/math/MaxOfInts_020c627c.c
+--- a/src/ov047/math/MaxOfInts_020c627c.c
++++ b/src/ov047/math/MaxOfInts_020c627c.c
+@@ -3,3 +3,7 @@
+ typedef char *va_list;
++#if defined(__wasm__)
++#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
++#else
+ #define va_start(ap, last) ((ap) = (char *)(((int)&(last) & ~3) + 4))
++#endif
+ #define va_arg(ap, type) (*(type *)(((ap) += 4) - 4))
+diff --git a/src/ov047/math/MinOfInts_020c62cc.c b/src/ov047/math/MinOfInts_020c62cc.c
+--- a/src/ov047/math/MinOfInts_020c62cc.c
++++ b/src/ov047/math/MinOfInts_020c62cc.c
+@@ -3,3 +3,7 @@
+ typedef char *va_list;
++#if defined(__wasm__)
++#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
++#else
+ #define va_start(ap, last) ((ap) = (char *)(((int)&(last) & ~3) + 4))
++#endif
+ #define va_arg(ap, type) (*(type *)(((ap) += 4) - 4))
+diff --git a/src/ov075/unclassified_helpers/OpenDefaultRectDialog_020cc220.c b/src/ov075/unclassified_helpers/OpenDefaultRectDialog_020cc220.c
+--- a/src/ov075/unclassified_helpers/OpenDefaultRectDialog_020cc220.c
++++ b/src/ov075/unclassified_helpers/OpenDefaultRectDialog_020cc220.c
+@@ -18,3 +18,9 @@ int OpenDefaultRectDialog_020cc220(void *menu, int messageId, int mode, ...)
+         DialogRect rect = data_ov075_020d14e0;
++#if defined(__wasm__)
++        int args[8]; /* here the named argument is not beside the others */
++        KH_VA_COPY(args, mode, 8);
++        result = func_ov075_020cbf3c(menu, &rect, args, messageId);
++#else
+         result = func_ov075_020cbf3c(menu, &rect, &mode, messageId);
++#endif
+     }
+diff --git a/src/ov075/unclassified_helpers/OpenPreviewDialog_020cc550.c b/src/ov075/unclassified_helpers/OpenPreviewDialog_020cc550.c
+--- a/src/ov075/unclassified_helpers/OpenPreviewDialog_020cc550.c
++++ b/src/ov075/unclassified_helpers/OpenPreviewDialog_020cc550.c
+@@ -24,3 +24,9 @@ int OpenPreviewDialog_020cc550(MatrixMenu *menu, u8 *message, int mode, ...)
+         DialogRect rect = data_ov075_020d14c0;
++#if defined(__wasm__)
++        int args[8]; /* here the named argument is not beside the others */
++        KH_VA_COPY(args, mode, 8);
++        result = func_ov075_020cbf3c(menu, &rect, args, message);
++#else
+         result = func_ov075_020cbf3c(menu, &rect, &mode, message);
++#endif
+     }
+diff --git a/src/ov075/unclassified_helpers/ShowDialogMessageAt_020c8d0c.c b/src/ov075/unclassified_helpers/ShowDialogMessageAt_020c8d0c.c
+--- a/src/ov075/unclassified_helpers/ShowDialogMessageAt_020c8d0c.c
++++ b/src/ov075/unclassified_helpers/ShowDialogMessageAt_020c8d0c.c
+@@ -1,3 +1,7 @@
+ typedef char *va_list;
++#if defined(__wasm__)
++#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
++#else
+ #define va_start(ap, last) ((ap) = (char *)(((int)&(last) & ~3) + 4))
++#endif
+ 
+diff --git a/src/ov075/unclassified_helpers/ShowDialogMessage_020c8ce4.c b/src/ov075/unclassified_helpers/ShowDialogMessage_020c8ce4.c
+--- a/src/ov075/unclassified_helpers/ShowDialogMessage_020c8ce4.c
++++ b/src/ov075/unclassified_helpers/ShowDialogMessage_020c8ce4.c
+@@ -1,3 +1,7 @@
+ typedef char *va_list;
++#if defined(__wasm__)
++#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
++#else
+ #define va_start(ap, last) ((ap) = (char *)(((int)&(last) & ~3) + 4))
++#endif
+ 
+diff --git a/src/ov081/unclassified_helpers/CopyEntryLists_020c51d8.c b/src/ov081/unclassified_helpers/CopyEntryLists_020c51d8.c
+--- a/src/ov081/unclassified_helpers/CopyEntryLists_020c51d8.c
++++ b/src/ov081/unclassified_helpers/CopyEntryLists_020c51d8.c
+@@ -3,3 +3,7 @@
+ typedef char *va_list;
++#if defined(__wasm__)
++#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
++#else
+ #define va_start(ap, last) ((ap) = (char *)(((int)&(last) & ~3) + 4))
++#endif
+ #define va_arg(ap, type) (*(type *)(((ap) += 4) - 4))
+diff --git a/src/ov081/unclassified_helpers/CreateIdList_020c5190.c b/src/ov081/unclassified_helpers/CreateIdList_020c5190.c
+--- a/src/ov081/unclassified_helpers/CreateIdList_020c5190.c
++++ b/src/ov081/unclassified_helpers/CreateIdList_020c5190.c
+@@ -3,3 +3,7 @@
+ typedef char *va_list;
++#if defined(__wasm__)
++#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
++#else
+ #define va_start(ap, last) ((ap) = (char *)(((int)&(last) & ~3) + 4))
++#endif
+ #define va_arg(ap, type) (*(type *)(((ap) += 4) - 4))
+diff --git a/src/ov083/unclassified_helpers/DrawFormattedText_020bf56c.c b/src/ov083/unclassified_helpers/DrawFormattedText_020bf56c.c
+--- a/src/ov083/unclassified_helpers/DrawFormattedText_020bf56c.c
++++ b/src/ov083/unclassified_helpers/DrawFormattedText_020bf56c.c
+@@ -3,3 +3,7 @@
+ typedef char *va_list;
++#if defined(__wasm__)
++#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
++#else
+ #define va_start(ap, last) ((ap) = (char *)(((int)&(last) & ~3) + 4))
++#endif
+ 
+diff --git a/src/ov086/panel_state/DrawRecordStatRow_020bee0c.c b/src/ov086/panel_state/DrawRecordStatRow_020bee0c.c
+--- a/src/ov086/panel_state/DrawRecordStatRow_020bee0c.c
++++ b/src/ov086/panel_state/DrawRecordStatRow_020bee0c.c
+@@ -3,3 +3,7 @@
+ typedef char *va_list;
++#if defined(__wasm__)
++#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
++#else
+ #define va_start(ap, last) ((ap) = (char *)(((int)&(last) & ~3) + 4))
++#endif
+ #define va_arg(ap, type) (*(type *)(((ap) += 4) - 4))

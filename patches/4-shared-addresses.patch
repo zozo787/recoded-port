@@ -1,0 +1,364 @@
+diff --git a/eu/src/ov021/data/Rodata_ov021_020b5014.c b/eu/src/ov021/data/Rodata_ov021_020b5014.c
+--- a/eu/src/ov021/data/Rodata_ov021_020b5014.c
++++ b/eu/src/ov021/data/Rodata_ov021_020b5014.c
+@@ -2,3 +2,10 @@
+ 
++#if defined(__MWERKS__)
+ extern u8 data_ov061_020d8569[];
++#else
++/* The function of overlay 66, which the entry loads: on the DS it shares its
++   address with this data of overlay 61, which the host keeps apart. */
++extern void CreateOv066SceneObject(void);
++#define data_ov061_020d8569 CreateOv066SceneObject
++#endif
+ extern void CreateAuraBattleObject(void);
+diff --git a/eu/src/ov034/data/Data_ov034_020be980.c b/eu/src/ov034/data/Data_ov034_020be980.c
+--- a/eu/src/ov034/data/Data_ov034_020be980.c
++++ b/eu/src/ov034/data/Data_ov034_020be980.c
+@@ -6,2 +6,9 @@ extern u8 data_ov001_020a0101[];
+ 
++#if !defined(__MWERKS__)
++/* These four bytes are small numbers of the table, not an address: they only
++   look like the address the symbol has on the DS, which it does not have in
++   the host program. */
++#define data_ov001_020a0101 ((u8 *)0x020A0101)
++#endif
++
+ void *gResultsMemberBonusValues[30] = {
+diff --git a/eu/src/ov034/data/Data_ov034_020bfca0.c b/eu/src/ov034/data/Data_ov034_020bfca0.c
+--- a/eu/src/ov034/data/Data_ov034_020bfca0.c
++++ b/eu/src/ov034/data/Data_ov034_020bfca0.c
+@@ -11,2 +11,14 @@ extern void ScriptCmd_CreateElevatorObject(void);
+ 
++#if !defined(__MWERKS__)
++/* These four bytes are small numbers of the table, not an address: they only
++   look like the address the symbol has on the DS, which it does not have in
++   the host program. */
++#define ScriptCmd_CreateElevatorObject ((u8 *)0x020A0605)
++#define data_ov015_02080303 ((u8 *)0x02080303)
++#define data_ov015_02080504 ((u8 *)0x02080504)
++#define data_ov015_02080605 ((u8 *)0x02080605)
++#define gModelDictionaryNameScratch ((u8 *)0x020A0504)
++#define sOv001_EnPaDDP2f_020a0404 ((u8 *)0x020A0404)
++#endif
++
+ typedef struct UnalignedPtr {
+diff --git a/eu/src/ov034/data/Data_ov034_020c056c.c b/eu/src/ov034/data/Data_ov034_020c056c.c
+--- a/eu/src/ov034/data/Data_ov034_020c056c.c
++++ b/eu/src/ov034/data/Data_ov034_020c056c.c
+@@ -9,2 +9,12 @@ extern void ScriptCmd_CreateElevatorObject(void);
+ 
++#if !defined(__MWERKS__)
++/* These four bytes are small numbers of the table, not an address: they only
++   look like the address the symbol has on the DS, which it does not have in
++   the host program. */
++#define ScriptCmd_CreateElevatorObject ((u8 *)0x020A0605)
++#define data_ov015_02080404 ((u8 *)0x02080404)
++#define data_ov015_02080606 ((u8 *)0x02080606)
++#define sOv001_EnPaDDP2f_020a0404 ((u8 *)0x020A0404)
++#endif
++
+ typedef struct UnalignedPtr {
+diff --git a/eu/src/ov039/data/Data_ov039_020be8f0.c b/eu/src/ov039/data/Data_ov039_020be8f0.c
+--- a/eu/src/ov039/data/Data_ov039_020be8f0.c
++++ b/eu/src/ov039/data/Data_ov039_020be8f0.c
+@@ -4,2 +4,3 @@
+ 
++#if defined(__MWERKS__)
+ extern u8 data_ov034_020beae0[];
+@@ -35 +36,43 @@ void *gSecondaryMenuRegistryTail[23] = {
+ };
++#else
++/* As gPrimaryMenuRegistryTail: on the host each descriptor is the one of
++   the overlay the entry loads, not another overlay's at the same address. */
++extern u8 gOv090SecondaryMenuDescriptor[];
++extern u8 gOv092SecondaryMenuDescriptor[];
++extern u8 gOv094SecondaryMenuDescriptor[];
++extern u8 gOv096SecondaryMenuDescriptor[];
++extern u8 gOv098SecondaryMenuDescriptor[];
++extern u8 gOv100SecondaryMenuDescriptor[];
++extern u8 gOv102SecondaryMenuDescriptor[];
++extern u8 gOverlay082EntryListDescriptor[];
++extern u8 gOverlay088CaptionMenuDescriptor[];
++extern u8 gRecordMenuCommandTable[];
++extern u8 gScoreScreenDescriptor[];
++extern u8 gStatusMenuDescriptor[];
++
++void *gSecondaryMenuRegistryTail[23] = {
++    (void *)gStatusMenuDescriptor, /* overlay 73 */
++    (void *)0x00000053,
++    (void *)gScoreScreenDescriptor, /* overlay 83 */
++    (void *)0x00000056,
++    (void *)gRecordMenuCommandTable, /* overlay 86 */
++    (void *)0x00000058,
++    (void *)gOverlay088CaptionMenuDescriptor, /* overlay 88 */
++    (void *)0x0000005A,
++    (void *)gOv090SecondaryMenuDescriptor, /* overlay 90 */
++    (void *)0x0000005C,
++    (void *)gOv092SecondaryMenuDescriptor, /* overlay 92 */
++    (void *)0x0000005E,
++    (void *)gOv094SecondaryMenuDescriptor, /* overlay 94 */
++    (void *)0x00000060,
++    (void *)gOv096SecondaryMenuDescriptor, /* overlay 96 */
++    (void *)0x00000062,
++    (void *)gOv098SecondaryMenuDescriptor, /* overlay 98 */
++    (void *)0x00000064,
++    (void *)gOv100SecondaryMenuDescriptor, /* overlay 100 */
++    (void *)0x00000066,
++    (void *)gOv102SecondaryMenuDescriptor, /* overlay 102 */
++    (void *)0x00000052,
++    (void *)gOverlay082EntryListDescriptor, /* overlay 82 */
++};
++#endif
+diff --git a/eu/src/ov039/data/Data_ov039_020be950.c b/eu/src/ov039/data/Data_ov039_020be950.c
+--- a/eu/src/ov039/data/Data_ov039_020be950.c
++++ b/eu/src/ov039/data/Data_ov039_020be950.c
+@@ -4,2 +4,3 @@
+ 
++#if defined(__MWERKS__)
+ extern u8 data_ov034_020bfca0[];
+@@ -62 +63,66 @@ void *gPrimaryMenuRegistryTail[37] = {
+ };
++#else
++/* The host build gives each overlay its own data, while on the DS the
++   overlays below share addresses: each descriptor is named in the overlay
++   the entry loads (the names above are those of another overlay at the
++   same address, whose data the host keeps apart). */
++extern u8 gRootMenuDefinition[];
++extern u8 gMatrixMenuHandlers[];
++extern u8 gCommandMatrixMenuDescriptor[];
++extern u8 gEquipmentMatrixMenuDescriptor[];
++extern u8 gPageMenuDescriptor[];
++extern u8 gConfigMenuDescriptor[];
++extern u8 gSaveSelectMenuDescriptor[];
++extern u8 gTwoChoiceMenuDescriptor[];
++extern u8 gOv085InitHandlers[];
++extern u8 gSelectionPanelMenuDescriptor[];
++extern u8 gEntryCarouselMenuDescriptor[];
++extern u8 gReportTopMenuDescriptor[];
++extern u8 gTrophyReportMenuDescriptor[];
++extern u8 gItemReportMenuCallbacks[];
++extern u8 gStoryReportCommandTable[];
++extern u8 gEnemyViewerMenuDescriptorHead[];
++extern u8 gListSceneDescriptor[];
++extern u8 gTheaterMenuDescriptor[];
++extern u8 gTutorialMenuDescriptor[];
++
++void *gPrimaryMenuRegistryTail[37] = {
++    (void *)gRootMenuDefinition,            /* overlay 74 */
++    (void *)0x0000004B,
++    (void *)gMatrixMenuHandlers,
++    (void *)0x0000004C,
++    (void *)gCommandMatrixMenuDescriptor,
++    (void *)0x0000004D,
++    (void *)gEquipmentMatrixMenuDescriptor,
++    (void *)0x0000004E,
++    (void *)gPageMenuDescriptor,            /* 78 */
++    (void *)0x0000004F,
++    (void *)gConfigMenuDescriptor,          /* 79 */
++    (void *)0x00000050,
++    (void *)gSaveSelectMenuDescriptor,      /* 80 */
++    (void *)0x00000054,
++    (void *)gTwoChoiceMenuDescriptor,       /* 84 */
++    (void *)0x00000055,
++    (void *)gOv085InitHandlers,
++    (void *)0x00000057,
++    (void *)gSelectionPanelMenuDescriptor,  /* 87 */
++    (void *)0x00000059,
++    (void *)gEntryCarouselMenuDescriptor,   /* 89 */
++    (void *)0x0000005B,
++    (void *)gReportTopMenuDescriptor,
++    (void *)0x0000005D,
++    (void *)gTrophyReportMenuDescriptor,    /* 93 */
++    (void *)0x0000005F,
++    (void *)gItemReportMenuCallbacks,
++    (void *)0x00000061,
++    (void *)gStoryReportCommandTable,       /* 97 */
++    (void *)0x00000063,
++    (void *)gEnemyViewerMenuDescriptorHead, /* 99 */
++    (void *)0x00000065,
++    (void *)gListSceneDescriptor,           /* 101 */
++    (void *)0x00000067,
++    (void *)gTheaterMenuDescriptor,         /* 103 */
++    (void *)0x00000051,
++    (void *)gTutorialMenuDescriptor,        /* 81 */
++};
++#endif
+diff --git a/eu/src/ov051/data/Rodata_ov051_020c73f0.c b/eu/src/ov051/data/Rodata_ov051_020c73f0.c
+--- a/eu/src/ov051/data/Rodata_ov051_020c73f0.c
++++ b/eu/src/ov051/data/Rodata_ov051_020c73f0.c
+@@ -2,3 +2,10 @@
+ 
++#if defined(__MWERKS__)
+ extern void RegisterOverlay053ActorFactory(void);
++#else
++/* The entry loads overlay 54 (gSelectionOverlayIds): on the DS its function
++   shares its address with overlay 53's, which the host keeps apart. */
++extern void RegisterOverlay054ActorFactory(void);
++#define RegisterOverlay053ActorFactory RegisterOverlay054ActorFactory
++#endif
+ extern void RegisterOverlay055EntityFactory(void);
+diff --git a/eu/src/overlays/ov001/calls/CreateActorChannel.c b/eu/src/overlays/ov001/calls/CreateActorChannel.c
+--- a/eu/src/overlays/ov001/calls/CreateActorChannel.c
++++ b/eu/src/overlays/ov001/calls/CreateActorChannel.c
+@@ -7,2 +7,5 @@ extern u32 GetCurrentTaskObject(void);
+ extern void ResetFieldCamera(void);
++#if !defined(__MWERKS__)
++extern int EventCamera_IdleTaskUpdate(void);
++#endif
+ 
+@@ -19,3 +22,7 @@ u32 CreateActorChannel(void)
+     ResetFieldCamera();
++#if defined(__MWERKS__)
+     return 0x208b7a5;
++#else
++    return (u32)EventCamera_IdleTaskUpdate;
++#endif
+ }
+diff --git a/eu/src/overlays/ov001/calls/FinishFadeTween.c b/eu/src/overlays/ov001/calls/FinishFadeTween.c
+--- a/eu/src/overlays/ov001/calls/FinishFadeTween.c
++++ b/eu/src/overlays/ov001/calls/FinishFadeTween.c
+@@ -1 +1,2 @@
++#define StepFadeInTween_02066ce0 StepFadeInTween
+ #define func_ov001_02066cb4 FinishFadeTween
+diff --git a/eu/src/overlays/ov001/calls/LoadHudLayersAndRecordText.c b/eu/src/overlays/ov001/calls/LoadHudLayersAndRecordText.c
+--- a/eu/src/overlays/ov001/calls/LoadHudLayersAndRecordText.c
++++ b/eu/src/overlays/ov001/calls/LoadHudLayersAndRecordText.c
+@@ -67,3 +67,9 @@ extern void TagTracker_InvokeCallback(void *pool, void *record);
+ extern void BuildSlotLabelWindows(HudContext *context);
++#if defined(__MWERKS__)
+ extern void func_020cf02c(void *object, int arg);
++#else
++/* The address is overlay 41's, loaded whenever these layers are asked for. */
++extern void CreateStageCaption(void *caption);
++#define func_020cf02c(object, arg) CreateStageCaption(object)
++#endif
+ extern void AcquireRecordManager(void);
+diff --git a/eu/src/overlays/ov001/calls/LoadStageModels.cpp b/eu/src/overlays/ov001/calls/LoadStageModels.cpp
+--- a/eu/src/overlays/ov001/calls/LoadStageModels.cpp
++++ b/eu/src/overlays/ov001/calls/LoadStageModels.cpp
+@@ -256,2 +256,9 @@ inline void LoadStageModels(u16 stageId, int variant, u16 parentId)
+ void (*const sLoadStageModelsRef)(u16, int, u16) = LoadStageModels;
++#if !defined(__MWERKS__)
++/* Host: the reference above is a C++ const, local to this unit and dropped
++   unused, and the definitions are inline: an external reference makes the
++   compiler emit them. */
++extern void (*const kh_LoadStageModelsRef)(u16, int, u16);
++void (*const kh_LoadStageModelsRef)(u16, int, u16) = LoadStageModels;
++#endif
+ 
+diff --git a/eu/src/overlays/ov001/calls/UpdateEventTriggerDelay.c b/eu/src/overlays/ov001/calls/UpdateEventTriggerDelay.c
+--- a/eu/src/overlays/ov001/calls/UpdateEventTriggerDelay.c
++++ b/eu/src/overlays/ov001/calls/UpdateEventTriggerDelay.c
+@@ -1 +1,3 @@
++#define func_ov001_02069434 GetFieldTaskResult
++#define PollTimerTask_02069400 PollTimerTask
+ #define func_ov001_02068dcc AllocateTaskTimerSlot
+diff --git a/eu/src/overlays/ov001/calls/WaitForEventTriggerActivation.c b/eu/src/overlays/ov001/calls/WaitForEventTriggerActivation.c
+--- a/eu/src/overlays/ov001/calls/WaitForEventTriggerActivation.c
++++ b/eu/src/overlays/ov001/calls/WaitForEventTriggerActivation.c
+@@ -1 +1,2 @@
++#define PollEventTriggerList_02068f64 PollEventTriggerList
+ #define func_ov001_02068f4c WaitForEventTriggerActivation
+diff --git a/eu/src/overlays/ov035/calls/DispatchSceneDrawCallbacks.c b/eu/src/overlays/ov035/calls/DispatchSceneDrawCallbacks.c
+--- a/eu/src/overlays/ov035/calls/DispatchSceneDrawCallbacks.c
++++ b/eu/src/overlays/ov035/calls/DispatchSceneDrawCallbacks.c
+@@ -16,3 +16,9 @@ extern unsigned int FieldScene_DrawHookNoop(unsigned int value);
+ extern unsigned int UpdateActorSlotsAndBillboards(void);
++#if defined(__MWERKS__)
+ extern unsigned int func_020bd2a4(void);
++#else
++/* The address is overlay 41's; only called while its phase flag is set. */
++extern void DrawStageItems(void);
++#define func_020bd2a4 DrawStageItems
++#endif
+ extern unsigned int GetManagedActorCount(void);
+diff --git a/eu/src/overlays/ov035/calls/UpdateSceneSystems.c b/eu/src/overlays/ov035/calls/UpdateSceneSystems.c
+--- a/eu/src/overlays/ov035/calls/UpdateSceneSystems.c
++++ b/eu/src/overlays/ov035/calls/UpdateSceneSystems.c
+@@ -7,3 +7,9 @@ extern unsigned int StageManager_Update(unsigned int);
+ extern unsigned int UpdatePrizeOrbs(void);
++#if defined(__MWERKS__)
+ extern unsigned int func_020bd17c(unsigned int);
++#else
++/* The address is overlay 41's; only called while its phase flag is set. */
++extern void ReleaseFinishedStageItems(int frame);
++#define func_020bd17c ReleaseFinishedStageItems
++#endif
+ extern unsigned int UpdateSceneAnimsAndCaption(unsigned int);
+diff --git a/eu/src/overlays/ov041/calls/FreeSceneGroupObjects.c b/eu/src/overlays/ov041/calls/FreeSceneGroupObjects.c
+--- a/eu/src/overlays/ov041/calls/FreeSceneGroupObjects.c
++++ b/eu/src/overlays/ov041/calls/FreeSceneGroupObjects.c
+@@ -6,2 +6,5 @@ extern int FreeBufferAndClearStatus();
+ extern int RemoveTaggedListEntries();
++#if !defined(__MWERKS__)
++extern void UpdateStageMarkers(void);
++#endif
+ 
+@@ -15,3 +18,7 @@ void FreeSceneGroupObjects(void)
+     work = *(int *)(gMovieContextState + 0xb8);
++#if defined(__MWERKS__)
+     RemoveTaggedListEntries(0x20bdb75);
++#else
++    RemoveTaggedListEntries(UpdateStageMarkers);
++#endif
+     groupIndex = 0;
+diff --git a/eu/src/overlays/ov041/calls/InitSlotGroups.c b/eu/src/overlays/ov041/calls/InitSlotGroups.c
+--- a/eu/src/overlays/ov041/calls/InitSlotGroups.c
++++ b/eu/src/overlays/ov041/calls/InitSlotGroups.c
+@@ -22,2 +22,5 @@ extern void ReleaseSharedRecordSlot(void *info);
+ extern void RegisterSessionCallback(int callback);
++#if !defined(__MWERKS__)
++extern void UpdateStageMarkers(void);
++#endif
+ 
+@@ -68,3 +71,7 @@ void InitSlotGroups(void)
+     ReleaseSharedRecordSlot(info);
++#if defined(__MWERKS__)
+     RegisterSessionCallback(0x20bdb75);
++#else
++    RegisterSessionCallback((u32)UpdateStageMarkers);
++#endif
+ }
+diff --git a/src/itcm/shared_variants/func_01ff84e0.c b/src/itcm/shared_variants/func_01ff84e0.c
+--- a/src/itcm/shared_variants/func_01ff84e0.c
++++ b/src/itcm/shared_variants/func_01ff84e0.c
+@@ -10,3 +10,3 @@ void func_01ff84e0(u32 source, void *destination, s32 length)
+ {
+-    vu32 *const cachedGameCode = (vu32 *)50331232;
++    vu32 *const cachedGameCode = (vu32 *)KH_HW(50331232);
+     const u32 control =
+diff --git a/src/ov001/shared_engine/func_ov001_02066cb4.c b/src/ov001/shared_engine/func_ov001_02066cb4.c
+--- a/src/ov001/shared_engine/func_ov001_02066cb4.c
++++ b/src/ov001/shared_engine/func_ov001_02066cb4.c
+@@ -5,2 +5,5 @@ extern void func_ov001_02066da4(u32 param);
+ extern void func_0204d8d0(u32 param1, u32 param2);
++#if !defined(__MWERKS__)
++extern void *StepFadeInTween_02066ce0(void);
++#endif
+ 
+@@ -17,3 +20,7 @@ u32 func_ov001_02066cb4(void)
+         func_0204d8d0(0, 0x19);
++#if defined(__MWERKS__)
+         result = 0x2066ce1;
++#else
++        result = (u32)StepFadeInTween_02066ce0;
++#endif
+     }
+diff --git a/src/ov001/unclassified_helpers/func_ov001_02068f4c.c b/src/ov001/unclassified_helpers/func_ov001_02068f4c.c
+--- a/src/ov001/unclassified_helpers/func_ov001_02068f4c.c
++++ b/src/ov001/unclassified_helpers/func_ov001_02068f4c.c
+@@ -3,2 +3,5 @@
+ extern void *NNSi_FndGetCurrentRootHeap_0202a764(void);
++#if !defined(__MWERKS__)
++extern void *PollEventTriggerList_02068f64(void);
++#endif
+ 
+@@ -12,3 +15,7 @@ u32 func_ov001_02068f4c(void)
+     }
++#if defined(__MWERKS__)
+     return 0x2068f65;
++#else
++    return (u32)PollEventTriggerList_02068f64;
++#endif
+ }

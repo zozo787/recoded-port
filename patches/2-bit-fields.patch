@@ -1,0 +1,324 @@
+diff --git a/eu/src/overlays/ov001/calls/UpdateFieldBgm.c b/eu/src/overlays/ov001/calls/UpdateFieldBgm.c
+--- a/eu/src/overlays/ov001/calls/UpdateFieldBgm.c
++++ b/eu/src/overlays/ov001/calls/UpdateFieldBgm.c
+@@ -15,2 +15,5 @@ typedef struct FieldSession {
+     u32 bgmLocked : 1;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_0218[0x25e0];
+diff --git a/eu/src/overlays/ov027/calls/UpdateWidgetRoot.c b/eu/src/overlays/ov027/calls/UpdateWidgetRoot.c
+--- a/eu/src/overlays/ov027/calls/UpdateWidgetRoot.c
++++ b/eu/src/overlays/ov027/calls/UpdateWidgetRoot.c
+@@ -8,2 +8,5 @@ typedef struct WidgetRoot {
+     u32 fadeFinished : 1;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_646c[0x8];
+diff --git a/eu/src/overlays/ov045/calls/RunResultTallyStep.c b/eu/src/overlays/ov045/calls/RunResultTallyStep.c
+--- a/eu/src/overlays/ov045/calls/RunResultTallyStep.c
++++ b/eu/src/overlays/ov045/calls/RunResultTallyStep.c
+@@ -29,2 +29,5 @@ typedef struct Tween {
+     u32 finished : 1;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 unknown_1c[0x0c];
+diff --git a/src/arm9/library_nns_snd/EndSleep_0201e4b4.c b/src/arm9/library_nns_snd/EndSleep_0201e4b4.c
+--- a/src/arm9/library_nns_snd/EndSleep_0201e4b4.c
++++ b/src/arm9/library_nns_snd/EndSleep_0201e4b4.c
+@@ -6,2 +6,5 @@ typedef struct {
+     s32 startFlag : 1;
++#if !defined(__MWERKS__)
++    s32 : 0; /* host: CodeWarrior gives the bit-fields above their whole s32 */
++#endif
+     u8 pad_30[0x40 - 0x30];
+diff --git a/src/arm9/library_nns_snd/StopStrmPlayerWithFade_020207b8.c b/src/arm9/library_nns_snd/StopStrmPlayerWithFade_020207b8.c
+--- a/src/arm9/library_nns_snd/StopStrmPlayerWithFade_020207b8.c
++++ b/src/arm9/library_nns_snd/StopStrmPlayerWithFade_020207b8.c
+@@ -17,2 +17,5 @@ typedef struct StrmPlayer {
+     BOOL stopFlag : 1;
++#if !defined(__MWERKS__)
++    BOOL : 0; /* host: CodeWarrior gives the bit-fields above their whole BOOL */
++#endif
+     u8 pad_11c[0x158 - 0x11c];
+diff --git a/src/arm9/library_nns_snd/StopStrmTimersIfStarted_0201e468.c b/src/arm9/library_nns_snd/StopStrmTimersIfStarted_0201e468.c
+--- a/src/arm9/library_nns_snd/StopStrmTimersIfStarted_0201e468.c
++++ b/src/arm9/library_nns_snd/StopStrmTimersIfStarted_0201e468.c
+@@ -6,2 +6,5 @@ typedef struct {
+     s32 startFlag : 1;
++#if !defined(__MWERKS__)
++    s32 : 0; /* host: CodeWarrior gives the bit-fields above their whole s32 */
++#endif
+     u8 pad_30[0x48 - 0x30];
+diff --git a/src/ov001/field_manager/LeaveFieldMenu_02061fc0.c b/src/ov001/field_manager/LeaveFieldMenu_02061fc0.c
+--- a/src/ov001/field_manager/LeaveFieldMenu_02061fc0.c
++++ b/src/ov001/field_manager/LeaveFieldMenu_02061fc0.c
+@@ -23,2 +23,5 @@ typedef struct SessionState {
+     u32 flag12 : 1;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_218[0x34];
+diff --git a/src/ov001/field_manager/RestartRequestQueue_02075008.c b/src/ov001/field_manager/RestartRequestQueue_02075008.c
+--- a/src/ov001/field_manager/RestartRequestQueue_02075008.c
++++ b/src/ov001/field_manager/RestartRequestQueue_02075008.c
+@@ -9,2 +9,5 @@ typedef struct {
+     u32 isDirty : 1;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_054[0x72];
+diff --git a/src/ov001/field_manager/StartFieldSession_02061468.c b/src/ov001/field_manager/StartFieldSession_02061468.c
+--- a/src/ov001/field_manager/StartFieldSession_02061468.c
++++ b/src/ov001/field_manager/StartFieldSession_02061468.c
+@@ -67,2 +67,5 @@ typedef struct FieldSession {
+     u32 started : 1;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_218[4];
+diff --git a/src/ov001/field_manager/SuspendFieldForPause_02071270.c b/src/ov001/field_manager/SuspendFieldForPause_02071270.c
+--- a/src/ov001/field_manager/SuspendFieldForPause_02071270.c
++++ b/src/ov001/field_manager/SuspendFieldForPause_02071270.c
+@@ -20,2 +20,5 @@ typedef struct {
+     u32 showSlotRecords : 1;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_484[0xD0];
+diff --git a/src/ov001/unclassified_helpers/SaveSessionCheckpoint_02064364.c b/src/ov001/unclassified_helpers/SaveSessionCheckpoint_02064364.c
+--- a/src/ov001/unclassified_helpers/SaveSessionCheckpoint_02064364.c
++++ b/src/ov001/unclassified_helpers/SaveSessionCheckpoint_02064364.c
+@@ -27,2 +27,5 @@ typedef struct Session {
+     u32 locked : 1;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_0218[0x220 - 0x218];
+diff --git a/src/ov027/resource_container/HitTestWidget_020b86fc.c b/src/ov027/resource_container/HitTestWidget_020b86fc.c
+--- a/src/ov027/resource_container/HitTestWidget_020b86fc.c
++++ b/src/ov027/resource_container/HitTestWidget_020b86fc.c
+@@ -13,2 +13,5 @@ typedef struct Widget {
+     u32 focusable : 1;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_98[0x10];
+diff --git a/src/ov032/object_group/AdvanceRowCounter_020bd440.c b/src/ov032/object_group/AdvanceRowCounter_020bd440.c
+--- a/src/ov032/object_group/AdvanceRowCounter_020bd440.c
++++ b/src/ov032/object_group/AdvanceRowCounter_020bd440.c
+@@ -6,2 +6,5 @@ typedef struct {
+     u32 state : 8;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_08[8];
+diff --git a/src/ov032/object_group/AdvanceRowSequenceStep_020bc148.c b/src/ov032/object_group/AdvanceRowSequenceStep_020bc148.c
+--- a/src/ov032/object_group/AdvanceRowSequenceStep_020bc148.c
++++ b/src/ov032/object_group/AdvanceRowSequenceStep_020bc148.c
+@@ -6,2 +6,5 @@ typedef struct {
+     u32 step : 6;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_0c[0x1d4];
+diff --git a/src/ov032/object_group/BeginRowNibbleChange_020bbf48.c b/src/ov032/object_group/BeginRowNibbleChange_020bbf48.c
+--- a/src/ov032/object_group/BeginRowNibbleChange_020bbf48.c
++++ b/src/ov032/object_group/BeginRowNibbleChange_020bbf48.c
+@@ -6,2 +6,5 @@ typedef struct {
+     u32 target : 4;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_08[0x1d8];
+diff --git a/src/ov032/object_group/GetRemainingRowSpan_020bc6d8.c b/src/ov032/object_group/GetRemainingRowSpan_020bc6d8.c
+--- a/src/ov032/object_group/GetRemainingRowSpan_020bc6d8.c
++++ b/src/ov032/object_group/GetRemainingRowSpan_020bc6d8.c
+@@ -4,2 +4,5 @@ typedef struct {
+     u32 position : 9;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_04[0x1dc];
+diff --git a/src/ov032/object_group/IsRowSettledInMode5_020bf088.c b/src/ov032/object_group/IsRowSettledInMode5_020bf088.c
+--- a/src/ov032/object_group/IsRowSettledInMode5_020bf088.c
++++ b/src/ov032/object_group/IsRowSettledInMode5_020bf088.c
+@@ -8,2 +8,5 @@ typedef struct {
+     u32 mode : 4;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_08[0x1d8];
+diff --git a/src/ov032/object_group/ResetGroupMemberFlags_020be654.c b/src/ov032/object_group/ResetGroupMemberFlags_020be654.c
+--- a/src/ov032/object_group/ResetGroupMemberFlags_020be654.c
++++ b/src/ov032/object_group/ResetGroupMemberFlags_020be654.c
+@@ -4,2 +4,5 @@ typedef struct {
+     u32 baseIndex : 9;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_04[4];
+diff --git a/src/ov032/object_group/RollRowStepChance_020bc190.c b/src/ov032/object_group/RollRowStepChance_020bc190.c
+--- a/src/ov032/object_group/RollRowStepChance_020bc190.c
++++ b/src/ov032/object_group/RollRowStepChance_020bc190.c
+@@ -6,2 +6,5 @@ typedef struct {
+     u32 step : 6;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_0c[0x1d4];
+diff --git a/src/ov032/object_group/ScatterGroupAroundLeader_020bd954.c b/src/ov032/object_group/ScatterGroupAroundLeader_020bd954.c
+--- a/src/ov032/object_group/ScatterGroupAroundLeader_020bd954.c
++++ b/src/ov032/object_group/ScatterGroupAroundLeader_020bd954.c
+@@ -4,2 +4,5 @@ typedef struct {
+     u32 baseIndex : 9;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_04[4];
+diff --git a/src/ov032/object_group/ScatterGroupMembers_020bddf8.c b/src/ov032/object_group/ScatterGroupMembers_020bddf8.c
+--- a/src/ov032/object_group/ScatterGroupMembers_020bddf8.c
++++ b/src/ov032/object_group/ScatterGroupMembers_020bddf8.c
+@@ -4,2 +4,5 @@ typedef struct {
+     u32 baseIndex : 9;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_04[4];
+diff --git a/src/ov032/object_group/TickRowCycleTimer_020bc5ec.c b/src/ov032/object_group/TickRowCycleTimer_020bc5ec.c
+--- a/src/ov032/object_group/TickRowCycleTimer_020bc5ec.c
++++ b/src/ov032/object_group/TickRowCycleTimer_020bc5ec.c
+@@ -7,2 +7,5 @@ typedef struct {
+     u32 reset : 1;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_0c[6];
+diff --git a/src/ov032/object_group/TickRowNibbleTimer_020bbf84.c b/src/ov032/object_group/TickRowNibbleTimer_020bbf84.c
+--- a/src/ov032/object_group/TickRowNibbleTimer_020bbf84.c
++++ b/src/ov032/object_group/TickRowNibbleTimer_020bbf84.c
+@@ -5,2 +5,5 @@ typedef struct {
+     u32 paused : 1;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_0c[0xa];
+diff --git a/src/ov037/unclassified_helpers/SyncSessionCommFlags_020ba764.c b/src/ov037/unclassified_helpers/SyncSessionCommFlags_020ba764.c
+--- a/src/ov037/unclassified_helpers/SyncSessionCommFlags_020ba764.c
++++ b/src/ov037/unclassified_helpers/SyncSessionCommFlags_020ba764.c
+@@ -13,2 +13,5 @@ typedef struct FieldState {
+     u32 selectionLocked : 1;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 pad_218[0x3c];
+diff --git a/src/ov045/scene/RunIntroSequenceStep_020bfea0.c b/src/ov045/scene/RunIntroSequenceStep_020bfea0.c
+--- a/src/ov045/scene/RunIntroSequenceStep_020bfea0.c
++++ b/src/ov045/scene/RunIntroSequenceStep_020bfea0.c
+@@ -8,2 +8,5 @@ typedef struct Tween {
+     u32 finished : 1;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u8 unknown_1c[0x0c];
+diff --git a/src/ov046/shared_engine/Camera_SlideEyeAlongWalls_020c1fa0.c b/src/ov046/shared_engine/Camera_SlideEyeAlongWalls_020c1fa0.c
+--- a/src/ov046/shared_engine/Camera_SlideEyeAlongWalls_020c1fa0.c
++++ b/src/ov046/shared_engine/Camera_SlideEyeAlongWalls_020c1fa0.c
+@@ -106,2 +106,5 @@ typedef struct CameraManager {
+     s32 climbing : 1;
++#if !defined(__MWERKS__)
++    s32 : 0; /* host: CodeWarrior gives the bit-fields above their whole s32 */
++#endif
+     u8 pad_12c[0x13c - 0x12c];
+diff --git a/src/ov052/unclassified_helpers/SpawnHitSparkMarker_020d1494.c b/src/ov052/unclassified_helpers/SpawnHitSparkMarker_020d1494.c
+--- a/src/ov052/unclassified_helpers/SpawnHitSparkMarker_020d1494.c
++++ b/src/ov052/unclassified_helpers/SpawnHitSparkMarker_020d1494.c
+@@ -28,2 +28,5 @@ typedef struct {
+     u16 useEntryPos : 1;
++#if !defined(__MWERKS__)
++    u16 : 0; /* host: CodeWarrior gives the bit-fields above their whole u16 */
++#endif
+     u8 pad_1a[4];
+diff --git a/src/ov075/unclassified_helpers/OpenMessageWindow_020cf254.c b/src/ov075/unclassified_helpers/OpenMessageWindow_020cf254.c
+--- a/src/ov075/unclassified_helpers/OpenMessageWindow_020cf254.c
++++ b/src/ov075/unclassified_helpers/OpenMessageWindow_020cf254.c
+@@ -15,2 +15,5 @@ typedef struct {
+     u32 active : 1;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u16 highlightColor;
+diff --git a/src/ov075/unclassified_helpers/UpdateMessageDialog_020cf558.c b/src/ov075/unclassified_helpers/UpdateMessageDialog_020cf558.c
+--- a/src/ov075/unclassified_helpers/UpdateMessageDialog_020cf558.c
++++ b/src/ov075/unclassified_helpers/UpdateMessageDialog_020cf558.c
+@@ -49,2 +49,5 @@ typedef struct {
+     BOOL pressed : 1;
++#if !defined(__MWERKS__)
++    BOOL : 0; /* host: CodeWarrior gives the bit-fields above their whole BOOL */
++#endif
+     u8 pad_9c3c[8];
+diff --git a/src/ov075/unclassified_helpers/UpdateYesNoDialogInput_020cf02c.c b/src/ov075/unclassified_helpers/UpdateYesNoDialogInput_020cf02c.c
+--- a/src/ov075/unclassified_helpers/UpdateYesNoDialogInput_020cf02c.c
++++ b/src/ov075/unclassified_helpers/UpdateYesNoDialogInput_020cf02c.c
+@@ -19,2 +19,5 @@ typedef struct YesNoDialog {
+     BOOL pressed : 1;
++#if !defined(__MWERKS__)
++    BOOL : 0; /* host: CodeWarrior gives the bit-fields above their whole BOOL */
++#endif
+     u8 pad_9c3c[0x9c54 - 0x9c3c];
+diff --git a/src/ov076/unclassified_helpers/MessageWindow_Open_020cb1a4.c b/src/ov076/unclassified_helpers/MessageWindow_Open_020cb1a4.c
+--- a/src/ov076/unclassified_helpers/MessageWindow_Open_020cb1a4.c
++++ b/src/ov076/unclassified_helpers/MessageWindow_Open_020cb1a4.c
+@@ -15,2 +15,5 @@ typedef struct MessageWindow {
+     u32 animating : 1;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u16 boxWidth;
+diff --git a/src/ov076/unclassified_helpers/MessageWindow_UpdateYesNoInput_020cae3c.c b/src/ov076/unclassified_helpers/MessageWindow_UpdateYesNoInput_020cae3c.c
+--- a/src/ov076/unclassified_helpers/MessageWindow_UpdateYesNoInput_020cae3c.c
++++ b/src/ov076/unclassified_helpers/MessageWindow_UpdateYesNoInput_020cae3c.c
+@@ -19,2 +19,5 @@ typedef struct YesNoDialog {
+     BOOL pressed : 1;
++#if !defined(__MWERKS__)
++    BOOL : 0; /* host: CodeWarrior gives the bit-fields above their whole BOOL */
++#endif
+     u8 pad_9c3c[0x9c54 - 0x9c3c];
+diff --git a/src/ov076/unclassified_helpers/MessageWindow_Update_020cb4a8.c b/src/ov076/unclassified_helpers/MessageWindow_Update_020cb4a8.c
+--- a/src/ov076/unclassified_helpers/MessageWindow_Update_020cb4a8.c
++++ b/src/ov076/unclassified_helpers/MessageWindow_Update_020cb4a8.c
+@@ -49,2 +49,5 @@ typedef struct {
+     BOOL pressed : 1;
++#if !defined(__MWERKS__)
++    BOOL : 0; /* host: CodeWarrior gives the bit-fields above their whole BOOL */
++#endif
+     u8 pad_9c3c[8];
+diff --git a/src/ov077/unclassified_helpers/HandleYesNoWindowInput_020c7e70.c b/src/ov077/unclassified_helpers/HandleYesNoWindowInput_020c7e70.c
+--- a/src/ov077/unclassified_helpers/HandleYesNoWindowInput_020c7e70.c
++++ b/src/ov077/unclassified_helpers/HandleYesNoWindowInput_020c7e70.c
+@@ -21,2 +21,5 @@ typedef struct MessageWindow {
+     BOOL pressed : 1;
++#if !defined(__MWERKS__)
++    BOOL : 0; /* host: CodeWarrior gives the bit-fields above their whole BOOL */
++#endif
+     u8 pad_9c3c[0x9c54 - 0x9c3c];
+diff --git a/src/ov077/unclassified_helpers/MessageWindow_Update_020c84dc.c b/src/ov077/unclassified_helpers/MessageWindow_Update_020c84dc.c
+--- a/src/ov077/unclassified_helpers/MessageWindow_Update_020c84dc.c
++++ b/src/ov077/unclassified_helpers/MessageWindow_Update_020c84dc.c
+@@ -49,2 +49,5 @@ typedef struct {
+     BOOL pressed : 1;
++#if !defined(__MWERKS__)
++    BOOL : 0; /* host: CodeWarrior gives the bit-fields above their whole BOOL */
++#endif
+     u8 pad_9c3c[8];
+diff --git a/src/ov077/unclassified_helpers/OpenMessageWindow_020c81d8.c b/src/ov077/unclassified_helpers/OpenMessageWindow_020c81d8.c
+--- a/src/ov077/unclassified_helpers/OpenMessageWindow_020c81d8.c
++++ b/src/ov077/unclassified_helpers/OpenMessageWindow_020c81d8.c
+@@ -15,2 +15,5 @@ typedef struct {
+     u32 active : 1;
++#if !defined(__MWERKS__)
++    u32 : 0; /* host: CodeWarrior gives the bit-fields above their whole u32 */
++#endif
+     u16 highlightColor;

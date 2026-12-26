@@ -1,0 +1,29 @@
+// What the Windows program carries: its icon, the list of controllers, and what
+// it asks of Windows. The icon is made by src/windows/windows_app.py.
+
+1 ICON "recoded.ico"
+2 RCDATA "pads.txt"
+1 24 "recoded.manifest"
+
+1 VERSIONINFO
+FILEVERSION KH_NUMBERS
+PRODUCTVERSION KH_NUMBERS
+FILEOS 0x40004
+FILETYPE 1
+{
+    BLOCK "StringFileInfo"
+    {
+        BLOCK "040904b0"
+        {
+            VALUE "FileDescription", "Re:coded"
+            VALUE "ProductName", "Re:coded"
+            VALUE "OriginalFilename", "Recoded.exe"
+            VALUE "FileVersion", KH_VERSION
+            VALUE "ProductVersion", KH_VERSION
+        }
+    }
+    BLOCK "VarFileInfo"
+    {
+        VALUE "Translation", 0x0409, 1200
+    }
+}

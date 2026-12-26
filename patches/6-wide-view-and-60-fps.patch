@@ -1,0 +1,86 @@
+diff --git a/src/arm9/spatial_queries/IsPointInViewBounds_0203ec44.c b/src/arm9/spatial_queries/IsPointInViewBounds_0203ec44.c
+--- a/src/arm9/spatial_queries/IsPointInViewBounds_0203ec44.c
++++ b/src/arm9/spatial_queries/IsPointInViewBounds_0203ec44.c
+@@ -7,2 +7,6 @@ extern const VecFx32 *func_ov042_020bd290(void);
+ extern const fx32 *func_ov042_020bd590(void);
++#if defined(__MWERKS__)
++#else /* further out, for a wider or a smoother picture */
++extern int kh_view_half(int half, int up);
++#endif
+ extern void VEC_Subtract_01ff9e3c(const VecFx32 *a, const VecFx32 *b, VecFx32 *out);
+@@ -38,3 +42,7 @@ BOOL IsPointInViewBounds_0203ec44(const VecFx32 *point, fx32 margin)
+         distance = -distance;
++#if defined(__MWERKS__)
+     if (distance > extent[1] + margin)
++#else
++    if (distance > kh_view_half(extent[1], 0) + margin)
++#endif
+         return FALSE;
+@@ -43,3 +51,7 @@ BOOL IsPointInViewBounds_0203ec44(const VecFx32 *point, fx32 margin)
+         distance = -distance;
++#if defined(__MWERKS__)
+     if (distance > extent[2] + margin)
++#else
++    if (distance > kh_view_half(extent[2], 1) + margin)
++#endif
+         return FALSE;
+diff --git a/src/arm9/spatial_queries/IsShapeInViewBounds_0203eab0.c b/src/arm9/spatial_queries/IsShapeInViewBounds_0203eab0.c
+--- a/src/arm9/spatial_queries/IsShapeInViewBounds_0203eab0.c
++++ b/src/arm9/spatial_queries/IsShapeInViewBounds_0203eab0.c
+@@ -9,2 +9,6 @@ extern const VecFx32 *func_ov042_020bd290(void);
+ extern const fx32 *func_ov042_020bd590(void);
++#if defined(__MWERKS__)
++#else /* further out, for a wider or a smoother picture */
++extern int kh_view_half(int half, int up);
++#endif
+ extern VecFx32 GetShapeCenter_0203b43c(const CollisionShape *shape);
+@@ -46,3 +50,7 @@ BOOL IsShapeInViewBounds_0203eab0(const CollisionShape *shape, fx32 margin)
+         distance = -distance;
++#if defined(__MWERKS__)
+     if (distance > margin + (extent[1] + radius))
++#else
++    if (distance > margin + (kh_view_half(extent[1], 0) + radius))
++#endif
+         return FALSE;
+@@ -52,3 +60,7 @@ BOOL IsShapeInViewBounds_0203eab0(const CollisionShape *shape, fx32 margin)
+         distance = -distance;
++#if defined(__MWERKS__)
+     if (distance > margin + (extent[2] + radius))
++#else
++    if (distance > margin + (kh_view_half(extent[2], 1) + radius))
++#endif
+         return FALSE;
+diff --git a/src/arm9/spatial_queries/IsWithinPlaneSet_0203e958.c b/src/arm9/spatial_queries/IsWithinPlaneSet_0203e958.c
+--- a/src/arm9/spatial_queries/IsWithinPlaneSet_0203e958.c
++++ b/src/arm9/spatial_queries/IsWithinPlaneSet_0203e958.c
+@@ -18,2 +18,6 @@ extern VecFx32 *func_ov021_020af5b4(void);
+ extern VecFx32 *func_ov021_020af6fc(void);
++#if defined(__MWERKS__)
++#else
++extern const int *kh_view_planes(const int *normals);
++#endif
+ extern VecFx32 GetShapeCenter_0203b43c(const CollisionShape *shape);
+@@ -48,2 +52,6 @@ BOOL IsWithinPlaneSet_0203e958(const CollisionShape *shape, fx32 margin)
+     normals = func_ov021_020af6fc();
++#if defined(__MWERKS__)
++#else /* further out, for a wider or a smoother picture */
++    normals = (VecFx32 *)kh_view_planes((const int *)normals);
++#endif
+     if (shape->kind == 1 && shape->data->isOriented) {
+diff --git a/src/arm9/spatial_queries/IsWithinPlaneSet_0203ebc8.c b/src/arm9/spatial_queries/IsWithinPlaneSet_0203ebc8.c
+--- a/src/arm9/spatial_queries/IsWithinPlaneSet_0203ebc8.c
++++ b/src/arm9/spatial_queries/IsWithinPlaneSet_0203ebc8.c
+@@ -5,2 +5,6 @@ extern VecFx32 *func_ov021_020af5b4(void);
+ extern VecFx32 *func_ov021_020af6fc(void);
++#if defined(__MWERKS__)
++#else
++extern const int *kh_view_planes(const int *normals);
++#endif
+ extern void func_01ff9e3c(const VecFx32 *a, const VecFx32 *b, VecFx32 *out);
+@@ -21,2 +25,6 @@ BOOL IsWithinPlaneSet_0203ebc8(VecFx32 *point, s32 threshold)
+     planes = func_ov021_020af6fc();
++#if defined(__MWERKS__)
++#else /* further out, for a wider or a smoother picture */
++    planes = (VecFx32 *)kh_view_planes((const int *)planes);
++#endif
+     i = 0;

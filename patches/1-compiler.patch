@@ -1,0 +1,250 @@
+diff --git a/eu/libs/nns/g2d/include/g2d_charcanvas_internal.h b/eu/libs/nns/g2d/include/g2d_charcanvas_internal.h
+--- a/eu/libs/nns/g2d/include/g2d_charcanvas_internal.h
++++ b/eu/libs/nns/g2d/include/g2d_charcanvas_internal.h
+@@ -42,2 +42,3 @@ static inline int NNSi_G2dIntegerLog2(u32 value)
+     int leadingZeros = (int)value;
++#if defined(__MWERKS__)
+     asm {
+@@ -45,2 +46,5 @@ static inline int NNSi_G2dIntegerLog2(u32 value)
+     }
++#else
++    leadingZeros = value ? __builtin_clz(value) : 32;
++#endif
+     return 31 - leadingZeros;
+diff --git a/eu/src/calls/SweepSphereAgainstCylinder.c b/eu/src/calls/SweepSphereAgainstCylinder.c
+--- a/eu/src/calls/SweepSphereAgainstCylinder.c
++++ b/eu/src/calls/SweepSphereAgainstCylinder.c
+@@ -194,3 +194,8 @@ BOOL SweepSphereAgainstCylinder(CollShape *sphereShape, CollShape *cylinderShape
+ 
++#if defined(__MWERKS__)
+         path.end = VecSum(&path.end, &Negated(velocity));
++#else
++        VecFx32 kh_rvalue0 = Negated(velocity);
++        path.end = VecSum(&path.end, &kh_rvalue0);
++#endif
+         pathShape.data = &path;
+diff --git a/eu/src/overlays/ov015/calls/WH_StateInStartScan.c b/eu/src/overlays/ov015/calls/WH_StateInStartScan.c
+--- a/eu/src/overlays/ov015/calls/WH_StateInStartScan.c
++++ b/eu/src/overlays/ov015/calls/WH_StateInStartScan.c
+@@ -23,2 +23,3 @@ static inline u32 MATH_CountLeadingZeros(u32 x)
+ {
++#if defined(__MWERKS__)
+     asm {
+@@ -26,2 +27,5 @@ static inline u32 MATH_CountLeadingZeros(u32 x)
+     }
++#else
++    x = x ? (u32)__builtin_clz(x) : 32;
++#endif
+     return x;
+diff --git a/src/arm9/filesystem/openFileFromNitroRomArchive_0202ce60.c b/src/arm9/filesystem/openFileFromNitroRomArchive_0202ce60.c
+--- a/src/arm9/filesystem/openFileFromNitroRomArchive_0202ce60.c
++++ b/src/arm9/filesystem/openFileFromNitroRomArchive_0202ce60.c
+@@ -16,3 +16,7 @@ BOOL openFileFromNitroRomArchive_0202ce60(FSFile *file, u32 fileId)
+     u32 archiveIdMask = 0x00fffffc;
++#if defined(__MWERKS__)
+     u32 romArchiveBase = ((fileId >> 7) & archiveIdMask) + 0x01ff8000;
++#else
++    u32 romArchiveBase = KH_HW(((fileId >> 7) & archiveIdMask) + 0x01ff8000);
++#endif
+     u16 fileIndex  = (u16)(fileId & (archiveIdMask >> 15));
+diff --git a/src/arm9/graphics/InitVBlankInterrupt_020010cc.c b/src/arm9/graphics/InitVBlankInterrupt_020010cc.c
+--- a/src/arm9/graphics/InitVBlankInterrupt_020010cc.c
++++ b/src/arm9/graphics/InitVBlankInterrupt_020010cc.c
+@@ -7,2 +7,6 @@ extern u32 OS_EnableIrqMask(u32 mask);
+ extern int GX_VBlankIntr(int enable);
++#if !defined(__MWERKS__)
++/* The ITCM routine at 0x01FF8000, which the DS code names by address. */
++extern void OSi_VBlankInterruptHandler(void);
++#endif
+ 
+@@ -10,3 +14,7 @@ void InitVBlankInterrupt_020010cc(void) {
+     func_01ff8830(&data_020569cc, 0, 0x114);
++#if defined(__MWERKS__)
+     OS_SetIrqFunction(1, (void *)0x1ff8000);
++#else
++    OS_SetIrqFunction(1, (void *)OSi_VBlankInterruptHandler);
++#endif
+     OS_EnableIrqMask(1);
+diff --git a/src/arm9/library_msl_c/strcmp_02021fa8.c b/src/arm9/library_msl_c/strcmp_02021fa8.c
+--- a/src/arm9/library_msl_c/strcmp_02021fa8.c
++++ b/src/arm9/library_msl_c/strcmp_02021fa8.c
+@@ -39,4 +39,14 @@ int strcmp_02021fa8(const char *str1, const char *str2)
+     while (l1 == r1) {
++#if defined(__MWERKS__)
+         l1 = *(++((int *)left));
++#else
++        left += sizeof(int);
++        l1 = *(int *)left;
++#endif
++#if defined(__MWERKS__)
+         r1 = *(++((int *)right));
++#else
++        right += sizeof(int);
++        r1 = *(int *)right;
++#endif
+         x = l1 + K2;
+diff --git a/src/arm9/library_msl_c/strcpy_02021e60.c b/src/arm9/library_msl_c/strcpy_02021e60.c
+--- a/src/arm9/library_msl_c/strcpy_02021e60.c
++++ b/src/arm9/library_msl_c/strcpy_02021e60.c
+@@ -34,7 +34,21 @@ char *strcpy_02021e60(char *dst, const char *src)
+         goto bytecopy;
++#if defined(__MWERKS__)
+     --((int *)(destb));
++#else
++    destb -= sizeof(int);
++#endif
+ 
+     do {
++#if defined(__MWERKS__)
+         *(++((int *)(destb))) = w;
++#else
++        destb += sizeof(int);
++        *(int *)destb = w;
++#endif
++#if defined(__MWERKS__)
+         w = *(++((int *)(fromb)));
++#else
++        fromb += sizeof(int);
++        w = *(int *)fromb;
++#endif
+ 
+@@ -48,3 +62,7 @@ char *strcpy_02021e60(char *dst, const char *src)
+ adjust:
++#if defined(__MWERKS__)
+     ++((int *)(destb));
++#else
++    destb += sizeof(int);
++#endif
+ bytecopy:
+diff --git a/src/arm9/library_nns_g2d/NNS_G2dInitImageProxy_0201528c.c b/src/arm9/library_nns_g2d/NNS_G2dInitImageProxy_0201528c.c
+--- a/src/arm9/library_nns_g2d/NNS_G2dInitImageProxy_0201528c.c
++++ b/src/arm9/library_nns_g2d/NNS_G2dInitImageProxy_0201528c.c
+@@ -66,3 +66,5 @@ typedef struct NNSG2dImageProxy {
+ } NNSG2dImageProxy;
++#if defined(__MWERKS__)
+ extern void InitializeVRamLocation_(NNSG2dVRamLocation * pVramLocation);
++#endif
+ static inline void InitializeVRamLocation_ (NNSG2dVRamLocation * pVramLocation)
+diff --git a/src/arm9/library_nns_g2d/func_020152b8.c b/src/arm9/library_nns_g2d/func_020152b8.c
+--- a/src/arm9/library_nns_g2d/func_020152b8.c
++++ b/src/arm9/library_nns_g2d/func_020152b8.c
+@@ -45,3 +45,5 @@ typedef struct NNSG2dImagePaletteProxy {
+ } NNSG2dImagePaletteProxy;
++#if defined(__MWERKS__)
+ extern void InitializeVRamLocation_(NNSG2dVRamLocation * pVramLocation);
++#endif
+ static inline void InitializeVRamLocation_ (NNSG2dVRamLocation * pVramLocation)
+diff --git a/src/arm9/library_nns_gfd/func_0201391c.c b/src/arm9/library_nns_gfd/func_0201391c.c
+--- a/src/arm9/library_nns_gfd/func_0201391c.c
++++ b/src/arm9/library_nns_gfd/func_0201391c.c
+@@ -53,3 +53,7 @@ void NNS_GfdResetFrmTexVramState_0201391c (void)
+ 
++#if defined(__MWERKS__)
+     const numRegion = (numSlot > 1) ? numSlot + 1 : numSlot + 0;
++#else
++    const int numRegion = (numSlot > 1) ? numSlot + 1 : numSlot + 0;
++#endif
+ 
+diff --git a/src/arm9/library_nns_snd/MakeStreamWaveData_02020e14.c b/src/arm9/library_nns_snd/MakeStreamWaveData_02020e14.c
+--- a/src/arm9/library_nns_snd/MakeStreamWaveData_02020e14.c
++++ b/src/arm9/library_nns_snd/MakeStreamWaveData_02020e14.c
+@@ -276,3 +276,8 @@ void MakeStreamWaveData_02020e14(LoadCommand *command)
+                     if (blockOffsetSample == 0) {
++#if defined(__MWERKS__)
+                         *state = *((AdpcmState *)src)++;
++#else
++                        *state = *(AdpcmState *)src;
++                        src += sizeof(AdpcmState);
++#endif
+                     }
+diff --git a/src/arm9/runtime_data_utilities/func_0202ce18.c b/src/arm9/runtime_data_utilities/func_0202ce18.c
+--- a/src/arm9/runtime_data_utilities/func_0202ce18.c
++++ b/src/arm9/runtime_data_utilities/func_0202ce18.c
+@@ -2,3 +2,7 @@ unsigned int func_0202ce18(unsigned int packed_coordinate) {
+     unsigned int coordinate_mask = 0xfffffc;
++#if defined(__MWERKS__)
+     unsigned int map_row_address = (packed_coordinate >> 7 & coordinate_mask) + 0x1ff8000;
++#else
++    unsigned int map_row_address = KH_HW((packed_coordinate >> 7 & coordinate_mask) + 0x1ff8000);
++#endif
+     unsigned short local_tile_index = packed_coordinate & (coordinate_mask >> 15);
+diff --git a/src/arm9/spatial_queries/SweepCylinderAgainstCylinder_020449b4.c b/src/arm9/spatial_queries/SweepCylinderAgainstCylinder_020449b4.c
+--- a/src/arm9/spatial_queries/SweepCylinderAgainstCylinder_020449b4.c
++++ b/src/arm9/spatial_queries/SweepCylinderAgainstCylinder_020449b4.c
+@@ -229,3 +229,8 @@ BOOL SweepCylinderAgainstCylinder_020449b4(CylinderShapeRef *refA, CylinderShape
+     if (parallel) {
++#if defined(__MWERKS__)
+         GetUnitRejectionFromAxis_0204aea8(&axis, &delta, &Normalized(&halfA));
++#else
++        VecFx32 kh_rvalue0 = Normalized(&halfA);
++        GetUnitRejectionFromAxis_0204aea8(&axis, &delta, &kh_rvalue0);
++#endif
+         VEC_NormalizeUnchecked_01ff9f88(&axis, &axis);
+@@ -259,5 +264,16 @@ BOOL SweepCylinderAgainstCylinder_020449b4(CylinderShapeRef *refA, CylinderShape
+                 const VecFx32 *otherHalf = halves[other];
++#if defined(__MWERKS__)
+                 const VecFx32 *nearEnd = &VecAdd(&delta, &Negated(*otherHalf));
++#else
++                VecFx32 kh_rvalue1 = Negated(*otherHalf);
++                VecFx32 kh_rvalue2 = VecAdd(&delta, &kh_rvalue1);
++                const VecFx32 *nearEnd = &kh_rvalue2;
++#endif
+                 VecFx32 rejA = RejectFromAxis(nearEnd, axisI, VEC_DotProduct_01ff9e6c(nearEnd, axisI));
++#if defined(__MWERKS__)
+                 const VecFx32 *farEnd = &VecAdd(&delta, otherHalf);
++#else
++                VecFx32 kh_rvalue3 = VecAdd(&delta, otherHalf);
++                const VecFx32 *farEnd = &kh_rvalue3;
++#endif
+                 VecFx32 rejB = RejectFromAxis(farEnd, axisI, VEC_DotProduct_01ff9e6c(farEnd, axisI));
+@@ -270,3 +286,8 @@ BOOL SweepCylinderAgainstCylinder_020449b4(CylinderShapeRef *refA, CylinderShape
+             } else {
++#if defined(__MWERKS__)
+                 const VecFx32 *unitSide = &Normalized(&side);
++#else
++                VecFx32 kh_rvalue4 = Normalized(&side);
++                const VecFx32 *unitSide = &kh_rvalue4;
++#endif
+                 VecFx32 normal = *unitSide;
+diff --git a/src/arm9/spatial_queries/SweepSphereAgainstPolygon_02042f54.c b/src/arm9/spatial_queries/SweepSphereAgainstPolygon_02042f54.c
+--- a/src/arm9/spatial_queries/SweepSphereAgainstPolygon_02042f54.c
++++ b/src/arm9/spatial_queries/SweepSphereAgainstPolygon_02042f54.c
+@@ -162,3 +162,8 @@ BOOL SweepSphereAgainstPolygon_02042f54(Sphere **sphereRef, CollisionPolygon **p
+     }
++#if defined(__MWERKS__)
+     dirRef = &NormalizedDirection(velocity, verticalOnly);
++#else
++    VecFx32 kh_rvalue0 = NormalizedDirection(velocity, verticalOnly);
++    dirRef = &kh_rvalue0;
++#endif
+     dir = *dirRef;
+diff --git a/src/arm9/spatial_queries/TestBoxAgainstCylinder_0203b704.c b/src/arm9/spatial_queries/TestBoxAgainstCylinder_0203b704.c
+--- a/src/arm9/spatial_queries/TestBoxAgainstCylinder_0203b704.c
++++ b/src/arm9/spatial_queries/TestBoxAgainstCylinder_0203b704.c
+@@ -306,4 +306,14 @@ BOOL TestBoxAgainstCylinder_0203b704(BoxShapeRef *boxRef, CylinderShapeRef *cyli
+                 VecFx32 edgePoint = AddVec(&box->center, &edgeOffset);
++#if defined(__MWERKS__)
+                 VecFx32 toStart = func_0204bc78(&SubtractVec(&edgePoint, &cylinder->start), &box->axes[k], flatAxis);
++#else
++                VecFx32 kh_rvalue0 = SubtractVec(&edgePoint, &cylinder->start);
++                VecFx32 toStart = func_0204bc78(&kh_rvalue0, &box->axes[k], flatAxis);
++#endif
++#if defined(__MWERKS__)
+                 VecFx32 toEnd = func_0204bc78(&SubtractVec(&edgePoint, &cylinder->end), &box->axes[k], flatAxis);
++#else
++                VecFx32 kh_rvalue1 = SubtractVec(&edgePoint, &cylinder->end);
++                VecFx32 toEnd = func_0204bc78(&kh_rvalue1, &box->axes[k], flatAxis);
++#endif
+                 s32 endSide = VEC_DotProduct_01ff9e6c(&toEnd, &axis) >= 0 ? 1 : -1;
+diff --git a/src/arm9/spatial_queries/TestCylinderAgainstPolygon_0203c6bc.c b/src/arm9/spatial_queries/TestCylinderAgainstPolygon_0203c6bc.c
+--- a/src/arm9/spatial_queries/TestCylinderAgainstPolygon_0203c6bc.c
++++ b/src/arm9/spatial_queries/TestCylinderAgainstPolygon_0203c6bc.c
+@@ -340,3 +340,8 @@ BOOL TestCylinderAgainstPolygon_0203c6bc(CylinderShapeRef *cylinderRef, Collisio
+                         fx32 cosine;
++#if defined(__MWERKS__)
+                         const VecFx32 *cross = &CrossVec(&normal, &polygon->edges[i].direction);
++#else
++                        VecFx32 kh_rvalue0 = CrossVec(&normal, &polygon->edges[i].direction);
++                        const VecFx32 *cross = &kh_rvalue0;
++#endif
+                         binormal = *cross;
