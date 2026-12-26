@@ -13,7 +13,7 @@ This is an independent fan project, not made, approved or supported by Square
 Enix, Disney or Nintendo. No rights are granted to the game or its trademarks.
 
 > **Status: working, still in development.** The game can be played from beginning
-> to end, but expect bugs, and keep a copy of your save. Current version: 0.27.
+> to end, but expect bugs, and keep a copy of your save. Current version: 0.28.
 
 ## Where it stands
 

@@ -142,7 +142,7 @@ int kh_gx_width(void)
 }
 
 /* Whether it is a view in perspective, which goes on beyond the DS's screen, and
-   not flat pictures made for that screen (dialogues, menus). */
+   not pictures made for that screen (dialogues, menus). */
 int kh_gx_scenic(void)
 {
     return scenic_out[shown];
@@ -474,9 +474,12 @@ static void place(const Vertex *in, int n)
         if (s->y > p->ymax)
             p->ymax = s->y;
     }
-    if (wide && flat && !(tex_param >> 26 & 7)) {
+    int plain = !(tex_param >> 26 & 7), counter = !plain && !(poly_attr >> 24 & 63) && p->v[0].depth < 0 && p->ymax < 60;
+    if (wide && flat && (plain || counter)) {
         /* A plain rectangle of the display, as behind the commands: it goes with
-           them (video.c). What covers the whole screen covers the picture. */
+           them (video.c). So do the figures of a score, at the top and in front
+           of everything; those of a blow and the mark on an enemy have a number
+           of their own. What covers the whole screen covers the picture. */
         float from = 1e9f, to = -1e9f;
         for (int i = 0; i < n; i++) {
             float x = p->v[i].x - KH_SIDE;
@@ -1073,8 +1076,10 @@ static void draw_list(Polygon *list, int count, int store)
     scale_out[!shown] = wanted_scale();
     r.scale = scale_out[!shown] & KH_SCALE;
     r.width = width_out[!shown] = store_wide[store] ? KH_WIDTH : 256;
-    scenic_out[!shown] = store_scenic[store];
-    for (int i = 0; i < count && !store_scenic[store]; i++) { /* shown as on the DS */
+    /* A menu shows a model through a hole of its own pictures: with nothing
+       behind the 3D, it is not a view either. */
+    int scenic = scenic_out[!shown] = store_scenic[store] && (r.clear >> 16 & 31);
+    for (int i = 0; i < count && !scenic; i++) { /* shown as on the DS */
         for (int k = 0; k < list[i].count; k++)
             list[i].v[k].x -= list[i].moved;
         list[i].moved = 0;

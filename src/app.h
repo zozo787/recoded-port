@@ -12,7 +12,7 @@
 
 #include <stddef.h>
 
-#define KH_VERSION "0.27"
+#define KH_VERSION "0.28"
 #define TITLE "Kingdom Hearts Re:coded"
 
 /* --- Commands: of the menus and of the settings' window ----------------------- */

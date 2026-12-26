@@ -551,17 +551,18 @@ static void mix_large(const Mixer *m, int scale, int crisp)
 
 /* For a picture of 16:9, where the 3D has more to the left and right of the DS's
    screen: what stood at a border of that screen goes to the picture's
-   (kh_spread) and the rest keeps its place in the middle. What goes together is
-   what touches, or nearly. A thing from one border to the other is made longer. */
+   (kh_spread) and the rest keeps its place in the middle: what is said is where
+   the one who says it is. What goes together is what touches, or nearly, as
+   the words of a line. A thing from one border to the other is made longer. */
 static void spread(const Mixer *m, kh_u16 backdrop)
 {
-    enum { NEAR = 3, MOST = H * (W / (NEAR + 2) + 1) }; /* a piece and the room after it: there are never more */
+    enum { NEAR = 3, WORD = 10, MOST = H * (W / (NEAR + 2) + 1) }; /* a piece and the room after it: there are never more */
     static struct {
         kh_u8 y, from, to;
         kh_u16 of;
     } runs[MOST]; /* pieces of a line in front of the 3D; of: another of the same thing, itself for the first */
     static struct {
-        int from, to, by;
+        int from, to, low, by;
     } things[MOST];
     static Spot line[H][W];
     int count = 0, starts[H + 1];
@@ -581,8 +582,9 @@ static void spread(const Mixer *m, kh_u16 backdrop)
                 }
             }
         for (int i = starts[y]; i < count; i++)
-            for (int k = starts[y < NEAR ? 0 : y - NEAR]; k < starts[y]; k++)
-                if (runs[k].from <= runs[i].to + NEAR && runs[i].from <= runs[k].to + NEAR) {
+            for (int k = starts[y < NEAR ? 0 : y - NEAR]; k < i; k++)
+                if (k >= starts[y] ? runs[i].from - runs[k].to <= WORD
+                                   : runs[k].from <= runs[i].to + NEAR && runs[i].from <= runs[k].to + NEAR) {
                     int a = i, b = k;
                     while (runs[a].of != a)
                         a = runs[a].of;
@@ -592,7 +594,7 @@ static void spread(const Mixer *m, kh_u16 backdrop)
                 }
     }
     for (int i = 0; i < count; i++) {
-        things[i].from = W, things[i].to = 0;
+        things[i].from = W, things[i].to = 0, things[i].low = 0;
         while (runs[i].of != runs[runs[i].of].of)
             runs[i].of = runs[runs[i].of].of;
         int k = runs[i].of;
@@ -600,9 +602,19 @@ static void spread(const Mixer *m, kh_u16 backdrop)
             things[k].from = runs[i].from;
         if (runs[i].to > things[k].to)
             things[k].to = runs[i].to;
+        things[k].low = runs[i].y;
     }
-    for (int i = 0; i < count; i++)
-        things[i].by = kh_spread(things[i].from, things[i].to);
+    /* The commands, Sora's face, the names in a fight: one of them is at the
+       bottom, in a corner. Without them there is only what is said. */
+    int playing = 0;
+    for (int i = 0; i < count; i++) {
+        int left = things[i].from, right = W - 1 - things[i].to, least = left < right ? left : right;
+        int hold = least > 24 || W - left - right > 128 ? 0 : least < 12 ? 12 : 24 - least;
+        things[i].by = kh_spread(things[i].from, things[i].to) * hold / 12;
+        playing |= least <= 4 && hold && things[i].low >= H * 3 / 4;
+    }
+    for (int i = 0; i < count && !playing; i++)
+        things[i].by = 0;
     for (int y = 0; y < H; y++) {
         Spot *to = spots[y];
         for (int x = 0; x < W; x++) { /* without what is in front */
