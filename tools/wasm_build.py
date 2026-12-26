@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Build the game as a native 64-bit program (build.py calls this).
+"""Convert the game to C that a 64-bit machine can run (CMakeLists.txt calls this).
 
 The sources assume 32-bit addresses throughout. Instead of rewriting them,
 this compiles them for a 32-bit machine that every 64-bit one can host:
 
   sources -> LLVM IR -> WebAssembly objects -> one module -> C (wasm2c)
-          -> native code, linked with the program around it
+
+CMakeLists.txt compiles that C (build/native/c) with the program around it.
 
 The game's memory is one block, and its addresses are offsets in it. Nothing
 of WebAssembly is left at run time.
@@ -17,9 +18,10 @@ the definitions, and bridged by generated adapters. Names, wrappers, storage
 and the placing of variables at their DS offsets follow host_build.py, whose
 functions this reuses.
 
-Usage: python3 tools/wasm_build.py [--target linux|macos-arm64|macos-x86_64|windows-x86_64] [-j N]
-Needs clang and lld (18), wabt (wasm2c), binaryen (wasm-opt); for macOS from
-another system, zig (python -m ziglang).
+Usage: python3 tools/wasm_build.py [-j N] [--path FOLDER]...
+Needs clang, lld and llvm-objcopy (18), wasm2c (wabt 1.0.34: src/hooks.h goes
+into what it writes) and wasm-opt (binaryen),
+in the PATH or in the folders given.
 """
 import argparse
 import collections
@@ -43,7 +45,6 @@ ROOT, GAME, EU = eu_units.ROOT, eu_units.GAME, eu_units.EU
 OUT = eu_units.BUILD / "native"
 IR, OBJ, GEN, C = OUT / "ir", OUT / "obj", OUT / "gen", OUT / "c"
 SHARED = eu_units.SHARED
-MAC, WINDOWS = SHARED / "mac", SHARED / "windows"
 TARGET = "--target=wasm32-unknown-unknown"
 I386_ONLY = {"--target=" + hb.TARGET, "-mno-sse", "-mstackrealign", "-fno-pic", "-fno-pie", "-g", "-c",
              "-fno-omit-frame-pointer"}
@@ -52,6 +53,10 @@ FLAGS_KEY = hashlib.sha1(("5" + repr(CFLAGS) + (SHARED / "abi.h").read_text()).e
 hb.OUT, hb.OBJ, hb.GEN, hb.CFLAGS = OUT, OBJ, GEN, CFLAGS
 BASE = 0x10000000       # above every DS address, as the Linux build
 STACK = 4 << 20
+# What clang uses here. All of them would let a newer wasm-opt write what wasm2c does not read.
+FEATURES = ["--mvp-features", "--enable-bulk-memory", "--enable-sign-ext", "--enable-mutable-globals",
+            "--enable-nontrapping-float-to-int"]
+PARTS = 16              # the files of C, as CMakeLists.txt has them
 
 LINE = re.compile(r"^(define|declare)\b[^@]*@([\w.$]+)\(", re.M)
 WASM_TYPE = {0x7F: "int", 0x7E: "long long", 0x7D: "float", 0x7C: "double"}
@@ -839,7 +844,7 @@ def build_module(args):
         files.append(str(p))
     files.append(str(OUT / "shell/adapters.o"))
     (OUT / "objects.json").write_text(json.dumps([None] + [unit_of.get(p) for p in program.objects]))
-    (OUT / "link.rsp").write_text("\n".join(files))
+    (OUT / "link.rsp").write_text("\n".join('"%s"' % f for f in files))
     exports = ["__stack_pointer", "kh_io_before", "kh_io_after_write", "kh_code_redirect", "kh_crash_context"]
     r = subprocess.run(["wasm-ld", "--no-entry", "--no-gc-sections", "--error-limit=0", "--global-base=%d" % BASE,
                         "-z", "stack-size=%d" % STACK, "--stack-first", "--export-table", "-Map=" + str(OUT / "game.map"),
@@ -933,12 +938,12 @@ def to_c():
     module = OUT / "game.wasm"
     note = C / "module.sha1"
     digest = hashlib.sha1(module.read_bytes() + Path(__file__).read_bytes()).hexdigest()
-    if note.exists() and note.read_text() == digest:
+    if note.exists() and note.read_text() == digest and all((C / ("game_%d.c" % n)).exists() for n in range(PARTS)):
         return
-    run(["wasm-opt", "-all", "-g", "--fpcast-emu", "--pass-arg=max-func-params@17", str(module), "-o", str(OUT / "game_fp.wasm")])
+    run(["wasm-opt", *FEATURES, "-g", "--fpcast-emu", "--pass-arg=max-func-params@17", str(module), "-o", str(OUT / "game_fp.wasm")])
     shutil.rmtree(C, ignore_errors=True)
     C.mkdir(parents=True)
-    run(["wasm2c", "-n", "game", "--num-outputs=16", str(OUT / "game_fp.wasm"), "-o", str(C / "game.c")])
+    run(["wasm2c", "-n", "game", "--num-outputs=%d" % PARTS, str(OUT / "game_fp.wasm"), "-o", str(C / "game.c")])
     head = C / "game-impl.h"
     text = head.read_text()
     space = address_of("kh_ds_space")
@@ -958,81 +963,29 @@ def to_c():
     print("[native] C: %d MB in %d files" % (sum(p.stat().st_size for p in C.glob("*.c")) >> 20, len(list(C.glob("game_*.c")))), flush=True)
 
 
-WINDOWS_LIBRARIES = ("user32", "gdi32", "comdlg32", "comctl32", "winmm", "ole32", "shell32", "hid", "setupapi", "uuid", "dxguid")
-
-
-def to_native(args):
-    """The generated C and the program around it, for the machine asked for."""
-    support = next(p for p in (Path("/usr/share/wabt/wasm2c"), Path("/usr/local/share/wabt/wasm2c"),
-                               Path("/opt/homebrew/share/wabt/wasm2c")) if p.exists())
-    out = OUT / args.target
-    out.mkdir(parents=True, exist_ok=True)
-    if not (support / "wasm-rt.h").exists():  # Debian puts the headers among the system's
-        copied = OUT / "wasm-rt"
-        copied.mkdir(exist_ok=True)
-        for p in [*Path("/usr/include").glob("wasm-rt*.h"), *support.iterdir()]:
-            shutil.copy(p, copied / p.name)
-        support = copied
-    if args.target == "linux":
-        cc = ["clang"]
-    else:
-        zig = os.environ.get("KH_ZIG", sys.executable + " -m ziglang").split()
-        cc = [*zig, "cc", "-target", {"macos-arm64": "aarch64-macos.11.0", "macos-x86_64": "x86_64-macos.11.0",
-                                       "windows-x86_64": "x86_64-windows-gnu"}[args.target]]
-    flags = ["-O2", "-w", "-fno-strict-aliasing", "-fwrapv", "-I", str(C), "-I", str(SHARED), "-I", str(support),
-             "-DWASM_RT_TRAP_HANDLER=khn_trap", "-DWASM_RT_USE_STACK_DEPTH_COUNT=0",
-             "-ffile-prefix-map=%s=." % ROOT]  # no folder of the builder's in the program
-    sources = sorted(C.glob("game_*.c")) + [support / "wasm-rt-impl.c", SHARED / "runtime_native.c",
-                                             SHARED / "front.c", SHARED / "raster_native.c", SHARED / "controls.c",
-                                             SHARED / "picture.c"]
-    fronts = {"kh_eu_headless": SHARED / "main_headless.c", "Recoded": MAC / "main_macos.c"}
-    applications = [SHARED / "app.c"]  # their common part
-    windows = args.target.startswith("windows")
-    if windows:
-        fronts["Recoded"] = WINDOWS / "main_windows.c"
-        sources += [WINDOWS / "pads_windows.c", WINDOWS / "pad_reports.c"]
-        flags.append("-DWASM_RT_SKIP_SIGNAL_RECOVERY=1")  # runtime_native.c looks at the game's faults, and at no others
-
-    headers = b"".join(p.read_bytes() for d in (C, SHARED, WINDOWS, support) for p in sorted(d.glob("*.h")))
-    headers += (SHARED / "raster.c").read_bytes()  # included in raster_native.c
-
-    def one(src):
-        o = out / (src.stem + ".o")
-        note = o.with_suffix(".key")
-        key = hashlib.sha1(repr([cc, flags]).encode() + headers + src.read_bytes()).hexdigest()
-        if not (o.exists() and note.exists() and note.read_text() == key):
-            run([*cc, *flags, "-c", "-o", str(o), str(src)])
-            note.write_text(key)
-        return str(o)
-    with cf.ThreadPoolExecutor(args.jobs) as pool:
-        objs = list(pool.map(one, [*sources, *fronts.values(), *applications]))
-    if windows:
-        sys.path.insert(0, str(WINDOWS))
-        import windows_app
-        resources = windows_app.resources(zig, out)
-    for (name, _), front in zip(fronts.items(), objs[len(sources):]):
-        exe = out / (name + ".exe" if windows else name)
-        more = {"linux": ["-rdynamic"], "macos-arm64": ["-Wl,-S"], "macos-x86_64": ["-Wl,-S"],
-                    "windows-x86_64": ["-lpthread", *("-l" + n for n in WINDOWS_LIBRARIES)]}.get(args.target, [])
-        if name == "Recoded":
-            more = [*objs[len(sources) + len(fronts):], *more]
-        if windows and name == "Recoded":
-            more += [str(resources), "-Wl,--subsystem,windows"]
-        run([*cc, "-o", str(exe), *objs[:len(sources)], front, "-lm", *more])
-        print("[native] %s (%d MB)" % (exe, exe.stat().st_size >> 20))
+def support():
+    """wabt's own files for the C that wasm2c writes, together in build/native/wasm-rt."""
+    prefix = Path(shutil.which("wasm2c")).resolve().parents[1]
+    found = [p for d in (prefix / "include", prefix / "share/wabt/wasm2c") for p in sorted(d.glob("wasm-rt*"))]
+    if not any(p.name == "wasm-rt-impl.c" for p in found):
+        raise SystemExit("wasm2c is there, but not its share/wabt/wasm2c in %s" % prefix)
+    to = OUT / "wasm-rt"
+    to.mkdir(parents=True, exist_ok=True)
+    for p in found:
+        if not (to / p.name).exists() or (to / p.name).read_bytes() != p.read_bytes():
+            shutil.copyfile(p, to / p.name)
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[1])
-    ap.add_argument("--target", default="linux", choices=("linux", "macos-arm64", "macos-x86_64", "windows-x86_64"))
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 4)
-    ap.add_argument("--native-only", action="store_true", help="the module is up to date: only what follows")
+    ap.add_argument("--path", action="append", default=[], help="a folder to look for the compilers in first")
     args = ap.parse_args()
-    if not args.native_only:
-        prepare.prepare()
-        build_module(args)
-        to_c()
-    to_native(args)
+    os.environ["PATH"] = os.pathsep.join([*args.path, os.environ.get("PATH", "")])
+    prepare.prepare()
+    build_module(args)
+    support()
+    to_c()
 
 
 if __name__ == "__main__":

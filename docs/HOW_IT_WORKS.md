@@ -37,7 +37,10 @@ linked, and translated back to C (`wasm2c`); that C, the files of the table
 below and those of the system are then compiled for the host. The result is an
 ordinary native program: no browser, no interpreter, no emulated processor.
 
-`tools/build.py` runs it for the systems asked for, then the packager of each.
+[`CMakeLists.txt`](../CMakeLists.txt) runs it when the port's files or the
+decompilation change, compiles the C it writes (`build/native/c`) with the
+program around it for each system, then calls the packager of each. For a Mac
+and for Windows the compiler is zig's (`cmake/zig.cmake`), on any machine.
 
 It needs clang and wasm-ld, wabt (`wasm2c`), binaryen (`wasm-opt`) and, for
 macOS and Windows, zig (`pip install ziglang`); no Apple SDK: the application

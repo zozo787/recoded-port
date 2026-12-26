@@ -47,23 +47,32 @@ picture is the DS's.
 
 ## Build and play
 
-The build runs on Linux and needs Python 3, clang with `wasm-ld`, wabt, binaryen
-and zig:
+The build is made with [CMake](https://cmake.org) and needs Python 3, clang, lld
+and llvm 18, wabt, binaryen and zig. On Ubuntu 24.04:
 
 ```sh
-sudo apt install clang lld llvm wabt binaryen
+sudo apt install cmake ninja-build clang lld llvm wabt binaryen python3-venv
+python3 -m venv build/python
+. build/python/bin/activate
 pip install ziglang pillow
 ```
 
-Then, for the Mac, for Windows or for both:
+Then, for the Mac, for Windows or for both, whatever the system it is built on:
 
 ```sh
-python3 tools/build.py mac windows
+cmake -G Ninja -B build
+cmake --build build --target mac windows
 ```
 
 The first time, this downloads the decompilation and compiles all of it, which
-takes a while. How to start the result: [Mac](src/mac/README.md),
+takes several minutes. How to start the result: [Mac](src/mac/README.md),
 [Windows](src/windows/README.md).
+
+CMake compiles wabt 1.0.34 itself where the system has another version.
+
+Built and tested on Linux so far. On a Mac, the same should do with
+`brew install cmake ninja llvm@18 lld@18 binaryen`, but nobody has tried yet. On
+Windows, use Ubuntu in [WSL](https://learn.microsoft.com/windows/wsl/install).
 
 ## Where the game's code is
 
@@ -82,7 +91,8 @@ applied to the copy.
 | [`src/windows/`](src/windows/README.md) | Only what Windows needs |
 | `decomp/` | The decompilation (submodule) |
 | [`patches/`](patches/README.md) | What this port corrects in the game's sources |
-| `tools/`, `tests/` | Build and checks |
+| `CMakeLists.txt`, `cmake/` | The build |
+| `tools/`, `tests/` | The conversion of the game's sources, and checks |
 | `docs/` | [How it works](docs/HOW_IT_WORKS.md), [testing](docs/TESTING.md) |
 
 A change to one application is made in the other too: both have the same

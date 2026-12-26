@@ -8,7 +8,8 @@ From the root of the repository, after the preparation in
 the [main README](../../README.md):
 
 ```sh
-python3 tools/build.py windows
+cmake -G Ninja -B build
+cmake --build build --target windows
 ```
 
 This makes `build/Recoded-windows.zip`, with one program and its notice in
@@ -31,4 +32,4 @@ The save, the settings and `Recoded.log` are in `%APPDATA%\Recoded`.
 | `pad_reports.c`, `pad_reports.h` | Those reports turned into buttons and sticks, Sony's and Nintendo's own ones too. |
 | `pads.txt` | The list of known controllers, from SDL_GameControllerDB (zlib licence, in the file). |
 | `recoded.rc`, `recoded.manifest` | What the program carries: icon, version, list of controllers. |
-| `windows_app.py` | Compiles those and puts the zip together. |
+| `windows_app.py` | Compiles `recoded.rc` and puts the zip together. |

@@ -6,7 +6,7 @@
  *
  * It is plain C and needs no Apple SDK: the system's frameworks are opened
  * when the program starts and called through the Objective-C runtime, so the
- * application can be made on any machine (tools/wasm_build.py,
+ * application can be made on any machine (CMakeLists.txt,
  * src/mac/mac_app.py).
  *
  * The window belongs to the main thread, as macOS asks; the game runs on

@@ -8,7 +8,8 @@ From the root of the repository, after the preparation in
 the [main README](../../README.md):
 
 ```sh
-python3 tools/build.py mac
+cmake -G Ninja -B build
+cmake --build build --target mac
 ```
 
 This makes `build/Recoded-mac.zip`, with one application for both

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Put the Windows application together from what wasm_build.py made.
+"""Put the Windows application together. CMakeLists.txt calls this, twice:
 
-    python3 tools/wasm_build.py --target windows-x86_64
-    python3 src/windows/windows_app.py    -> build/Recoded-windows.zip
+    windows_app.py --resources FILE.res --zig ZIG    before the link: icon, version, controllers
+    windows_app.py                                   after it: build/Recoded-windows.zip
 
 One program, for Windows 10 or 11 on x86-64 processors. It holds no game data:
 the player's own ROM is asked for when it starts. It is not signed: Windows
@@ -10,6 +10,7 @@ asks once, under "More info" > "Run anyway".
 
 Its icon: ../tools/app_common.py.
 """
+import argparse
 import struct
 import subprocess
 import sys
@@ -74,27 +75,33 @@ def ico(png):
     return head + b"".join(data for _, data in sizes)
 
 
-def resources(zig, out):
+def resources(zig, made):
     """recoded.rc compiled, for the linker."""
-    made = out / "recoded.res"
-    folder = out / "resources"
-    folder.mkdir(exist_ok=True)
+    folder = made.parent / "resources"
+    folder.mkdir(parents=True, exist_ok=True)
     (folder / "recoded.ico").write_bytes(ico(pictures()))
     for name in ("pads.txt", "recoded.manifest"):
         (folder / name).write_bytes((HERE / name).read_bytes())
     text = (HERE / "recoded.rc").read_text(encoding="utf-8")
     text = text.replace("KH_NUMBERS", ",".join((version().split(".") + ["0"] * 4)[:4])).replace("KH_VERSION", '"%s"' % version())
     (folder / "recoded.rc").write_text(text)
-    r = subprocess.run([*zig, "rc", "/:no-preprocess", "/fo", str(made), str(folder / "recoded.rc")], capture_output=True, text=True)
+    r = subprocess.run([zig, "rc", "/:no-preprocess", "/fo", str(made), str(folder / "recoded.rc")], capture_output=True, text=True)
     if r.returncode:
         raise SystemExit(r.stderr[-3000:])
     return made
 
 
 def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--resources", type=Path)
+    ap.add_argument("--zig")
+    args = ap.parse_args()
+    if args.resources:
+        resources(args.zig, args.resources)
+        return
     program = OUT / "native/windows-x86_64/Recoded.exe"
     if not program.exists():
-        raise SystemExit("build the program first: wasm_build.py --target windows-x86_64")
+        raise SystemExit("build it first: cmake --build build --target windows")
     notice = "".join(line[2:] if line.startswith("# ") else "\n" for line in (HERE / "pads.txt").read_text(encoding="utf-8").splitlines(True)
                      if line.startswith("#"))
     packed = OUT / "Recoded-windows.zip"

@@ -6,7 +6,8 @@ screenshot, dump and save, under `build/`, which git ignores.
 ## Without a window
 
 ```sh
-python3 tools/build.py linux             # the native program
+cmake -G Ninja -B build
+cmake --build build                      # the native program
 build/native/linux/kh_eu_headless <rom.nds>
 python3 tools/host_build.py              # the 32-bit one, which needs lib32gcc-13-dev
 build/host32/kh_eu.elf <rom.nds>
@@ -67,9 +68,8 @@ through generated calls and not through its stops (about 300 per frame).
 
 | Tool | What it is |
 |---|---|
-| `build.py` | Builds the applications. |
 | `prepare.py`, `hardware.py` | Make `build/game`, the sources ready for the port. |
-| `wasm_build.py`, `wasm_obj.py` | Make the native program; `build.py` calls them. |
+| `wasm_build.py`, `wasm_obj.py` | Convert the game to C for 64-bit machines; `CMakeLists.txt` calls them. |
 | `eu_units.py` | The EU unit list (every FILE entry of the 108 `delinks.txt`) and the include paths CodeWarrior uses for each. Shared by the other tools. |
 | `hw_inventory.py` | Scans every unit of the EU link, as CodeWarrior sees it, for DS hardware access, library calls and assembly. Needs only the checkout and Clang. |
 | `address_literals.py` | Lists the functions and variables the host build still names by their DS address (there must be none). |
@@ -81,9 +81,10 @@ through generated calls and not through its stops (about 300 per frame).
 The reports of `hw_inventory.py` and `host_build.py` (what is left out, how each
 symbol of the DS toolchain is provided) are written in `build/reports`.
 
-The controls have a test of their own, `tests/controls_test.c`. On GitHub, the
-workflow `.github/workflows/build.yml` runs it and builds both applications at
-each change of the code, without a ROM. It does not keep them.
+The controls have a test of their own, `tests/controls_test.c`: `ctest --test-dir
+build`, once built. On GitHub, the workflow `.github/workflows/build.yml` runs it
+and builds both applications at each change of the code, without a ROM. It does
+not keep them.
 
 ## What has been played
 

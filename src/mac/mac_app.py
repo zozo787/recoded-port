@@ -1,9 +1,6 @@
 #!/usr/bin/env python3
-"""Put the Mac application together from what wasm_build.py made.
-
-    python3 tools/wasm_build.py --target macos-arm64
-    python3 tools/wasm_build.py --target macos-x86_64 --native-only
-    python3 src/mac/mac_app.py            -> build/Re:coded.app and Recoded-mac.zip
+"""Put the Mac application together, once CMakeLists.txt has built its programs:
+build/Re:coded.app and build/Recoded-mac.zip.
 
 One application for both processors when both were built. It holds no game
 data: the player's own ROM is asked for when it starts. The bundle is not
@@ -55,7 +52,7 @@ def main():
     parts = [(cpu, (OUT / "native" / target / "Recoded").read_bytes()) for target, cpu in CPUS.items()
              if (OUT / "native" / target / "Recoded").exists()]
     if not parts:
-        raise SystemExit("build the program first: wasm_build.py --target macos-arm64")
+        raise SystemExit("build it first: cmake --build build --target mac")
     shutil.rmtree(APP, ignore_errors=True)
     (APP / "Contents/MacOS").mkdir(parents=True)
     (APP / "Contents/Resources").mkdir()

@@ -33,18 +33,19 @@ jobs:
       - name: Install the compilers
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang lld llvm wabt binaryen
+          sudo apt-get install -y --no-install-recommends cmake ninja-build clang lld llvm wabt binaryen
           python -m pip install ziglang==0.17.1
+      - name: Prepare the build
+        run: cmake -G Ninja -B build
       - name: Test the controls
         run: |
-          mkdir -p build
-          clang -w -I src tests/controls_test.c src/controls.c -o build/controls_test
-          build/controls_test build/controls_test.txt
+          cmake --build build --target controls_test
+          ctest --test-dir build --output-on-failure
       - name: Build the Mac application
-        run: python tools/build.py mac
+        run: cmake --build build --target mac
       - name: Build the Windows application
         if: ${{ !cancelled() }}
-        run: python tools/build.py windows
+        run: cmake --build build --target windows
       - name: Check both packages
         run: |
           unzip -l build/Recoded-mac.zip | grep 'Contents/MacOS/Recoded$'

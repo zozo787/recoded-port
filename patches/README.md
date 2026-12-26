@@ -20,7 +20,14 @@ They are applied in this order by `tools/prepare.py`, to a copy of the sources i
 
 ## To change one
 
-Edit the file in `build/game`, build, then:
+Edit the file in `build/game` and build, with the target that looks at it again:
+
+```sh
+cmake --build build --target convert
+cmake --build build
+```
+
+Then:
 
 ```sh
 python3 tools/prepare.py --save NAME
