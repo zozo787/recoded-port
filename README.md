@@ -50,8 +50,7 @@ picture is the DS's; colours, smoothing and 60 FPS come with × 2 and × 4.
 | Game | Your own ROM of the European version | The same |
 
 1. **Build the application.** There is none to download: [Building](docs/BUILDING.md)
-   goes through it step by step, on [Windows](docs/BUILDING.md#on-windows-10-or-11) (all
-   in Visual Studio Code) and on a [Mac](docs/BUILDING.md#on-a-mac).
+   says how, on Windows, macOS and Linux.
 2. **Start it.** The launcher opens: choose your ROM, once.
 3. **Set what you like** in the tabs, then click **Play**.
 

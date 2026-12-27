@@ -4,7 +4,7 @@ For Windows 10 or 11, on x86-64 processors.
 
 ## Build
 
-First, what [Building](../../docs/BUILDING.md#on-windows-10-or-11) asks for. Then, in VS Code:
+First, the tools: [Building](../../docs/BUILDING.md#windows). Then, in VS Code:
 Terminal > Run Task > Build Windows. Or in a terminal, from the root of the repository:
 
 ```sh

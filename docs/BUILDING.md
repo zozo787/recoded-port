@@ -1,95 +1,89 @@
 # Building Re:coded
 
-Everyone builds their own application, on [Windows](#on-windows-10-or-11), on a
-[Mac](#on-a-mac) or on [Linux](#on-linux). It does not need the ROM; playing does.
+Windows, macOS and Linux can each build both applications. The ROM is not needed to
+build, only to play.
 
-The first build downloads the decompilation and the tools that are missing, then
-compiles the whole game: count about a quarter of an hour, and 2 GB of disk. The next
-ones are much shorter.
+## 1. Install the tools
 
-## On Windows 10 or 11
+### Windows
 
-Everything is done in Visual Studio Code.
+For Windows 10 or 11:
 
-1. Install [Visual Studio Code](https://code.visualstudio.com/) and open it.
-2. In the menu Terminal > New Terminal, install the tools with these two commands
-   (answer Y if Windows asks to accept their terms):
+- [Git](https://git-scm.com/downloads/win)
+- [CMake](https://cmake.org/download/) 3.21 or later
+- [Ninja](https://github.com/ninja-build/ninja/releases)
+- [Python 3](https://www.python.org/downloads/)
+- [LLVM 18.1.8](https://github.com/llvm/llvm-project/releases/tag/llvmorg-18.1.8)
+  (`LLVM-18.1.8-win64.exe`)
 
-   ```sh
-   winget install Git.Git Python.Python.3.13 Kitware.CMake Ninja-build.Ninja
-   ```
+Git, CMake and Ninja must be on the `PATH`. Visual Studio is not needed. To install
+them all from a terminal instead, which also sets the `PATH`:
 
-   ```sh
-   winget install LLVM.LLVM --version 18.1.8
-   ```
+```sh
+winget install Git.Git Kitware.CMake Ninja-build.Ninja Python.Python.3.13
+winget install LLVM.LLVM --version 18.1.8
+```
 
-3. Close Visual Studio Code and open it again, so that it finds them.
-4. Press F1, choose **Git: Clone** and give it
-   `https://github.com/zozo787/recoded-port`. Open the folder when it proposes to,
-   and trust it. The extensions it recommends are not needed to build.
-5. In the menu Terminal > Run Task, choose **Build Windows**.
-6. When it ends, the application is in the folder of the repository:
-   `build\Recoded-windows.zip`. Extract it, start `Recoded.exe` and choose your ROM.
+Then open a new terminal, which finds them.
 
-## On a Mac
+### macOS
 
-On Apple Silicon with macOS 15 or later:
+For Apple Silicon with macOS 15 or later, with [Homebrew](https://brew.sh):
 
-1. Install [Homebrew](https://brew.sh). It brings Apple's command line tools too,
-   with git and Python.
-2. In the Terminal, install the tools, then take the repository:
+```sh
+brew install cmake ninja llvm@18 binaryen
+```
 
-   ```sh
-   brew install cmake ninja llvm@18 binaryen
-   ```
+On an Intel Mac or an older macOS, Homebrew has to compile LLVM first, which takes
+very long: better build on another computer. The application itself is made for any
+Mac with macOS 11 or later, Intel ones too.
 
-   ```sh
-   git clone https://github.com/zozo787/recoded-port
-   cd recoded-port
-   ```
+### Linux
 
-3. Build:
-
-   ```sh
-   cmake --preset recoded
-   cmake --build --preset mac
-   ```
-
-   Or open the folder in Visual Studio Code and choose **Build Mac** in the menu
-   Terminal > Run Task.
-4. Open `build/Recoded-mac.dmg`, drag the application to Applications, start it
-   from there and choose your ROM.
-
-The application itself is made for any Mac with macOS 11 or later, Intel ones too.
-But to build on an Intel Mac or an older macOS, Homebrew has to compile LLVM first,
-which takes very long: better build on another computer.
-
-## On Linux
-
-Ubuntu 24.04 builds both applications, but there is none for Linux itself:
+For Ubuntu 24.04:
 
 ```sh
 sudo apt install git cmake ninja-build clang lld llvm wabt binaryen python3-venv
-git clone https://github.com/zozo787/recoded-port
-cd recoded-port
-cmake --preset recoded
-cmake --build --preset both
 ```
 
-## Good to know
+## 2. Clone the repository
 
-- **To update** your copy, in a terminal in its folder, then build again:
+```sh
+git clone https://github.com/zozo787/recoded-port
+cd recoded-port
+```
 
-  ```sh
-  git pull --recurse-submodules
-  ```
+The decompilation, a submodule, comes by itself with the first build. GitHub's
+"Download ZIP" does not work: it lacks the link to it.
 
-  Without the option, the decompilation would stay at its former version.
-- GitHub's "Download ZIP" does not work: it lacks the link to the decompilation.
-- The build begins with short [tests](TESTING.md#the-tests-of-every-build) that
-  need no ROM. If one fails, it stops and says which.
-- Any of the three systems can build both applications: the task "Build Mac and
-  Windows", or the preset `both`. Away from a Mac, the Mac's is
-  `build/Recoded-mac.zip`, not a `.dmg`.
-- The first start, the save and the log: [Mac](../src/mac/README.md),
-  [Windows](../src/windows/README.md).
+## 3. Build
+
+```sh
+cmake --preset recoded
+cmake --build --preset windows
+```
+
+| Preset | What it makes |
+|---|---|
+| `windows` | `build/Recoded-windows.zip`: extract it and start `Recoded.exe` |
+| `mac` | `build/Recoded-mac.dmg`: drag the application to Applications (a `.zip` when not built on a Mac) |
+| `both` | The two |
+
+The first build downloads what is missing and compiles the whole game: count about a
+quarter of an hour, and 2 GB of disk. The next ones are much shorter. It begins with
+short [tests](TESTING.md#the-tests-of-every-build), and stops if one fails.
+
+**In Visual Studio Code**, open the folder, then Terminal > Run Task > **Build Windows**
+or **Build Mac** does the same.
+
+The first start, the save and the log: [Mac](../src/mac/README.md#play),
+[Windows](../src/windows/README.md#play).
+
+## To update
+
+```sh
+git pull --recurse-submodules
+```
+
+Then build again. Without the option, the decompilation would stay at its former
+version.
