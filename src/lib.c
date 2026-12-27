@@ -415,13 +415,7 @@ double _dsub(double a, double b) { return a - b; }
 
 double MSL_Sqrt(double x)
 {
-#if defined(__wasm__)
     return __builtin_sqrt(x);
-#else
-    double r;
-    __asm__("fsqrt" : "=t"(r) : "0"(x));
-    return r;
-#endif
 }
 
 /* ------------------------------------------------------------------ */
