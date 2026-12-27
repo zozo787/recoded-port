@@ -54,20 +54,26 @@ European game.
 
 ### On Windows 10 or 11
 
-1. Install these programs, with the choices their installers propose:
-   - [Git](https://git-scm.com/download/win)
-   - [Python 3](https://www.python.org/downloads/)
-   - [LLVM 18.1.8](https://github.com/llvm/llvm-project/releases/download/llvmorg-18.1.8/LLVM-18.1.8-win64.exe)
-   - [CMake](https://cmake.org/download/) (the "Windows x64 Installer"), with the
-     box "Add CMake to the PATH" ticked
-   - [Visual Studio Code](https://code.visualstudio.com/)
-2. Download [Ninja](https://github.com/ninja-build/ninja/releases/latest/download/ninja-win.zip).
-   It has no installer: put the `ninja.exe` of the zip in `C:\Program Files\CMake\bin`.
-3. Open Visual Studio Code, press F1, choose **Git: Clone** and give it
+Everything is done in Visual Studio Code.
+
+1. Install [Visual Studio Code](https://code.visualstudio.com/) and open it.
+2. In the menu Terminal > New Terminal, install the tools with these two commands
+   (answer Y if Windows asks to accept their terms):
+
+   ```sh
+   winget install Git.Git Python.Python.3.13 Kitware.CMake Ninja-build.Ninja
+   ```
+
+   ```sh
+   winget install LLVM.LLVM --version 18.1.8
+   ```
+
+3. Close Visual Studio Code and open it again, so that it finds them.
+4. Press F1, choose **Git: Clone** and give it
    `https://github.com/zozo787/recoded-port`. Open the folder when it proposes to,
    and trust it.
-4. In the menu Terminal > Run Task, choose **Build Windows**.
-5. When it ends, the application is in the folder of the repository:
+5. In the menu Terminal > Run Task, choose **Build Windows**.
+6. When it ends, the application is in the folder of the repository:
    `build\Recoded-windows.zip`. Extract it, start `Recoded.exe` and choose your ROM.
 
 ### On a Mac
