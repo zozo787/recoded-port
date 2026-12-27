@@ -64,19 +64,19 @@ On macOS 13 or later (it should do the same there, but nobody has tried yet):
 brew install cmake ninja llvm@18 binaryen
 ```
 
-On Windows 10 or 11, in PowerShell (open a new window of it afterwards, so that it
-finds them; Visual Studio is not needed):
+On Windows 10 or 11, install:
 
-```powershell
-winget install Git.Git
-winget install Kitware.CMake
-winget install Ninja-build.Ninja
-winget install Python.Python.3.13
-winget install LLVM.LLVM --version 18.1.8
-```
+- [Visual Studio Code](https://code.visualstudio.com/)
+- [Git](https://git-scm.com/download/win)
+- [Python](https://www.python.org/downloads/) 3
+- [CMake](https://cmake.org/download/), with "Add CMake to the PATH"
+- [Ninja](https://github.com/ninja-build/ninja/releases/latest/download/ninja-win.zip):
+  put its `ninja.exe` in `C:\Program Files\CMake\bin`
+- [LLVM 18.1.8](https://github.com/llvm/llvm-project/releases/download/llvmorg-18.1.8/LLVM-18.1.8-win64.exe)
 
 **2. The sources,** with git (not GitHub's "Download ZIP", which lacks the link to
-the decompilation):
+the decompilation). In VS Code: Clone Git Repository, with the address of this
+page. In a terminal:
 
 ```sh
 git clone https://github.com/zozo787/recoded-port
