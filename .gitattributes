@@ -1,3 +1,4 @@
 # The same line ends on every system: the patches and scripts need them.
 * text=auto eol=lf
 *.patch -text
+*.png binary

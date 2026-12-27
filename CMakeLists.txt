@@ -161,11 +161,12 @@ if(RECODED_SYSTEM)
 
     if(RECODED_SYSTEM MATCHES "^windows") # the icon, the version, the list of controllers
         set(resources "${out}/recoded.res")
+        file(GLOB icon CONFIGURE_DEPENDS src/icon/*.png build/icon.png)
         add_custom_command(OUTPUT "${resources}"
                            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/src/windows/windows_app.py"
                                    --resources "${resources}" --zig "${RECODED_ZIG}"
                            DEPENDS src/windows/windows_app.py src/windows/recoded.rc src/windows/recoded.manifest
-                                   src/windows/pads.txt src/app.h tools/app_common.py VERBATIM)
+                                   src/windows/pads.txt src/app.h tools/app_common.py ${icon} VERBATIM)
         target_sources(Recoded PRIVATE "${resources}")
         set_source_files_properties("${resources}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
         target_link_options(Recoded PRIVATE -Wl,--subsystem,windows)

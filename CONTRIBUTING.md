@@ -7,7 +7,7 @@ issue first, so that nobody works for nothing.
 
 - **Nothing of the game in the repository**, in an issue or in a pull request: no
   ROM, picture, sound, text or save data of it, and no link to any. No SDK file or
-  compiler either.
+  compiler either. The icon, `src/icon/`, is the only exception.
 - **No built application**: it holds the game's compiled code.
 - **No GPL or LGPL code.** Say where code that is not yours comes from, and add it
   to [CREDITS.md](CREDITS.md) with its licence.

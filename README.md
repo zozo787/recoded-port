@@ -109,6 +109,7 @@ applied to the copy.
 | `src/` | What Mac and Windows share: launcher, options, controls, picture, and what stands for the console (display, 3D, sound, files, saves) |
 | [`src/mac/`](src/mac/README.md) | Only what the Mac needs |
 | [`src/windows/`](src/windows/README.md) | Only what Windows needs |
+| `src/icon/` | The icon of both applications. For one of your own: a picture at `build/icon.png` (this needs the Python module Pillow) |
 | `decomp/` | The decompilation (submodule) |
 | [`patches/`](patches/README.md) | What this port corrects in the game's sources |
 | `CMakeLists.txt`, `CMakePresets.json`, `cmake/` | The build |
@@ -120,11 +121,13 @@ version number, options and commands. To take part: [CONTRIBUTING.md](CONTRIBUTI
 
 ## Rules
 
-- No ROM, game asset, SDK binary or compiler in this repository.
+- No ROM, game asset, SDK binary or compiler in this repository. The one
+  exception is the applications' icon, `src/icon/`, which shows the game's logo.
 - No GPL or LGPL code.
 
 ## Credits and licence
 
 This port would not exist without the decompilation. It and the other projects
 used are listed in [CREDITS.md](CREDITS.md). The code written for this port is
-under the [MIT licence](LICENSE), which gives no right to the game itself.
+under the [MIT licence](LICENSE), which gives no right to the game itself, nor
+to its logo in the icon.

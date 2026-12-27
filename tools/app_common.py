@@ -1,15 +1,14 @@
 """What the packages of the Mac and of Windows share: the version and the icon.
 
-A picture of your own as the icon: build/icon.png, never in git (this needs
-Pillow). Without it a plain one is drawn.
+The icon is src/icon/, at each size the systems ask for. A picture of your own
+instead: build/icon.png, never in git (this needs Pillow).
 """
 import re
-import struct
-import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build"
+ICON = ROOT / "src/icon"
 OWN_ICON = ROOT / "build/icon.png"
 
 
@@ -52,34 +51,6 @@ def pictures_from(path):
     return png
 
 
-def plain_pictures():
-    """Two screens, one above the other, on a rounded dark square: the same."""
-    def png(n):
-        def inside(x, y, x0, y0, x1, y1, r):
-            dx, dy = max(x0 + r - x, x - x1 + r, 0), max(y0 + r - y, y - y1 + r, 0)
-            return x0 <= x < x1 and y0 <= y < y1 and dx * dx + dy * dy <= r * r
-        rows = []
-        for j in range(n):
-            row, y = bytearray(b"\0"), (j + .5) / n
-            for i in range(n):
-                x = (i + .5) / n
-                color = (0, 0, 0, 0)
-                if inside(x, y, .08, .08, .92, .92, .19):
-                    color = (18, 24, int(38 + 30 * y), 255)
-                    for top, shade in ((.2, (90, 200, 250)), (.52, (110, 230, 150))):
-                        if inside(x, y, .3, top, .7, top + .28, .025):
-                            k = 1 - .45 * (y - top) / .28
-                            color = tuple(int(c * k) for c in shade) + (255,)
-                row += bytes(color)
-            rows.append(bytes(row))
-
-        def chunk(kind, data):
-            return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", n, n, 8, 6, 0, 0, 0))
-                + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b""))
-    return png
-
-
 def pictures():
-    """The icon's, in the player's own way when there is one."""
-    return pictures_from(OWN_ICON) if OWN_ICON.exists() else plain_pictures()
+    """The icon: a function of the size, giving a PNG."""
+    return pictures_from(OWN_ICON) if OWN_ICON.exists() else lambda size: (ICON / f"{size}.png").read_bytes()

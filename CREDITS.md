@@ -33,4 +33,5 @@ and [Zig](https://ziglang.org).
 
 *Kingdom Hearts Re:coded* belongs to its owners, Disney and Square Enix. This
 project is independent of them and of Nintendo, and contains none of the game's
-data.
+data. The icon of the applications, `src/icon/`, shows the game's logo, which is
+theirs too: it only says which game this is, and the MIT licence does not cover it.
