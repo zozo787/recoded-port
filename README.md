@@ -8,7 +8,7 @@
 
 [![Build](https://github.com/zozo787/recoded-port/actions/workflows/build.yml/badge.svg)](https://github.com/zozo787/recoded-port/actions/workflows/build.yml)
 
-[Features](#features) · [Getting started](#getting-started) · [Controls](#controls) · [FAQ](#faq) · [Known issues](#known-issues) · [Building](docs/BUILDING.md) · [Contributing](CONTRIBUTING.md)
+[**Download**](https://github.com/zozo787/recoded-port/releases/latest) · [Features](#features) · [Getting started](#getting-started) · [Controls](#controls) · [FAQ](#faq) · [Known issues](#known-issues) · [Building](docs/BUILDING.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -49,10 +49,14 @@ picture is the DS's; colours, smoothing and 60 FPS come with × 2 and × 4.
 | Processor | Apple Silicon or Intel | 64-bit Intel or AMD |
 | Game | Your own ROM of the European version | The same |
 
-1. **Build the application.** There is none to download: [Building](docs/BUILDING.md)
-   says how, on Windows, macOS and Linux.
-2. **Start it.** The launcher opens: choose your ROM, once.
-3. **Set what you like** in the tabs, then click **Play**.
+1. **[Download the latest release](https://github.com/zozo787/recoded-port/releases/latest)**:
+   the `.dmg` for a Mac, the `.zip` for Windows. Or build it yourself:
+   [Building](docs/BUILDING.md).
+2. **Install it.** On a Mac, open the `.dmg` and drag the application to Applications.
+   On Windows, extract the `.zip`.
+3. **Start it.** The first time, [the system may refuse](#the-system-refuses-to-open-the-application).
+   The launcher opens: choose your ROM, once.
+4. **Set what you like** in the tabs, then click **Play**.
 
 The settings open again during the game, from the menu. If the game is slow, lower
 the 3D Resolution first.
@@ -89,10 +93,10 @@ the console around them: display, 3D, sound, files, saves. Only a few routines o
 movie player, which exist in the DS's machine code alone, are read from the ROM and
 interpreted. [How it works](docs/HOW_IT_WORKS.md) tells the rest.
 
-### Why is there no download?
+### Does the download contain the game?
 
-Once built, the application holds the game's compiled code, which is not ours to give
-out. Everyone builds their own.
+Not the game to play: it holds the game's compiled code, but no ROM, picture, sound or
+text of it. Without your own ROM, the game does not start.
 
 ### Does the American or Japanese version work?
 
@@ -110,7 +114,10 @@ Windows. "Folder of the Save", in the File menu, opens it.
 
 ### The system refuses to open the application
 
-It is not signed. What to do: [Mac](src/mac/README.md#play), [Windows](src/windows/README.md#play).
+It is not signed, so the system asks the first time:
+
+- **Mac**: System Settings > Privacy & Security > "Open Anyway".
+- **Windows**: "More info", then "Run anyway".
 
 ### And on Linux?
 

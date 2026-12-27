@@ -12,12 +12,13 @@ cmake --preset recoded
 cmake --build --preset windows
 ```
 
-This makes `build/Recoded-windows.zip`, with one program and its notice in
-French and English.
+This makes `build/Recoded-windows.zip`, with one program, its notice in
+French and English, and the licences.
 
 ## Play
 
-1. Extract the zip and start `Recoded.exe`. It is not signed: if Windows stops
+1. Extract the zip, from the [latest release](https://github.com/zozo787/recoded-port/releases/latest)
+   or built as above, and start `Recoded.exe`. It is not signed: if Windows stops
    it, choose "More info", then "Run anyway".
 2. In the launcher, choose your own ROM of the European game, then Play.
 

@@ -1,5 +1,8 @@
 # Building Re:coded
 
+To play, the [latest release](https://github.com/zozo787/recoded-port/releases/latest) is enough.
+This is to build it yourself, or to change it.
+
 Windows, macOS and Linux can each build both applications. The ROM is not needed to
 build, only to play.
 

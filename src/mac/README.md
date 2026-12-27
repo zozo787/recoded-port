@@ -17,9 +17,10 @@ This makes `build/Recoded-mac.dmg`, with one application for both processors, or
 
 ## Play
 
-1. Open the `.dmg`, drag the application to Applications, and start it from there
+1. Open the `.dmg`, from the [latest release](https://github.com/zozo787/recoded-port/releases/latest)
+   or built as above, drag the application to Applications, and start it from there
    (from the `.zip`: extract it first).
-   It is not signed: if it was built on another computer, macOS refuses it the first
+   It is not signed: downloaded, or built on another computer, macOS refuses it the first
    time. Go to System Settings > Privacy & Security and choose "Open Anyway".
 2. In the launcher, choose your own ROM of the European game, then Play.
 
