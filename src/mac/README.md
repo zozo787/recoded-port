@@ -12,13 +12,14 @@ cmake --preset recoded
 cmake --build --preset mac
 ```
 
-This makes `build/Recoded-mac.zip`, with one application for both
-processors. No Apple SDK is needed.
+This makes `build/Recoded-mac.dmg`, with one application for both processors, or
+`build/Recoded-mac.zip` when it is not built on a Mac. No Apple SDK is needed.
 
 ## Play
 
-1. Open the application. It is not signed: macOS refuses it the first time. Go to
-   System Settings > Privacy & Security and choose "Open Anyway".
+1. Open the `.dmg`, drag the application to Applications, and start it from there.
+   It is not signed: if it was built on another computer, macOS refuses it the first
+   time. Go to System Settings > Privacy & Security and choose "Open Anyway".
 2. In the launcher, choose your own ROM of the European game, then Play.
 
 The save and the settings are in `~/Library/Application Support/Recoded`, and

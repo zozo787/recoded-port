@@ -34,13 +34,19 @@ jobs:
             preset: mac
             machine: macos-15
             install: brew install ninja llvm@18 binaryen
-            program: build/Recoded-mac.zip Contents/MacOS/Recoded
+            check: |
+              hdiutil verify -quiet build/Recoded-mac.dmg
+              hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" build/Recoded-mac.dmg
+              ls -lR "$RUNNER_TEMP/dmg/"
+              test -L "$RUNNER_TEMP/dmg/Applications"
+              test -x "$RUNNER_TEMP"/dmg/Re*coded.app/Contents/MacOS/Recoded
+              lipo -info "$RUNNER_TEMP"/dmg/Re*coded.app/Contents/MacOS/Recoded
             headless: build/native/macos-arm64/kh_eu_headless
           - name: Windows
             preset: windows
             machine: windows-2025
             install: choco install llvm --version 18.1.8 --allow-downgrade -y --no-progress
-            program: build/Recoded-windows.zip Recoded.exe
+            check: python -m zipfile -t build/Recoded-windows.zip && python -m zipfile -l build/Recoded-windows.zip | grep Recoded.exe
             headless: build/native/windows-x86_64/kh_eu_headless.exe
     steps:
       - uses: actions/checkout@v7
@@ -61,12 +67,6 @@ jobs:
       - name: Build the application
         run: cmake --build --preset ${{ matrix.preset }}
       - name: Check the package
-        shell: python
-        run: |
-          import zipfile
-          package, program = "${{ matrix.program }}".split()
-          with zipfile.ZipFile(package) as z:
-              assert z.testzip() is None, "damaged"
-              assert any(name.endswith("/" + program) for name in z.namelist()), "without its program"
+        run: ${{ matrix.check }}
       - name: Start the program, which asks for a ROM
         run: (${{ matrix.headless }} 2>&1 || true) | tee /dev/stderr | grep BK9P

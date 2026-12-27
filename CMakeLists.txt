@@ -3,7 +3,8 @@
 #   cmake -G Ninja -B build
 #   cmake --build build --target mac windows
 #
-# "mac" and "windows" make build/Recoded-mac.zip and build/Recoded-windows.zip.
+# "mac" and "windows" make build/Recoded-mac.dmg (.zip when not made on a Mac) and
+# build/Recoded-windows.zip.
 # Both are compiled with zig, so that either can be made on any system
 # (cmake/zig.cmake). CMakePresets.json has the same for editors. Without a target, Linux gets the programs for tests.
 #

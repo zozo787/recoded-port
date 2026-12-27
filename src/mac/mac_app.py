@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Put the Mac application together, once CMakeLists.txt has built its programs:
-build/Re:coded.app and build/Recoded-mac.zip.
+build/Re:coded.app, and build/Recoded-mac.dmg to install it from. Only macOS can
+make a disk image: elsewhere it is build/Recoded-mac.zip.
 
 One application for both processors when both were built. It holds no game
 data: the player's own ROM is asked for when it starts. The bundle is not
@@ -11,7 +12,9 @@ Its icon: ../tools/app_common.py.
 import plistlib
 import shutil
 import struct
+import subprocess
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -48,6 +51,34 @@ def icon():
                                                      (b"ic09", 512), (b"ic10", 1024)))
 
 
+def disk_image(packed):
+    """The application beside a link to Applications, to drag it there."""
+    folder = OUT / "dmg"
+    shutil.rmtree(folder, ignore_errors=True)
+    shutil.copytree(APP, folder / APP.name)
+    (folder / "Applications").symlink_to("/Applications")
+    for _ in range(5):  # macOS sometimes finds its own new disk "busy"
+        r = subprocess.run(["hdiutil", "create", "-ov", "-format", "UDZO", "-volname", APP.stem, "-srcfolder", str(folder),
+                            str(packed)], capture_output=True, text=True)
+        if not r.returncode:
+            break
+        time.sleep(3)
+    else:
+        raise SystemExit(r.stderr[-3000:])
+    shutil.rmtree(folder)
+
+
+def archive(packed):
+    with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in sorted(APP.rglob("*")):
+            if p.is_file():
+                entry = zipfile.ZipInfo(str(p.relative_to(OUT)), (2026, 1, 1, 0, 0, 0))
+                entry.create_system = 3  # Unix: keeps the program's permissions
+                entry.external_attr = (0o100755 if p.name == "Recoded" else 0o100644) << 16  # Windows does not keep them
+                entry.compress_type = zipfile.ZIP_DEFLATED
+                z.writestr(entry, p.read_bytes())
+
+
 def main():
     parts = [(cpu, (OUT / "native" / target / "Recoded").read_bytes()) for target, cpu in CPUS.items()
              if (OUT / "native" / target / "Recoded").exists()]
@@ -73,15 +104,8 @@ def main():
         "CFBundleDocumentTypes": [{"CFBundleTypeName": "Nintendo DS ROM", "CFBundleTypeExtensions": ["nds"],
                                    "CFBundleTypeRole": "Viewer", "LSHandlerRank": "Alternate"}]}))
     (APP / "Contents/PkgInfo").write_text("APPL????")
-    packed = OUT / "Recoded-mac.zip"
-    with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as z:
-        for p in sorted(APP.rglob("*")):
-            if p.is_file():
-                entry = zipfile.ZipInfo(str(p.relative_to(OUT)), (2026, 1, 1, 0, 0, 0))
-                entry.create_system = 3  # Unix: keeps the program's permissions
-                entry.external_attr = (0o100755 if p == program else 0o100644) << 16  # Windows does not keep them
-                entry.compress_type = zipfile.ZIP_DEFLATED
-                z.writestr(entry, p.read_bytes())
+    packed = OUT / ("Recoded-mac.dmg" if sys.platform == "darwin" else "Recoded-mac.zip")
+    (disk_image if packed.suffix == ".dmg" else archive)(packed)
     print("%s, %s (%.1f MB), %d processor(s)" % (APP, packed, packed.stat().st_size / 1e6, len(parts)))
 
 

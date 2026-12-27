@@ -88,7 +88,7 @@ cmake --preset recoded
 cmake --build --preset mac
 ```
 
-The application is in `build/Recoded-mac.zip`. In Visual Studio Code, open the
+Open `build/Recoded-mac.dmg` and drag the application to Applications. In Visual Studio Code, open the
 folder, then Terminal > Run Task > **Build Mac** does the last two lines.
 
 ### On Linux
@@ -109,7 +109,8 @@ cmake --build --preset both
   compiles the whole game: it takes a while. The next ones are much shorter.
 - GitHub's "Download ZIP" does not work: it lacks the link to the decompilation.
 - Any of the three systems can build both applications: the task "Build Mac and
-  Windows", or the preset `both`.
+  Windows", or the preset `both`. Away from a Mac, the Mac's is a `.zip`, not a
+  `.dmg`.
 - The first start, the save and the log: [Mac](src/mac/README.md),
   [Windows](src/windows/README.md).
 
