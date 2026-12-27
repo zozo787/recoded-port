@@ -369,6 +369,13 @@ static _Atomic int update_is;
 static int update_shown, update_seen; /* what the window says of it, and for how many ticks */
 static Update update;
 
+static int note_updates(void)
+{
+    FILE *f = khn_fopen(update_note, "wb");
+    int written = f && fprintf(f, "%s %s\n", updates_on ? "on" : "off", put_version) > 0;
+    return f && !fclose(f) && written;
+}
+
 static void read_updates(void)
 {
     char word[8] = "";
@@ -378,13 +385,10 @@ static void read_updates(void)
         fclose(f);
     }
     updates_on = strcmp(word, "off") != 0;
-}
-
-static int note_updates(void)
-{
-    FILE *f = khn_fopen(update_note, "wb");
-    int written = f && fprintf(f, "%s %s\n", updates_on ? "on" : "off", put_version) > 0;
-    return f && !fclose(f) && written;
+    if (*put_version && !update_is_newer(put_version, KH_VERSION)) { /* it is there: an older one put back later may be replaced again */
+        *put_version = 0;
+        note_updates();
+    }
 }
 
 static void *look_for_update(void *unused)
@@ -407,7 +411,10 @@ static void *look_for_update(void *unused)
     khn_put_in_place(path, 0);
     if (!update_read(news, update_ending, &update) || !update_is_newer(update.version, KH_VERSION))
         return 0;
-    if (!*place || !strcmp(update.version, put_version) || !update_can_put(place)) {
+    int again = !strcmp(update.version, put_version);
+    if (again)
+        fprintf(stderr, "kh_eu: version %s was put there already, but this is %s\n", update.version, KH_VERSION);
+    if (!*place || again || !update_can_put(place)) {
         update_is = UPDATE_BY_HAND;
         return 0;
     }

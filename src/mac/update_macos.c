@@ -100,11 +100,13 @@ int update_own_place(char *place, size_t size)
 /* Not on the disk image itself. */
 int update_can_put(const char *place)
 {
-    char folder[1100];
-    snprintf(folder, sizeof folder, "%.*s", (int)(strrchr(place, '/') - place), place);
-    if (!access(place, W_OK) && !access(folder, W_OK))
+    char attempt[1100];
+    snprintf(attempt, sizeof attempt, "%.*s/.Recoded-new.app", (int)(strrchr(place, '/') - place), place);
+    if (!access(place, W_OK) && (!mkdir(attempt, 0700) || errno == EEXIST)) { /* macOS may ask the player for the folder: only a real attempt says */
+        rmdir(attempt);
         return 1;
-    fprintf(stderr, "kh_eu: nothing can be written at %s\n", place);
+    }
+    fprintf(stderr, "kh_eu: nothing can be written at %s: %s\n", place, strerror(errno));
     return 0;
 }
 

@@ -785,8 +785,21 @@ void sys_place(char *path, size_t size)
     snprintf(path, size, "%s", n > 4 && n < size && !strcmp(is + n - 4, ".app") ? is : "");
     if (pool)
         autorelease_pop(pool);
-    if (strstr(path, "/AppTranslocation/"))
-        update_own_place(path, size);
+    if (strstr(path, "/AppTranslocation/")) { /* asked once: macOS no longer knows when a new version is there */
+        static pthread_mutex_t asking = PTHREAD_MUTEX_INITIALIZER;
+        static char own[1000];
+        pthread_mutex_lock(&asking);
+        if (!*own) {
+            snprintf(own, sizeof own, "%s", path);
+            int found = update_own_place(own, sizeof own);
+            fprintf(stderr, "kh_eu: macOS runs a copy; the player's own: %s\n", found ? own : "unknown");
+            if (!found)
+                *own = 0;
+        }
+        if (*own)
+            snprintf(path, size, "%s", own);
+        pthread_mutex_unlock(&asking);
+    }
 }
 
 /* What to send when something is wrong. */
