@@ -119,8 +119,9 @@ Linux can build both applications, but there is none for Linux itself.
 ## Known issues
 
 - Tag Mode (wireless) opens, but never finds another player.
-- The side quests and optional floors were visited in every world by automatic tests,
-  but not all finished.
+- The story was played to the end credits by automatic tests, which skip some rooms. They
+  also visited the side quests and optional floors of every world, but did not finish
+  them all.
 - Few Windows PCs and controllers have been tried so far.
 
 A full play-through with the side quests is still to come. If something goes wrong,
