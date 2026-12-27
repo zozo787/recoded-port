@@ -4,8 +4,8 @@ For macOS 11 or later, on Apple Silicon and Intel.
 
 ## Build
 
-From the root of the repository, after the preparation in
-the [main README](../../README.md):
+First, what the [main README](../../README.md#build-and-play) asks for. Then, in VS Code:
+Terminal > Run Task > Build Mac. Or in a terminal, from the root of the repository:
 
 ```sh
 cmake --preset recoded

@@ -39,7 +39,7 @@ was doing.
 
 - 3D Resolution: the DS's own, × 2 or × 4
 - 24-bit Colours, Texture and Text Smoothing, 60 FPS
-- 16:9 for the upper screen, screens side by side, full screen
+- 16:9 for each screen, screens side by side, full screen
 - The game and the launcher in English, French, German, Italian or Spanish
 - Keyboard, mouse as the stylus, and controllers, with every key to choose
 
@@ -64,7 +64,8 @@ On macOS 13 or later (it should do the same there, but nobody has tried yet):
 brew install cmake ninja llvm@18 binaryen
 ```
 
-On Windows 10 or 11, install:
+On Windows 10 or 11 (tried with the Windows versions of these programs, but not yet
+on a real PC), install:
 
 - [Visual Studio Code](https://code.visualstudio.com/)
 - [Git](https://git-scm.com/download/win)

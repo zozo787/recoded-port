@@ -111,8 +111,9 @@ The story has been played on from there to the end credits and the save of the
 finished game: Traverse Town, Wonderland, Olympus Coliseum, Agrabah, Hollow
 Bastion, Riku's data and Castle Oblivion, with their bosses, system sectors,
 side-scrolling and rail stages. This was done with scripted input and test aids
-(`KH_INPUT`'s jumps and full health), so not every room was walked through and
-the side content (quests, most rewards) was only sampled.
+(`KH_INPUT`'s jumps and full health), so not every room was walked through. The
+side quests and optional floors were visited in every world in the same way, but
+not all finished.
 The 64-bit build has been compared with the 32-bit one, picture by picture, on
 saves from every world.
 The sound plays all along: the title theme (a stream), the Station's music (a
