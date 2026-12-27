@@ -13,7 +13,7 @@
       "command": "cmake --build --preset both",
       "dependsOn": "Prepare the build",
       "group": { "kind": "build", "isDefault": true },
-      "problemMatcher": ["$gcc"]
+      "problemMatcher": []
     },
     {
       "label": "Build Mac",
@@ -21,7 +21,7 @@
       "command": "cmake --build --preset mac",
       "dependsOn": "Prepare the build",
       "group": "build",
-      "problemMatcher": ["$gcc"]
+      "problemMatcher": []
     },
     {
       "label": "Build Windows",
@@ -29,7 +29,7 @@
       "command": "cmake --build --preset windows",
       "dependsOn": "Prepare the build",
       "group": "build",
-      "problemMatcher": ["$gcc"]
+      "problemMatcher": []
     }
   ]
 }
