@@ -7,7 +7,13 @@
 # again before the draft is published, it replaces what the draft has.
 name: Release
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      mac:
+        description: The Mac that builds the .dmg (another one when GitHub has none of the first)
+        type: choice
+        options: [macos-15, xcode-27]
 
 permissions:
   contents: read
@@ -68,7 +74,7 @@ jobs:
         include:
           - name: Mac
             preset: mac
-            machine: macos-15
+            machine: ${{ inputs.mac }}
             install: brew install ninja llvm@18 binaryen
             made: Recoded-mac.dmg
             file: mac.dmg
