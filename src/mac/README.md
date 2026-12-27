@@ -4,7 +4,7 @@ For macOS 11 or later, on Apple Silicon and Intel.
 
 ## Build
 
-First, what the [main README](../../README.md#build-and-play) asks for. Then, in VS Code:
+First, what [Building](../../docs/BUILDING.md#on-a-mac) asks for. Then, in VS Code:
 Terminal > Run Task > Build Mac. Or in a terminal, from the root of the repository:
 
 ```sh

@@ -1,7 +1,7 @@
 # How the port works
 
-From the game's sources to a program of the Mac or of Windows. How to build and
-play it: [README](../README.md). Settings for tests: [TESTING.md](TESTING.md).
+From the game's sources to a program of the Mac or of Windows. How to build it:
+[BUILDING.md](BUILDING.md). Settings for tests: [TESTING.md](TESTING.md).
 
 There are two ways to the same game, from the same sources and the same shell
 (the files of `src/` that stand for the console, listed [below](#what-stands-for-the-console)):

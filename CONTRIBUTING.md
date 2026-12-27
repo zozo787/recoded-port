@@ -19,7 +19,7 @@ issue first, so that nobody works for nothing.
 
 ## To begin
 
-Build as in the [README](README.md#build-and-play), in VS Code or in a terminal.
+Build as in [Building](docs/BUILDING.md), in VS Code or in a terminal.
 Then:
 
 | To change | See |
@@ -30,6 +30,24 @@ Then:
 
 Keep to the style of the files around: C with four spaces, English, and comments
 that say why.
+
+## What is where
+
+| Directory | |
+|---|---|
+| `src/` | What Mac and Windows share: launcher, options, controls, picture, and what stands for the console (display, 3D, sound, files, saves) |
+| [`src/mac/`](src/mac/README.md) | Only what the Mac needs |
+| [`src/windows/`](src/windows/README.md) | Only what Windows needs |
+| `src/icon/` | The icon of both applications. For one of your own: a picture at `build/icon.png` (this needs the Python module Pillow) |
+| `decomp/` | The decompilation (submodule) |
+| [`patches/`](patches/README.md) | What this port corrects in the game's sources |
+| `CMakeLists.txt`, `CMakePresets.json`, `cmake/` | The build |
+| `tools/`, `tests/` | The conversion of the game's sources, and checks |
+| `docs/` | [Building](docs/BUILDING.md), [how it works](docs/HOW_IT_WORKS.md), [testing](docs/TESTING.md) |
+
+The game's C sources are not here. They come from the decompilation, linked as a git
+submodule at one exact version and never modified: when the port is built, they are
+copied, and the small corrections of `patches/` applied to the copy.
 
 ## Before a pull request
 

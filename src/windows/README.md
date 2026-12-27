@@ -4,7 +4,7 @@ For Windows 10 or 11, on x86-64 processors.
 
 ## Build
 
-First, what the [main README](../../README.md#build-and-play) asks for. Then, in VS Code:
+First, what [Building](../../docs/BUILDING.md#on-windows-10-or-11) asks for. Then, in VS Code:
 Terminal > Run Task > Build Windows. Or in a terminal, from the root of the repository:
 
 ```sh

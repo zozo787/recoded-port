@@ -65,7 +65,7 @@ if(RECODED_CONVERT)
         if(NOT ${name})
             message(FATAL_ERROR "${program} is needed. On Ubuntu:\n  sudo apt install clang lld llvm wabt binaryen python3-venv\n"
                                 "On a Mac:\n  brew install cmake ninja llvm@18 binaryen\n"
-                                "On Windows, LLVM 18.1.8: see README.md")
+                                "On Windows, LLVM 18.1.8: see docs/BUILDING.md")
         endif()
         get_filename_component(folder "${${name}}" DIRECTORY)
         list(APPEND folders "--path=${folder}")
