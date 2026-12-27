@@ -281,7 +281,7 @@ static void places(const char *beginning)
     make_app(there, "the new one");
     snprintf(command, sizeof command, "for i in 1 2 3 4 5; do hdiutil create -quiet -ov -format UDZO -volname Recoded -srcfolder \"%s\" \"%s\" && break; sleep 3; done", there, package);
     T(!system(command));
-    T(update_put(package, place) && holds(program, "the new one", 11) && !access(program, X_OK));
+    T(update_can_put(place) && update_put(package, place) && holds(program, "the new one", 11) && !access(program, X_OK));
     for (int i = 0; i < 2; i++) {
         snprintf(hidden, sizeof hidden, "%s/.Recoded-%s.app", here, i ? "old" : "new");
         T(access(hidden, F_OK)); /* nothing is left */

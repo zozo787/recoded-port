@@ -28,6 +28,7 @@ int update_unzip(const char *path, int (*take)(void *user, const char *name, con
 /* Each system's. place: the application that runs, a .app or a .exe. */
 extern const char *const update_ending;
 int update_fetch(const char *address, const char *path, long most); /* 1 when the file is there, of that size at most */
+int update_can_put(const char *place);                             /* something can be written there */
 int update_put(const char *package, const char *place);             /* 1: the new one is there; 0: nothing has changed */
 void update_tidy(const char *place);                                /* what the last one left */
 

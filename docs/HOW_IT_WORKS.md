@@ -106,8 +106,8 @@ application's and the game's, which reads it when it starts. When the launcher o
 thread asks GitHub for the last published release (a draft is not seen). A newer one is
 downloaded, compared with the SHA-256 that GitHub gives, and put in the application's place
 by changes of name, so that the old one stays if anything fails; the launcher then opens
-again, or the next start is the new one if the game was started meanwhile. `update.txt`
-keeps whether this is on, and the last version tried: each is tried once. The game follows
+again, or the next start is the new one if the game was started meanwhile. `updates.txt`
+keeps whether this is on, and the last version put there: each is put there once. The game follows
 the system's time zone; a pause of more than half a second (the computer asleep)
 is not caught up with. Help > Diagnosis shows the state of the sound, the stylus and the
 wheel, for reports.

@@ -29,12 +29,13 @@ static int run(const char *const words[]) /* 1 when it went well; what it says g
     posix_spawn_file_actions_adddup2(&files, 2, 1);
     int started = !posix_spawn(&child, words[0], &files, 0, (char *const *)words, environ);
     posix_spawn_file_actions_destroy(&files);
-    if (!started)
-        return 0;
-    while (waitpid(child, &code, 0) < 0)
+    while (started && waitpid(child, &code, 0) < 0)
         if (errno != EINTR)
-            return 0;
-    return WIFEXITED(code) && !WEXITSTATUS(code);
+            started = 0;
+    if (started && WIFEXITED(code) && !WEXITSTATUS(code))
+        return 1;
+    fprintf(stderr, "kh_eu: %s %s: %s %d\n", words[0], words[1], started ? "ended with" : "did not start", started ? code >> 8 : errno);
+    return 0;
 }
 #define RUN(...) run((const char *const[]){__VA_ARGS__, 0})
 
@@ -64,6 +65,18 @@ static int find_app(const char *folder, char *out, size_t size)
     return found;
 }
 
+/* Not on the disk image itself, nor in the place macOS makes up for a download that
+   was not moved with the Finder. */
+int update_can_put(const char *place)
+{
+    char folder[1100];
+    snprintf(folder, sizeof folder, "%.*s", (int)(strrchr(place, '/') - place), place);
+    if (!access(place, W_OK) && !access(folder, W_OK))
+        return 1;
+    fprintf(stderr, "kh_eu: nothing can be written at %s\n", place);
+    return 0;
+}
+
 int update_put(const char *package, const char *place)
 {
     char disk[1100], app[1500], fresh[1100], old[1100], program[1200];
@@ -73,17 +86,20 @@ int update_put(const char *package, const char *place)
     snprintf(fresh, sizeof fresh, "%.*s/.Recoded-new.app", folder, place); /* beside it: a change of name is then done at once */
     snprintf(old, sizeof old, "%.*s/.Recoded-old.app", folder, place);
     snprintf(program, sizeof program, "%s/Contents/MacOS/Recoded", fresh);
-    if (access(place, W_OK)) /* on the disk image itself, or in a place macOS made up for it */
+    if (!update_can_put(place))
         return 0;
     update_tidy(place);
     mkdir(disk, 0700);
-    if (RUN("/usr/bin/hdiutil", "attach", "-quiet", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", disk, package)) {
+    if (RUN("/usr/bin/hdiutil", "attach", "-noverify", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", disk, package)) {
         done = find_app(disk, app, sizeof app) && RUN("/usr/bin/ditto", app, fresh) && !stat(program, &is) && is.st_mode & S_IXUSR;
         for (int i = 0; i < 10 && !RUN("/usr/bin/hdiutil", "detach", i < 5 ? "-quiet" : "-force", disk); i++)
             sleep(1); /* it is sometimes "busy" for a moment */
     }
     rmdir(disk);
-    if (done && (done = !rename(place, old)) && rename(fresh, place)) {
+    if (done && rename(place, old)) {
+        fprintf(stderr, "kh_eu: %s cannot change its name: %s\n", place, strerror(errno));
+        done = 0;
+    } else if (done && rename(fresh, place)) {
         fprintf(stderr, "kh_eu: the new version cannot take its place: %s\n", strerror(errno));
         rename(old, place);
         done = 0;

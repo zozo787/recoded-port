@@ -30,7 +30,7 @@ void app_name_files(const char *folder, const char *between, const char *log)
         const char *name;
     } all[] = {{app_save, "recoded.sav"}, {rom_note, "rom.txt"}, {detail_note, "3d.txt"}, {keys_note, "keys.txt"},
                {device_note, "device.txt"}, {sound_note, "sound.txt"}, {language_note, "language.txt"},
-               {update_note, "update.txt"}};
+               {update_note, "updates.txt"}};
     snprintf(app_folder, sizeof app_folder, "%s", folder);
     for (unsigned i = 0; i < sizeof all / sizeof all[0]; i++)
         snprintf(all[i].to, 800, "%s%s%s", folder, between, all[i].name);
@@ -360,10 +360,10 @@ static void choose_language(int which)
 
 /* The launcher asks GitHub for the last release, beside the rest, and puts it in the
    place of this one; it opens again when nobody plays, else the next start is the new
-   one. A version is only tried once: if this one is still here after it, the player
-   is given the page. */
+   one. A version is only put there once: if this one is still here after it, the
+   player is given the page. */
 static int updates_on = 1;
-static char tried_version[16];
+static char put_version[16];
 enum { UPDATE_NONE, UPDATE_COMING, UPDATE_THERE, UPDATE_BY_HAND };
 static _Atomic int update_is;
 static int update_shown, update_seen; /* what the window says of it, and for how many ticks */
@@ -374,7 +374,7 @@ static void read_updates(void)
     char word[8] = "";
     FILE *f = khn_fopen(update_note, "rb");
     if (f) {
-        fscanf(f, "%7s %15s", word, tried_version);
+        fscanf(f, "%7s %15s", word, put_version);
         fclose(f);
     }
     updates_on = strcmp(word, "off") != 0;
@@ -383,7 +383,7 @@ static void read_updates(void)
 static int note_updates(void)
 {
     FILE *f = khn_fopen(update_note, "wb");
-    int written = f && fprintf(f, "%s %s\n", updates_on ? "on" : "off", tried_version) > 0;
+    int written = f && fprintf(f, "%s %s\n", updates_on ? "on" : "off", put_version) > 0;
     return f && !fclose(f) && written;
 }
 
@@ -395,7 +395,7 @@ static void *look_for_update(void *unused)
     sys_place(place, sizeof place);
     if (*place)
         update_tidy(place);
-    snprintf(path, sizeof path, "%s/update.part", app_folder);
+    snprintf(path, sizeof path, "%s/update%s", app_folder, strrchr(update_ending, '.'));
     if (!updates_on || !update_fetch(UPDATE_NEWS, path, sizeof news - 1))
         return 0;
     FILE *f = khn_fopen(path, "rb");
@@ -407,15 +407,17 @@ static void *look_for_update(void *unused)
     khn_put_in_place(path, 0);
     if (!update_read(news, update_ending, &update) || !update_is_newer(update.version, KH_VERSION))
         return 0;
-    if (!*place || !strcmp(update.version, tried_version)) {
+    if (!*place || !strcmp(update.version, put_version) || !update_can_put(place)) {
         update_is = UPDATE_BY_HAND;
         return 0;
     }
     update_is = UPDATE_COMING;
     int put = 0;
     if (update_fetch(update.address, path, update.size) && update_is_whole(path, &update)) {
-        strcpy(tried_version, update.version);
-        put = note_updates() && update_put(path, place);
+        put = update_put(path, place);
+        if (put)
+            strcpy(put_version, update.version);
+        note_updates();
     }
     khn_put_in_place(path, 0);
     fprintf(stderr, "kh_eu: version %s: %s\n", update.version, put ? "installed" : "not installed");

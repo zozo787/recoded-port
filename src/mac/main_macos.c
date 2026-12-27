@@ -15,7 +15,7 @@
  * Files: ~/Library/Application Support/Recoded has the save (recoded.sav), the
  * ROM's place (rom.txt), the choices about the picture (3d.txt), the sound
  * (sound.txt), the keys (keys.txt), the device that plays (device.txt) and whether
- * new versions install themselves (update.txt); ~/Library/Logs/Recoded.log has
+ * new versions install themselves (updates.txt); ~/Library/Logs/Recoded.log has
  * what the game says.
  */
 #include "app.h"

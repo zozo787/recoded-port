@@ -140,6 +140,12 @@ static int take(void *user, const char *name, const void *data, size_t size)
     return 1;
 }
 
+int update_can_put(const char *place)
+{
+    char path[ROOM];
+    return strrchr(place, '\\') && snprintf(path, sizeof path, "%s.new", place) < ROOM && files_write(path, "", 0) && !khn_put_in_place(path, 0);
+}
+
 int update_put(const char *package, const char *place)
 {
     static Put put;
@@ -147,8 +153,9 @@ int update_put(const char *package, const char *place)
     char path[ROOM];
     memset(&put, 0, sizeof put);
     put.place = place;
-    if (!strrchr(place, '\\') || snprintf(put.fresh, ROOM, "%s.new", place) >= ROOM)
+    if (!update_can_put(place))
         return 0;
+    snprintf(put.fresh, ROOM, "%s.new", place);
     snprintf(path, sizeof path, "%s.old", place);
     to_wide(place, is), to_wide(put.fresh, fresh), to_wide(path, old);
     int done = update_unzip(package, take, &put) && put.count == 1;

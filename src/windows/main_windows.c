@@ -10,7 +10,7 @@
  * Files: %APPDATA%\Recoded has the save (recoded.sav), the ROM's place
  * (rom.txt), the choices about the picture (3d.txt), the sound (sound.txt), the
  * keys (keys.txt), the device that plays (device.txt), whether new versions
- * install themselves (update.txt), and what the game says (Recoded.log).
+ * install themselves (updates.txt), and what the game says (Recoded.log).
  */
 #define UNICODE
 #define _UNICODE
