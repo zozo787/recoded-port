@@ -105,29 +105,33 @@ static void sha1(const unsigned char *data, size_t size, unsigned char out[20])
 
 /* The decompilation's VerifySha1Signature and PollCardThreadResult: a copy is a
    signature, the SHA-1 of the data, the data. */
-enum { COPIES_AT = 0x20, COPY_SIZE = 0x3c18, DATA_AT = 0x18, DATA_SIZE = 0x3760 };
+enum { COPIES_AT = 0x20, COPY_SIZE = 0x3c18, DATA_AT = 0x18 };
 
 static int copy_is_good(const unsigned char *copy)
 {
     unsigned char digest[20];
-    sha1(copy + DATA_AT, DATA_SIZE, digest);
+    sha1(copy + DATA_AT, SAVE_GAME_SIZE, digest);
     return !memcmp(copy, "\xa3\x93\xf7\xc3", 4) && !memcmp(copy + 4, digest, sizeof digest);
+}
+
+int files_judge_game(const unsigned char save[SAVE_SIZE], int game, const unsigned char **data)
+{
+    static const unsigned char nothing[32];
+    const unsigned char *copy = save + COPIES_AT + game * 2 * COPY_SIZE;
+    *data = 0;
+    if (!memcmp(copy, nothing, sizeof nothing))
+        return SAVE_EMPTY;
+    int first = copy_is_good(copy), second = copy_is_good(copy + COPY_SIZE);
+    if (first || second)
+        *data = copy + (first ? 0 : COPY_SIZE) + DATA_AT;
+    return first && second ? SAVE_GOOD : *data ? SAVE_ONE_COPY : SAVE_DAMAGED;
 }
 
 int files_judge_save(const unsigned char save[SAVE_SIZE])
 {
-    static const unsigned char nothing[32];
-    int is = SAVE_EMPTY;
-    for (int game = 0; game < 2; game++) {
-        const unsigned char *copy = save + COPIES_AT + game * 2 * COPY_SIZE;
-        if (!memcmp(copy, nothing, sizeof nothing))
-            continue;
-        int good = copy_is_good(copy) + copy_is_good(copy + COPY_SIZE);
-        int this_one = good == 2 ? SAVE_GOOD : good ? SAVE_ONE_COPY : SAVE_DAMAGED;
-        if (this_one > is)
-            is = this_one;
-    }
-    return is;
+    const unsigned char *data;
+    int first = files_judge_game(save, 0, &data), second = files_judge_game(save, 1, &data);
+    return first > second ? first : second;
 }
 
 int files_write(const char *path, const void *data, size_t size)

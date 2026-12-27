@@ -132,7 +132,7 @@ set_source_files_properties(${game_files} PROPERTIES GENERATED TRUE)
 if(RECODED_SYSTEM)
     set(out "${BUILD}/native/${RECODED_SYSTEM}")
     set(shared_sources ${game_sources} "${WABT}/wasm-rt-impl.c" src/runtime_native.c src/front.c src/raster_native.c
-                       src/controls.c src/words.c src/picture.c src/files.c)
+                       src/controls.c src/words.c src/picture.c src/files.c src/saved_game.c)
     set(main src/mac/main_macos.c) # Linux too: it runs there under GNUstep, to try it
     if(RECODED_SYSTEM MATCHES "^windows")
         list(APPEND shared_sources src/windows/pads_windows.c src/windows/pad_reports.c)
@@ -253,6 +253,7 @@ add_part(raster "")
 add_part(console -fno-builtin)
 add_part(pads "" "${src}/controls.c" "${src}/words.c" ARGS "${src}/windows/pads.txt")
 add_part(files "" "${src}/files.c" ARGS "${notes}/files")
+add_part(saved_game "" "${src}/saved_game.c" "${src}/files.c" "${src}/words.c" ARGS "${notes}/saved_game.nds")
 add_test(NAME words COMMAND ${PYTHON} "${CMAKE_SOURCE_DIR}/tests/words_test.py")
 set_tests_properties(words PROPERTIES LABELS parts)
 

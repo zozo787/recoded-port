@@ -5,6 +5,7 @@
 
 #include "files.h"
 #include "runtime_native.h"
+#include "saved_game.h"
 
 #include <pthread.h>
 #include <stdatomic.h>
@@ -17,7 +18,7 @@ char app_folder[700], app_save[800], app_log[800], app_rom[800];
 static char rom_note[800], detail_note[800], keys_note[800], device_note[800], sound_note[800], language_note[800]; /* the player's choices */
 
 static int settings_made; /* the window */
-static void show_settings(void), choose_control(int command, int value);
+static void show_settings(void), choose_control(int command, int value), chosen(void);
 
 /* --- Files ---------------------------------------------------------------------- */
 
@@ -146,6 +147,29 @@ void app_first_save(void)
         fprintf(stderr, "kh_eu: the save starts as a copy of %s\n", beside);
 }
 
+/* A game of a save, in three lines. */
+static void say_game(const unsigned char save[SAVE_SIZE], int game, char lines[3][240])
+{
+    static const char *const difficulties[] = {"Beginner", "Standard", "Proud", "Critical"};
+    SavedGame is;
+    char level[40] = "", munny[40];
+    saved_games_name(app_rom, language);
+    saved_game_look(save, game, &is);
+    lines[1][0] = lines[2][0] = 0;
+    if (is.is == SAVE_EMPTY || is.is == SAVE_DAMAGED) {
+        snprintf(lines[0], 240, "%d. %s", game + 1, is.is == SAVE_EMPTY ? say("No game") : say("Damaged game"));
+        return;
+    }
+    if (is.level) {
+        snprintf(level, sizeof level, say("Level %d"), is.level);
+        strcat(level, " · ");
+    }
+    snprintf(munny, sizeof munny, say("%d munny"), (int)is.munny);
+    snprintf(lines[0], 240, "%d. %s", game + 1, *is.place ? is.place : say("Saved game"));
+    snprintf(lines[1], 240, "%s%u:%02u:%02u · %s", level, is.seconds / 3600, is.seconds / 60 % 60, is.seconds % 60, munny);
+    snprintf(lines[2], 240, "%s%s%s", say(difficulties[is.difficulty]), is.finished ? " · " : "", is.finished ? say("Story finished") : "");
+}
+
 /* The launcher's only: the game holds its own save from its beginning on. */
 static void import_save(void)
 {
@@ -167,9 +191,16 @@ static void import_save(void)
                      say("Choose another file"), say("Cancel")))
             return;
     }
-    if (own_save(now) != SAVE_EMPTY
-        && !sys_ask(say("Replace your save?"), say("The one you have in Re:coded will be lost. To keep it, export it first."), say("Replace it"), say("Cancel")))
-        return;
+    if (own_save(now) != SAVE_EMPTY) {
+        char more[1200], lines[3][240];
+        int n = snprintf(more, sizeof more, "%s\n\n%s", say("The one you have in Re:coded will be lost. To keep it, export it first."), say("The one to import:"));
+        for (int game = 0; game < 2; game++) {
+            say_game(save, game, lines);
+            n += snprintf(more + n, sizeof more - (size_t)n, "\n%s%s%s", lines[0], *lines[1] ? " · " : "", lines[1]);
+        }
+        if (!sys_ask(say("Replace your save?"), more, say("Replace it"), say("Cancel")))
+            return;
+    }
     if (files_write(app_save, save, sizeof save))
         sys_ask(say("The save is imported."), say("It will be there when you click Play."), "OK", 0);
     else
@@ -434,6 +465,21 @@ static int matters(int command)
     return 1;
 }
 
+static void original_settings(void)
+{
+    if (!sys_ask(say("Put every setting back as it was at first?"), say("Picture, window, sound, keys and controllers. The ROM, the save and the language stay."),
+                 say("Put them back"), say("Cancel")))
+        return;
+    read_detail(""); /* no file: what they are without one */
+    read_sound("");
+    sound_unwritten = 1;
+    note_sound();
+    controls_reset();
+    chosen();
+    if (app_playing)
+        sys_full(0);
+}
+
 static int waiting_for = -1, waiting_pad; /* the row whose key is being chosen, in which column */
 
 void app_do(int command, int value)
@@ -493,6 +539,7 @@ void app_do(int command, int value)
     case DO_LOUDER: set_level((sound_on ? sound_level : 0) + 10); break;
     case DO_SOFTER: set_level((sound_on ? sound_level : 0) - 10); break;
     case DO_LEVEL: set_level(value); break;
+    case DO_ORIGINAL: original_settings(); fit = 1; break;
     case DO_LANGUAGE: choose_language(value + 1); return;
     case DO_PICK_DETAIL: chosen_detail = details[value > 0 && value < 3 ? value : 0]; break;
     case DO_PICK_SIZE: chosen_size = sizes[value > 0 && value < 4 ? value : 0]; fit = 1; break;
@@ -540,7 +587,7 @@ void app_full_is(int yes)
 
 /* --- The settings' window: the game, the picture, the sound ------------------------------ */
 
-static Part rom_line, rom_state, rom_button, save_state, play_button;
+static Part rom_line, rom_state, rom_button, save_state, game_lines[2][3], play_button;
 static Part detail_menu, size_menu, language_menu, switch_boxes[SWITCHES], level_label, level_slider;
 
 static void make_first_pages(int first)
@@ -587,8 +634,12 @@ static void make_first_pages(int first)
         ui_button(in, 345, 324, 150, 28, say("Import…"), DO_IMPORT);
     ui_button(in, first ? 505 : 345, 324, 150, 28, say("Export…"), DO_EXPORT);
     if (first)
-        save_state = ui_label(in, 345, 360, 325, 20, "", PLAIN);
-    ui_label(in, 345, first ? 382 : 360, 325, 20, first ? say("From a cartridge or an emulator (.sav).") : say("To import one, go back to the launcher."), PLAIN);
+        save_state = ui_label(in, 345, 358, 325, 20, "", PLAIN);
+    for (int i = 0; first && i < 6; i++)
+        game_lines[i / 3][i % 3] = ui_label(in, i % 3 ? 361 : 345, 382 + i * 18 + i / 3 * 8, i % 3 ? 309 : 325, 18, "", PLAIN);
+    if (!first)
+        ui_label(in, 345, 360, 325, 20, say("To import one, go back to the launcher."), PLAIN);
+    ui_button(in, 16, 444, 220, 28, say("Original Settings…"), DO_ORIGINAL);
 
     in = ui_page(PAGE_SOUND);
     switch_boxes[PICTURE_SWITCHES + 1] = ui_box(in, 18, 18, 300, app_title(DO_SOUND), DO_SOUND);
@@ -618,6 +669,12 @@ static void show_first_pages(void)
         int is = own_save(save);
         ui_text(save_state, is == SAVE_EMPTY ? say("There is no save yet.") : is == SAVE_GOOD ? say("Your save is intact.")
                             : is == SAVE_ONE_COPY ? say("One copy is damaged: the other one is used.") : say("Your save is damaged."));
+        for (int game = 0; game < 2; game++) {
+            char lines[3][240];
+            say_game(save, game, lines);
+            for (int i = 0; i < 3; i++)
+                ui_text(game_lines[game][i], is == SAVE_EMPTY ? "" : lines[i]);
+        }
         ui_enable(play_button, *name != 0);
     }
     for (int i = 0; i < 3; i++)

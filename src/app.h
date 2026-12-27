@@ -13,7 +13,7 @@
 
 #include <stddef.h>
 
-#define KH_VERSION "0.30"
+#define KH_VERSION "0.31"
 #define TITLE "Kingdom Hearts Re:coded"
 
 /* --- Commands: of the menus and of the settings' window ----------------------- */
@@ -24,8 +24,8 @@ enum {
     DO_DETAIL = 130, /* + 1, 2 or 4 */
     DO_SIZE = 140,   /* + the size in halves */
     /* the window's only; those with a value give it to app_do */
-    DO_PLAY = 150, DO_CLOSE, DO_IMPORT, DO_PICK_DETAIL, DO_PICK_SIZE, DO_LANGUAGE, DO_LEVEL, DO_DEVICE, DO_ALONE, DO_DELIVERED,
-    DO_STICK = 160, DO_MOUSE = 170,
+    DO_PLAY = 150, DO_CLOSE, DO_IMPORT, DO_ORIGINAL, DO_PICK_DETAIL, DO_PICK_SIZE, DO_LANGUAGE, DO_LEVEL, DO_DEVICE, DO_ALONE, DO_DELIVERED,
+    DO_STICK = 170, DO_MOUSE = 180,
     DO_CHOICE = 200 /* + the console's key, + 100 for a controller */
 };
 void app_do(int command, int value);

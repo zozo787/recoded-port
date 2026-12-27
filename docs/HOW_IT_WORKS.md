@@ -60,6 +60,7 @@ opens the system's frameworks when it starts.
 | `words.c` | What the application says, in the cartridge's five languages. A text is `say("…")` in English everywhere else; a new one needs its line here. |
 | `picture.c` | Where the two screens go, how they are enlarged, the controller's pointer, the choices about picture and sound. |
 | `files.c`, `files.h` | The player's files: whether the ROM is the cartridge as it was sold (read whole on a thread of its own), which file is a save of the game and whether the game can read all of it (its own SHA-1, on each of its two games' two copies), and a save written so that the old one stays if it fails. |
+| `saved_game.c`, `saved_game.h` | What a save holds, for the launcher: place, level, time, munny, difficulty. The names of places and what the chips give are read in the player's ROM (`db/&.p2`, `db/db.p2`, `ui/smx_map.z`), as the game does. |
 | `app.c`, `app.h` | What the applications do, whatever the system: their commands and options, the player's files, the device that plays, and the settings' window. Before the game that window is the launcher (the ROM, the options, Play); during it, it opens again from the menu. |
 
 The files of each system: [mac](../src/mac/README.md), [windows](../src/windows/README.md).

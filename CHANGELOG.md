@@ -2,6 +2,13 @@
 
 Each release takes its text from here: the part under its number. One line for each paragraph: GitHub would keep the line ends.
 
+## 0.31
+
+- The launcher shows what your save holds, for its two games: place, level, time, munny, difficulty, and whether the story is finished. Import shows it too before it replaces yours
+- "Original Settings…" puts the picture, the window, the sound, the keys and the controllers back as they were at first
+
+Known issues: those of 0.29. Keep a copy of your save.
+
 ## 0.30
 
 - Import and Export of the save, in the launcher: go on with the one of a cartridge or an emulator, or keep a copy of yours
