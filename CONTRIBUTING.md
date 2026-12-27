@@ -8,7 +8,8 @@ issue first, so that nobody works for nothing.
 - **Nothing of the game in the repository**, in an issue or in a pull request: no
   ROM, picture, sound, text or save data of it, and no link to any. No SDK file or
   compiler either. The icon, `src/icon/`, is the only exception.
-- **No built application**: it holds the game's compiled code.
+- **No built application** either: it holds the game's compiled code. Releases are the
+  only place for them.
 - **No GPL or LGPL code.** Say where code that is not yours comes from, and add it
   to [CREDITS.md](CREDITS.md) with its licence.
 - **Mac and Windows together.** Both have the same options, commands and version
@@ -58,6 +59,16 @@ copied, and the small corrections of `patches/` applied to the copy.
    what helps: running without a window, pictures at chosen frames.
 4. Say in the pull request what changes for the player, on which system you tried
    it, and what you could not try.
+
+## To prepare a release
+
+For those who can write to the repository:
+
+1. Change `KH_VERSION` in `src/app.h`, and say what is new in [CHANGELOG.md](CHANGELOG.md)
+   under the same number.
+2. On GitHub, Actions > Release > Run workflow. It builds and tests both applications
+   and puts them in a draft, which only you see.
+3. Try both, then publish the draft.
 
 By contributing, you agree that your code is under the [MIT licence](LICENSE), as
 the rest.
