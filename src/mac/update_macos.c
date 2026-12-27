@@ -7,6 +7,7 @@
 #include "../update.h"
 
 #include <dirent.h>
+#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <spawn.h>
@@ -65,8 +66,38 @@ static int find_app(const char *folder, char *out, size_t size)
     return found;
 }
 
-/* Not on the disk image itself, nor in the place macOS makes up for a download that
-   was not moved with the Finder. */
+/* macOS runs a download that was not moved with the Finder from a copy made for that
+   time, which cannot be written to ("App Translocation"). It says where the player's
+   own is: that one is replaced, and has no copy made of it any more. */
+int update_own_place(char *place, size_t size)
+{
+#if defined(__APPLE__)
+    void *security = dlopen("/System/Library/Frameworks/Security.framework/Security", RTLD_LAZY);
+    void *foundation = dlopen("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", RTLD_LAZY);
+    if (!security || !foundation)
+        return 0;
+    void *(*original)(void *url, void *error) = dlsym(security, "SecTranslocateCreateOriginalPathForURL");
+    void *(*new_url)(void *, const char *, long, unsigned char) = dlsym(foundation, "CFURLCreateFromFileSystemRepresentation");
+    unsigned char (*path_of)(void *, unsigned char, char *, long) = dlsym(foundation, "CFURLGetFileSystemRepresentation");
+    void (*release)(void *) = dlsym(foundation, "CFRelease");
+    if (!original || !new_url || !path_of || !release)
+        return 0;
+    char path[1024];
+    void *url = new_url(0, place, (long)strlen(place), 1), *own = url ? original(url, 0) : 0;
+    int found = own && path_of(own, 1, path, sizeof path) && strlen(path) < size;
+    if (found)
+        strcpy(place, path);
+    if (own)
+        release(own);
+    if (url)
+        release(url);
+    return found;
+#else
+    return 0;
+#endif
+}
+
+/* Not on the disk image itself. */
 int update_can_put(const char *place)
 {
     char folder[1100];

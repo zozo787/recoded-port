@@ -267,6 +267,13 @@ static void make_app(const char *folder, const char *text)
     chmod(path, 0755);
 }
 
+static int holds_app(const char *place)
+{
+    char program[1000];
+    snprintf(program, sizeof program, "%s/Contents/MacOS/Recoded", place);
+    return holds(program, "the old one", 11);
+}
+
 static void places(const char *beginning)
 {
     char here[700], there[700], place[800], program[900], package[800], command[3000], hidden[900];
@@ -281,6 +288,8 @@ static void places(const char *beginning)
     make_app(there, "the new one");
     snprintf(command, sizeof command, "for i in 1 2 3 4 5; do hdiutil create -quiet -ov -format UDZO -volname Recoded -srcfolder \"%s\" \"%s\" && break; sleep 3; done", there, package);
     T(!system(command));
+    snprintf(hidden, sizeof hidden, "%s", place);
+    T(update_own_place(hidden, sizeof hidden) && holds_app(hidden)); /* it is its own place already */
     T(update_can_put(place) && update_put(package, place) && holds(program, "the new one", 11) && !access(program, X_OK));
     for (int i = 0; i < 2; i++) {
         snprintf(hidden, sizeof hidden, "%s/.Recoded-%s.app", here, i ? "old" : "new");

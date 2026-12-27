@@ -20,6 +20,7 @@
  */
 #include "app.h"
 #include "runtime_native.h"
+#include "update.h"
 
 #include <dlfcn.h>
 #include <fcntl.h>
@@ -776,8 +777,6 @@ void sys_open_page(const char *address)
     SEND1(Bool, workspace(), "openURL:", SEND1(id, get_class("NSURL"), "URLWithString:", string(address)));
 }
 
-/* Not when it runs from the disk image or from the place macOS makes up for a
-   download that was not moved: update_put sees that nothing can be written there. */
 void sys_place(char *path, size_t size)
 {
     id pool = autorelease_push ? autorelease_push() : 0; /* also from another thread */
@@ -786,6 +785,8 @@ void sys_place(char *path, size_t size)
     snprintf(path, size, "%s", n > 4 && n < size && !strcmp(is + n - 4, ".app") ? is : "");
     if (pool)
         autorelease_pop(pool);
+    if (strstr(path, "/AppTranslocation/"))
+        update_own_place(path, size);
 }
 
 /* What to send when something is wrong. */
@@ -874,8 +875,9 @@ static void on_tick(id self, SEL name, id timer)
 
 void sys_start_again(int play)
 {
-    id path = SEND0(id, SEND0(id, get_class("NSBundle"), "mainBundle"), "bundlePath");
-    char *arguments[] = {"open", "-n", (char *)SEND0(const char *, path, "UTF8String"), play ? "--args" : 0, "--play", 0};
+    char path[1000];
+    sys_place(path, sizeof path);
+    char *arguments[] = {"open", "-n", path, play ? "--args" : 0, "--play", 0};
     const char *program = "/usr/bin/open";
     extern char **environ;
     pid_t child;
