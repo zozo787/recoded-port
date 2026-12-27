@@ -3,8 +3,11 @@
  */
 #include "app.h"
 
+#include "files.h"
 #include "runtime_native.h"
 
+#include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -42,6 +45,47 @@ int app_check_rom(const char *path)
     return n != sizeof header || memcmp(header + 12, "BK9P", 4) ? 2 : 0;
 }
 
+/* The whole ROM is read beside the rest: the launcher does not wait for it. */
+enum { ROM_UNREAD, ROM_READING, ROM_ORIGINAL, ROM_OTHER, ROM_TURN };
+static _Atomic int rom_read; /* one of these, and ROM_TURN for each one before: only the last one's result counts */
+static int rom_shown;        /* what the window says of it */
+
+static int rom_is(void)
+{
+    return rom_read % ROM_TURN;
+}
+
+typedef struct {
+    int turn;
+    char path[sizeof app_rom];
+} RomToRead;
+
+static void *read_rom(void *given)
+{
+    RomToRead *rom = given;
+    int is = files_rom_is_original(rom->path) ? ROM_ORIGINAL : ROM_OTHER, reading = rom->turn + ROM_READING;
+    atomic_compare_exchange_strong(&rom_read, &reading, rom->turn + is);
+    free(rom);
+    return 0;
+}
+
+static void start_reading_rom(void)
+{
+    pthread_t thread;
+    RomToRead *rom = malloc(sizeof *rom);
+    if (!rom)
+        return;
+    rom->turn = rom_read - rom_is() + ROM_TURN;
+    memcpy(rom->path, app_rom, sizeof app_rom);
+    rom_read = rom->turn + ROM_READING;
+    if (pthread_create(&thread, 0, read_rom, rom)) {
+        rom_read = rom->turn + ROM_UNREAD;
+        free(rom);
+        return;
+    }
+    pthread_detach(thread);
+}
+
 int app_take_rom(const char *path)
 {
     if (strlen(path) >= sizeof app_rom || app_check_rom(path))
@@ -52,6 +96,7 @@ int app_take_rom(const char *path)
         fputs(app_rom, f);
         fclose(f);
     }
+    start_reading_rom();
     show_settings();
     return 1;
 }
@@ -71,7 +116,7 @@ int app_offer_rom(const char *path, int again)
 static int choose_rom(void)
 {
     char path[sizeof app_rom];
-    while (sys_choose_file(path, sizeof path)) {
+    while (sys_choose_file(path, sizeof path, FILE_ROM)) {
         int is = app_offer_rom(path, 1);
         if (is >= 0)
             return is;
@@ -79,26 +124,79 @@ static int choose_rom(void)
     return 0;
 }
 
+/* What there is to go on with: SAVE_EMPTY also when there is no file. */
+static int own_save(unsigned char save[SAVE_SIZE])
+{
+    int is = files_read_save(app_save, save);
+    return is == 1 ? SAVE_EMPTY : is ? SAVE_DAMAGED : files_judge_save(save);
+}
+
 void app_first_save(void)
 {
-    char beside[sizeof app_rom + 8], data[4096];
+    static unsigned char save[SAVE_SIZE];
+    char beside[sizeof app_rom + 8];
     size_t n = strlen(app_rom);
-    FILE *from = khn_fopen(app_save, "rb"), *to;
-    if (from)
-        fclose(from);
-    if (from || n < 4 || (strcmp(app_rom + n - 4, ".nds") && strcmp(app_rom + n - 4, ".NDS")))
+    FILE *there = khn_fopen(app_save, "rb");
+    if (there)
+        fclose(there);
+    if (there || getenv("KH_SAVE") || n < 4 || (strcmp(app_rom + n - 4, ".nds") && strcmp(app_rom + n - 4, ".NDS")))
         return;
     snprintf(beside, sizeof beside, "%.*s.sav", (int)n - 4, app_rom);
-    from = khn_fopen(beside, "rb");
-    to = from ? khn_fopen(app_save, "wb") : 0;
-    while (to && (n = fread(data, 1, sizeof data, from)))
-        fwrite(data, 1, n, to);
-    if (to) {
-        fclose(to);
+    if (!files_read_save(beside, save) && files_write(app_save, save, sizeof save))
         fprintf(stderr, "kh_eu: the save starts as a copy of %s\n", beside);
+}
+
+/* The launcher's only: the game holds its own save from its beginning on. */
+static void import_save(void)
+{
+    static unsigned char save[SAVE_SIZE], now[SAVE_SIZE];
+    char path[sizeof app_save];
+    for (;;) {
+        if (!sys_choose_file(path, sizeof path, FILE_SAVE))
+            return;
+        int is = files_read_save(path, save), judged = is ? SAVE_EMPTY : files_judge_save(save);
+        if (judged == SAVE_GOOD || judged == SAVE_ONE_COPY)
+            break;
+        if (judged == SAVE_DAMAGED) {
+            if (!sys_ask(say("This save is damaged."), say("The game cannot read all that it holds."), say("Import it anyway"), say("Cancel")))
+                return;
+            break;
+        }
+        if (!sys_ask(is == 1 ? say("This file cannot be read.") : is ? say("This is not a save of this game.") : say("There is no game in this save."),
+                     say("A .sav file of 64 KB is needed, from the European cartridge or from an emulator (not a save state)."),
+                     say("Choose another file"), say("Cancel")))
+            return;
     }
-    if (from)
-        fclose(from);
+    if (own_save(now) != SAVE_EMPTY
+        && !sys_ask(say("Replace your save?"), say("The one you have in Re:coded will be lost. To keep it, export it first."), say("Replace it"), say("Cancel")))
+        return;
+    if (files_write(app_save, save, sizeof save))
+        sys_ask(say("The save is imported."), say("It will be there when you click Play."), "OK", 0);
+    else
+        sys_ask(say("The save cannot be written."), say("Nothing has changed. The disk may be full, or the folder protected."), "OK", 0);
+    show_settings();
+}
+
+static void export_save(void)
+{
+    static unsigned char save[SAVE_SIZE];
+    char path[sizeof app_save];
+    khn_wait_for_save();
+    int is = own_save(save);
+    if (is == SAVE_EMPTY) {
+        sys_ask(say("There is no save yet."), say("Save in the game first, or import one."), "OK", 0);
+        return;
+    }
+    if (is == SAVE_DAMAGED
+        && !sys_ask(say("This save is damaged."), say("The game cannot read all that it holds."), say("Export it anyway"), say("Cancel")))
+        return;
+    if (!sys_choose_file(path, sizeof path, FILE_COPY))
+        return;
+    khn_wait_for_save(); /* the game has gone on meanwhile */
+    if (files_read_save(app_save, save) != 1 && files_write(path, save, sizeof save))
+        sys_ask(say("The save is exported."), path, "OK", 0);
+    else
+        sys_ask(say("The save cannot be written."), say("Nothing has changed. The disk may be full, or the folder protected."), "OK", 0);
 }
 
 /* --- The device that plays --------------------------------------------------------- */
@@ -300,7 +398,8 @@ static const struct {
               {DO_SIZE + 4, "Size × 2"}, {DO_SIZE + 6, "Size × 3"},
               {DO_SETTINGS, "Settings…"}, {DO_KEYS, "Controls…"}, {DO_VOLUME, "Volume…"},
               {DO_LAUNCHER, "Back to the Launcher…"}, {DO_QUIT, "Quit Re:coded"}, {DO_ROM, "Choose another ROM…"},
-              {DO_FOLDER, "Folder of the Save"}, {DO_LOUDER, "Louder"},
+              {DO_FOLDER, "Folder of the Save"}, {DO_EXPORT, "Export the Save…"}, {DO_LATEST, "Latest Version…"},
+              {DO_LOUDER, "Louder"},
               {DO_SOFTER, "Softer"}, {DO_STATE, "Diagnosis"}};
 
 const char *app_title(int command)
@@ -355,6 +454,12 @@ void app_do(int command, int value)
             sys_start_again(0);
         return;
     case DO_FOLDER: sys_open_folder(); return;
+    case DO_IMPORT:
+        if (!app_playing)
+            import_save();
+        return;
+    case DO_EXPORT: export_save(); return;
+    case DO_LATEST: sys_open_page("https://github.com/zozo787/recoded-port/releases/latest"); return;
     case DO_STATE: sys_state(); return;
     case DO_ROM:
         if (choose_rom() && app_playing)
@@ -435,14 +540,15 @@ void app_full_is(int yes)
 
 /* --- The settings' window: the game, the picture, the sound ------------------------------ */
 
-static Part rom_line, rom_button, play_button;
+static Part rom_line, rom_state, rom_button, save_state, play_button;
 static Part detail_menu, size_menu, language_menu, switch_boxes[SWITCHES], level_label, level_slider;
 
 static void make_first_pages(int first)
 {
     Part in = ui_page(-1);
     ui_label(in, 92, 12, 420, 28, TITLE, LARGE);
-    rom_line = ui_label(in, 92, 48, 410, 20, "", PLAIN);
+    rom_line = ui_label(in, 92, 42, 410, 20, "", PLAIN);
+    rom_state = ui_label(in, 92, 61, 410, 20, "", PLAIN);
     rom_button = ui_button(in, 520, 43, 164, 28, "", DO_ROM);
     ui_label(in, 606, 16, 80, 18, "version " KH_VERSION, PLAIN);
     if (first) {
@@ -476,6 +582,14 @@ static void make_first_pages(int first)
         ui_add(language_menu, language_names[i]);
     ui_label(in, 18, 360, 310, 20, first ? say("For the launcher and the game.") : say("To change it, the game starts again."), PLAIN);
 
+    ui_label(in, 345, 300, 300, 20, say("Save"), STRONG);
+    if (first)
+        ui_button(in, 345, 324, 150, 28, say("Import…"), DO_IMPORT);
+    ui_button(in, first ? 505 : 345, 324, 150, 28, say("Export…"), DO_EXPORT);
+    if (first)
+        save_state = ui_label(in, 345, 360, 325, 20, "", PLAIN);
+    ui_label(in, 345, first ? 382 : 360, 325, 20, first ? say("From a cartridge or an emulator (.sav).") : say("To import one, go back to the launcher."), PLAIN);
+
     in = ui_page(PAGE_SOUND);
     switch_boxes[PICTURE_SWITCHES + 1] = ui_box(in, 18, 18, 300, app_title(DO_SOUND), DO_SOUND);
     level_label = ui_label(in, 18, 60, 300, 20, "", PLAIN);
@@ -494,9 +608,18 @@ static void show_first_pages(void)
     else
         snprintf(text, sizeof text, "%s", say("Choose your copy of the European game (.nds) to begin."));
     ui_text(rom_line, text);
+    rom_shown = rom_is();
+    ui_text(rom_state, !*name || rom_shown == ROM_UNREAD ? "" : rom_shown == ROM_READING ? say("Checking the ROM…")
+                       : rom_shown == ROM_ORIGINAL ? say("ROM intact") : say("ROM damaged or modified: the game may stop"));
     ui_text(rom_button, *name ? say("Change ROM…") : say("Choose the ROM…"));
-    if (!app_playing)
+    if (!app_playing) { /* the game writes to it as it goes */
+        static unsigned char save[SAVE_SIZE];
+        app_first_save();
+        int is = own_save(save);
+        ui_text(save_state, is == SAVE_EMPTY ? say("There is no save yet.") : is == SAVE_GOOD ? say("Your save is intact.")
+                            : is == SAVE_ONE_COPY ? say("One copy is damaged: the other one is used.") : say("Your save is damaged."));
         ui_enable(play_button, *name != 0);
+    }
     for (int i = 0; i < 3; i++)
         if (details[i] == chosen_detail)
             ui_set(detail_menu, i);
@@ -785,6 +908,8 @@ void app_open_settings(int page)
         settings_made = 1;
         waiting_for = -1;
         list_devices(1);
+        if (*app_rom && rom_is() == ROM_UNREAD)
+            start_reading_rom();
         show_settings();
     }
     ui_show_settings(page);
@@ -798,6 +923,8 @@ void app_tick(void)
     if (!settings_made)
         return;
     list_devices(0);
+    if (rom_shown != rom_is())
+        show_settings();
     if (waiting_for < 0 || !waiting_pad)
         return;
     unsigned held = seen_buttons(), fresh = held & ~held_before;
@@ -814,12 +941,15 @@ void app_tick(void)
 
 int app_say_state(char *text, size_t size)
 {
+    static unsigned char save[SAVE_SIZE];
+    static const char *const saves[] = {"none", "good", "one copy damaged", "damaged"};
     char sound[160], detail[60] = "";
     int more = chosen_detail > 1;
     front_sound_state(sound, sizeof sound);
     snprintf(detail, sizeof detail, "%s%s%s%s", more && fine_colors ? " 24-bit" : "", more && crisp_lines ? " smoothing" : "",
              more && smooth_moves ? " 60fps" : "", is_wide() ? " wide" : "");
-    return snprintf(text, size, "3D x %d%s, %d pictures/s, processor %d%%\nsound: %s; volume %d%s\nlower screen %.0f,%.0f %.0fx%.0f\nkeys: %03x\n",
-                    chosen_detail, detail, front_rate(), front_load(), sound, sound_level, sound_on ? "" : " (off)", places[1].x, places[1].y,
+    return snprintf(text, size, "3D x %d%s, %d pictures/s, processor %d%%\nrom: %s; save: %s\nsound: %s; volume %d%s\nlower screen %.0f,%.0f %.0fx%.0f\nkeys: %03x\n",
+                    chosen_detail, detail, front_rate(), front_load(), rom_is() == ROM_ORIGINAL ? "original" : rom_is() == ROM_OTHER ? "not like the original" : "not read whole",
+                    khn_writing() ? "being written" : saves[own_save(save)], sound, sound_level, sound_on ? "" : " (off)", places[1].x, places[1].y,
                     places[1].w, places[1].h, held_now);
 }

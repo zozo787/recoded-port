@@ -215,7 +215,7 @@ static void find_places(void)
 /* A file dropped on the application's icon, or given in a terminal. The first
    one comes before on_launch. */
 static int launched;
-static char refused[sizeof app_rom];
+static char dropped[sizeof app_rom];
 
 static Bool on_open(id self, SEL name, id application, id file)
 {
@@ -224,18 +224,24 @@ static Bool on_open(id self, SEL name, id application, id file)
         return NO;
     if (launched)
         return app_offer_rom(path, 0) == 1;
-    if (!app_take_rom(path))
-        snprintf(refused, sizeof refused, "%s", path);
+    snprintf(dropped, sizeof dropped, "%s", path);
     return YES;
 }
 
-int sys_choose_file(char *path, size_t size)
+int sys_choose_file(char *path, size_t size, int what)
 {
-    id panel = SEND0(id, get_class("NSOpenPanel"), "openPanel");
-    SEND1(void, panel, "setCanChooseFiles:", YES);
-    SEND1(void, panel, "setCanChooseDirectories:", NO);
-    SEND1(void, panel, "setAllowsMultipleSelection:", NO);
-    SEND1(void, panel, "setMessage:", string(say("Choose your copy of the game (.nds)")));
+    id panel;
+    if (what == FILE_COPY) {
+        panel = SEND0(id, get_class("NSSavePanel"), "savePanel");
+        SEND1(void, panel, "setNameFieldStringValue:", string("Recoded.sav"));
+        SEND1(void, panel, "setMessage:", string(say("Where to put the copy of the save")));
+    } else {
+        panel = SEND0(id, get_class("NSOpenPanel"), "openPanel");
+        SEND1(void, panel, "setCanChooseFiles:", YES);
+        SEND1(void, panel, "setCanChooseDirectories:", NO);
+        SEND1(void, panel, "setAllowsMultipleSelection:", NO);
+        SEND1(void, panel, "setMessage:", string(what == FILE_SAVE ? say("Choose the save to import (.sav)") : say("Choose your copy of the game (.nds)")));
+    }
     if (SEND0(long, panel, "runModal") != 1)
         return 0;
     const char *chosen = SEND0(const char *, SEND0(id, SEND0(id, panel, "URL"), "path"), "UTF8String");
@@ -754,6 +760,11 @@ static id workspace(void)
 void sys_open_folder(void)
 {
     SEND1(Bool, workspace(), "openFile:", string(app_folder));
+}
+
+void sys_open_page(const char *address)
+{
+    SEND1(Bool, workspace(), "openURL:", SEND1(id, get_class("NSURL"), "URLWithString:", string(address)));
 }
 
 /* What to send when something is wrong. */
@@ -1390,6 +1401,7 @@ void sys_words(void)
     menu = menu_in(bar, say("File"));
     entry(menu, DO_ROM, "o");
     entry(menu, DO_FOLDER, "");
+    entry(menu, DO_EXPORT, "");
     menu = menu_in(bar, say("View"));
     entry(menu, DO_SIDE, "l");
     line(menu);
@@ -1419,6 +1431,7 @@ void sys_words(void)
     entry(menu, DO_LOUDER, "+");
     entry(menu, DO_SOFTER, "-");
     menu = menu_in(bar, say("Help"));
+    entry(menu, DO_LATEST, "");
     entry(menu, DO_STATE, "d");
     SEND1(void, SEND0(id, get_class("NSApplication"), "sharedApplication"), "setMainMenu:", bar);
     sys_menus();
@@ -1453,8 +1466,8 @@ static void on_launch(id self, SEL name, id note)
     static const char *const modes[] = {"NSDefaultRunLoopMode", "NSEventTrackingRunLoopMode", "NSModalPanelRunLoopMode"};
     for (int i = 0; i < 3; i++)
         SEND2(void, SEND0(id, get_class("NSRunLoop"), "currentRunLoop"), "addTimer:forMode:", timer, *(id *)must(0, modes[i]));
-    if (*refused)
-        app_offer_rom(refused, 0);
+    if (*dropped)
+        app_offer_rom(dropped, 0);
 }
 
 int main(int count, char **words)

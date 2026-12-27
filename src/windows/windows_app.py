@@ -32,6 +32,7 @@ FRANÇAIS
    ta propre copie du jeu : la version européenne de Kingdom Hearts Re:coded
    (code BK9P), en fichier .nds. Elle n'est pas fournie ici.
 4. Règle ce que tu veux dans les onglets, puis clique sur « Jouer ».
+   Pour continuer une partie d'une cartouche ou d'un émulateur : « Importer… ».
 
 Touches (par leur place, sur un clavier français) : A = X, B = W, X = S,
 Y = Q, L = A, R = Z, START = Entrée, SELECT = Tabulation, croix = flèches.
@@ -51,6 +52,7 @@ ENGLISH
    copy of the game: the European version of Kingdom Hearts Re:coded (code BK9P),
    as a .nds file. It is not provided here.
 4. Set what you like in the tabs, then click "Play".
+   To go on with a save from a cartridge or an emulator: "Import…".
 
 Keys (by their place, on a US keyboard): A = X, B = Z, X = S, Y = A, L = Q,
 R = W, START = Return, SELECT = Tab, cross = arrows. Stylus: the left button,

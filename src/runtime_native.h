@@ -9,6 +9,7 @@ unsigned char *khn_memory(void);    /* the game's memory: a game address is an o
 void khn_wait_for_save(void);       /* until then, three seconds at most */
 int khn_writing(void);              /* the save was written to less than a moment ago */
 FILE *khn_fopen(const char *path, const char *mode); /* names of files are UTF-8, on Windows too */
+int khn_put_in_place(const char *from, const char *to); /* a file takes the other one's name and place: 1; to: 0 removes it, and gives 0 */
 void khn_setenv(const char *name, const char *value); /* what the game reads with kh_getenv */
 void khn_finish(int code);          /* the front end's last word before the program ends (main_*.c) */
 

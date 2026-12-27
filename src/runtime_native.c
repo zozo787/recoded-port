@@ -375,6 +375,17 @@ FILE *khn_fopen(const char *path, const char *mode)
     return _wfopen(wide, how);
 }
 
+int khn_put_in_place(const char *from, const char *to)
+{
+    wchar_t is[1024], will_be[1024];
+    if (!MultiByteToWideChar(CP_UTF8, 0, from, -1, is, 1024))
+        return 0;
+    if (to && MultiByteToWideChar(CP_UTF8, 0, to, -1, will_be, 1024) && MoveFileExW(is, will_be, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        return 1;
+    DeleteFileW(is);
+    return 0;
+}
+
 void khn_setenv(const char *name, const char *value)
 {
     _putenv_s(name, value);
@@ -398,6 +409,14 @@ static int open_file(const char *name, int writable)
 FILE *khn_fopen(const char *path, const char *mode)
 {
     return fopen(path, mode);
+}
+
+int khn_put_in_place(const char *from, const char *to)
+{
+    if (to && !rename(from, to))
+        return 1;
+    remove(from);
+    return 0;
 }
 
 void khn_setenv(const char *name, const char *value)

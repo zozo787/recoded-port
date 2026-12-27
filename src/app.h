@@ -13,18 +13,18 @@
 
 #include <stddef.h>
 
-#define KH_VERSION "0.29"
+#define KH_VERSION "0.30"
 #define TITLE "Kingdom Hearts Re:coded"
 
 /* --- Commands: of the menus and of the settings' window ----------------------- */
 
 enum {
-    DO_SETTINGS = 100, DO_KEYS, DO_VOLUME, DO_LAUNCHER, DO_QUIT, DO_ROM, DO_FOLDER, DO_FULL, DO_SOUND, DO_LOUDER, DO_SOFTER, DO_STATE,
+    DO_SETTINGS = 100, DO_KEYS, DO_VOLUME, DO_LAUNCHER, DO_QUIT, DO_ROM, DO_FOLDER, DO_EXPORT, DO_LATEST, DO_FULL, DO_SOUND, DO_LOUDER, DO_SOFTER, DO_STATE,
     DO_SIDE, DO_FINE, DO_CRISP, DO_SMOOTH, DO_WIDE, DO_LOWER, DO_STRETCH, DO_CORNER, DO_HIDDEN,
     DO_DETAIL = 130, /* + 1, 2 or 4 */
     DO_SIZE = 140,   /* + the size in halves */
     /* the window's only; those with a value give it to app_do */
-    DO_PLAY = 150, DO_CLOSE, DO_PICK_DETAIL, DO_PICK_SIZE, DO_LANGUAGE, DO_LEVEL, DO_DEVICE, DO_ALONE, DO_DELIVERED,
+    DO_PLAY = 150, DO_CLOSE, DO_IMPORT, DO_PICK_DETAIL, DO_PICK_SIZE, DO_LANGUAGE, DO_LEVEL, DO_DEVICE, DO_ALONE, DO_DELIVERED,
     DO_STICK = 160, DO_MOUSE = 170,
     DO_CHOICE = 200 /* + the console's key, + 100 for a controller */
 };
@@ -103,7 +103,9 @@ void sys_quit(void);
 void sys_start_again(int play); /* the program: straight to the game, or not */
 void sys_open_folder(void);
 void sys_state(void);
-int sys_choose_file(char *path, size_t size);
+void sys_open_page(const char *address); /* in the browser */
+enum { FILE_ROM, FILE_SAVE, FILE_COPY }; /* the last one: where to write a copy of the save */
+int sys_choose_file(char *path, size_t size, int what);
 int sys_ask(const char *title, const char *more, const char *yes, const char *no); /* 1 for yes; no: 0 for a mere message */
 int sys_key_name(int code, char *out, size_t size); /* what its keyboard writes on a key */
 

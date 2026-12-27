@@ -104,8 +104,12 @@ No, only the European one (`BK9P`).
 
 ### Can I go on with my save?
 
-Yes, with a `.sav` of 64 KB. Before you first click Play, put it next to the ROM, with
-the same name: the port starts from a copy of it.
+Yes, with a `.sav` of 64 KB from the European cartridge or an emulator (not a save
+state). From version 0.30, click **Import…** in the launcher, under the View tab.
+**Export…**, beside it, makes a copy of your save to keep or to take elsewhere.
+
+With 0.29, put the `.sav` next to the ROM, with the same name, before you first click
+Play: the port starts from a copy of it.
 
 ### Where are my save and my settings?
 

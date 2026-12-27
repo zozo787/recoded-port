@@ -2,6 +2,15 @@
 
 Each release takes its text from here: the part under its number. One line for each paragraph: GitHub would keep the line ends.
 
+## 0.30
+
+- Import and Export of the save, in the launcher: go on with the one of a cartridge or an emulator, or keep a copy of yours
+- The save is checked, as the game does it: the launcher says whether yours is intact, and Import warns of a damaged one
+- The ROM is checked while it loads: the launcher says under its name whether it is intact
+- "Latest Version…" in the Help menu opens the page to download it from
+
+Known issues: those of 0.29. Keep a copy of your save.
+
 ## 0.29
 
 The first release: working, still in development.
