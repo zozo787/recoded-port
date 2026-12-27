@@ -475,6 +475,22 @@ static kh_u32 over_cut(const Mixer *m, int scale, int x, int y, int i, int k, in
     return m->fine ? (kh_u32)(red | green << 8 | blue << 16) : (kh_u32)(red >> 3 | green >> 3 << 5 | blue >> 3 << 10);
 }
 
+/* A line of the 3D, scrolled to the side as the DS does it: only what its screen
+   would hold, and nothing beside it. */
+static void scrolled(int fine_colors, kh_u32 scale, int width, int aside, kh_u32 line, kh_u32 *colors, kh_u8 *alphas)
+{
+    const kh_u32 each = fine_colors ? 4 : 2;
+    const int side = (width - W) / 2;
+    int from = aside > 0 ? aside : 0, to = aside < 0 ? W + aside : W; /* of the 3D's own columns */
+    kh_memset(alphas, 0, (kh_u32)width * scale);
+    if (to <= from)
+        return;
+    const kh_u32 count = (kh_u32)(to - from) * scale;
+    const kh_u32 source = line + (kh_u32)(side + from) * scale, target = (kh_u32)(side + from - aside) * scale;
+    kh_memcpy((kh_u8 *)colors + target * each, (const kh_u8 *)kh_gx_color() + source * each, count * each);
+    kh_memcpy(alphas + target, kh_gx_alpha() + source, count);
+}
+
 /* The 3D drawn larger and the spots together, into large; crisp: the texts and
    pictures in front of it without steps along their slanted lines. Most of a
    picture is the 3D alone, copied as it is, up to 16 pixels of the DS at once. */
@@ -489,11 +505,14 @@ static int all_opaque(const kh_u8 *alpha, int count) /* a multiple of 4 */
     return 1;
 }
 
-static void mix_large(const Mixer *m, int scale, int crisp)
+/* aside: how far the 3D layer is scrolled, as BG0HOFS says. */
+static void mix_large(const Mixer *m, int scale, int crisp, int aside)
 {
-    const kh_u16 *color3d = kh_gx_color();
-    const kh_u32 *fine3d = kh_gx_color();
-    const kh_u8 *alpha3d = kh_gx_alpha();
+    static kh_u32 colors[KH_WIDTH * KH_MAX_SCALE];
+    static kh_u8 alphas[KH_WIDTH * KH_MAX_SCALE];
+    const kh_u32 *fine3d = aside ? colors : kh_gx_color();
+    const kh_u16 *color3d = (const kh_u16 *)fine3d;
+    const kh_u8 *alpha3d = aside ? alphas : kh_gx_alpha();
     const kh_u32 opaque = scale == 4 ? 0x1F1F1F1F : 0x1F1F;
     const int width = large_width;
     if (crisp)
@@ -515,30 +534,33 @@ static void mix_large(const Mixer *m, int scale, int crisp)
             easy[x] = !spots[y][x].plain || cuts[x] ? 0 : easy[x + 1] < 16 ? easy[x + 1] + 1 : 16;
         for (int i = 0; i < scale; i++) {
             kh_u32 at = (kh_u32)((y * scale + i) * width * scale);
+            const kh_u32 line = aside ? at : 0; /* where the 3D's pixels begin */
+            if (aside)
+                scrolled(m->fine, (kh_u32)scale, width, aside, line, colors, alphas);
             for (int x = 0; x < width; x++, at += (kh_u32)scale) {
                 int many = easy[x] & ~1;
-                if (many >= 4 && all_opaque(alpha3d + at, many * scale)) {
+                if (many >= 4 && all_opaque(alpha3d + at - line, many * scale)) {
                     if (m->fine)
-                        kh_memcpy(large + at, fine3d + at, (kh_u32)(many * scale) * 4);
+                        kh_memcpy(large + at, fine3d + at - line, (kh_u32)(many * scale) * 4);
                     else
-                        kh_memcpy((kh_u16 *)large + at, color3d + at, (kh_u32)(many * scale) * 2);
+                        kh_memcpy((kh_u16 *)large + at, color3d + at - line, (kh_u32)(many * scale) * 2);
                     x += many - 1;
                     at += (kh_u32)((many - 1) * scale);
                     continue;
                 }
                 const Spot *here = &spots[y][x];
                 if (here->plain && !cuts[x]
-                    && (scale == 4 ? *(const kh_u32 *)(alpha3d + at) : *(const kh_u16 *)(alpha3d + at)) == opaque) {
+                    && (scale == 4 ? *(const kh_u32 *)(alpha3d + at - line) : *(const kh_u16 *)(alpha3d + at - line)) == opaque) {
                     for (int k = 0; k < scale; k++)
                         if (m->fine)
-                            large[at + (kh_u32)k] = fine3d[at + (kh_u32)k];
+                            large[at + (kh_u32)k] = fine3d[at - line + (kh_u32)k];
                         else
-                            ((kh_u16 *)large)[at + (kh_u32)k] = color3d[at + (kh_u32)k];
+                            ((kh_u16 *)large)[at + (kh_u32)k] = color3d[at - line + (kh_u32)k];
                     continue;
                 }
                 for (int k = 0; k < scale; k++) {
-                    kh_u32 n = at + (kh_u32)k, color = m->fine ? fine3d[n] : color3d[n];
-                    color = cuts[x] ? over_cut(m, scale, x, y, i, k, cuts[x], color, alpha3d[n]) : over(m, here, color, alpha3d[n]);
+                    kh_u32 n = at + (kh_u32)k, from = n - line, color = m->fine ? fine3d[from] : color3d[from];
+                    color = cuts[x] ? over_cut(m, scale, x, y, i, k, cuts[x], color, alpha3d[from]) : over(m, here, color, alpha3d[from]);
                     if (m->fine)
                         large[n] = color;
                     else
@@ -701,6 +723,9 @@ static void draw_engine(int which)
     int scale = is3d ? scales[which] = kh_gx_scale() : 1;
     int deep = is3d && kh_gx_fine(), crisp = is3d && scale > 1 && kh_gx_crisp();
     int side = is3d && scale > 1 ? (kh_gx_width() - W) / 2 : 0;
+    int aside = is3d ? rd16(e->io + 0x10) & 0x1FF : 0; /* the 3D layer scrolls too, but only to the side */
+    if (aside > 255)
+        aside -= 512;
     if (is3d)
         fine = deep, large_width = W + 2 * side;
     const kh_u16 *color3d = kh_gx_color();
@@ -774,8 +799,8 @@ static void draw_engine(int which)
             Spot spot = {{cols[0], cols[1]}, flat, {(kh_u8)ids[0], (kh_u8)ids[1]}, (kh_u8)before,
                          !before && !((mask & 0x20) && (bldcnt & 1) && effect), (mask & 0x20) != 0, obj.semi[x]};
             if (scale == 1) {
-                int at = y * W + x;
-                out[y][x] = (kh_u16)over(&m, &spot, color3d[at], alpha3d[at]);
+                int from = x + aside, at = y * W + from, inside = from >= 0 && from < W;
+                out[y][x] = (kh_u16)over(&m, &spot, inside ? color3d[at] : 0, inside ? alpha3d[at] : 0);
                 continue;
             }
             spots[y][x + side] = spot;
@@ -793,7 +818,7 @@ static void draw_engine(int which)
                 fronts[y + 2][x + 2] = !p->before ? 0 : (deep ? p->cols[0] : fine_color(p->cols[0])) | (p->semi ? 2u : 1u) << 24;
             }
     if (scale > 1)
-        mix_large(&m, scale, crisp);
+        mix_large(&m, scale, crisp, aside);
     if (narrow) {
         int row = W * scale, whole = large_width * scale, skip = side * scale;
         for (int y = 0; y < H * scale; y++)

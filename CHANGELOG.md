@@ -2,6 +2,12 @@
 
 Each release takes its text from here: the part under its number. One line for each paragraph: GitHub would keep the line ends.
 
+## 0.32
+
+- The figures in 3D that the game sets to one side are in their place: Sora in the main menu, the shopkeepers, and the enemies of the reports, of which only a piece was seen
+
+Known issues: those of 0.29. Keep a copy of your save.
+
 ## 0.31
 
 - The launcher shows what your save holds, for its two games: place, level, time, munny, difficulty, and whether the story is finished. Import shows it too before it replaces yours
