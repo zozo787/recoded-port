@@ -35,7 +35,9 @@ cannot simply be compiled from it. `tools/wasm_build.py` goes through a 32-bit
 machine that every host can carry: the C sources are compiled to WebAssembly,
 linked, and translated back to C (`wasm2c`); that C, the files of the table
 below and those of the system are then compiled for the host. The result is an
-ordinary native program: no browser, no interpreter, no emulated processor.
+ordinary native program: no browser, no emulated console. One part is still
+interpreted: the movie player's few routines written in the DS's machine code,
+read from the ROM (`arm.c`, below).
 
 [`CMakeLists.txt`](../CMakeLists.txt) runs it when the port's files or the
 decompilation change, compiles the C it writes (`build/native/c`) with the

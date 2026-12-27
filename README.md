@@ -16,7 +16,7 @@ Enix, Disney or Nintendo. No rights are granted to the game or its trademarks.
 documentation.
 
 > **Status: working, still in development.** The game can be played from beginning
-> to end, but expect bugs, and keep a copy of your save. Current version: 0.28.
+> to end, but expect bugs, and keep a copy of your save.
 
 ## Where it stands
 
@@ -48,11 +48,14 @@ picture is the DS's.
 
 ## Build and play
 
-The build is made with [CMake](https://cmake.org), and makes the Mac and the
-Windows application from the same system. What it needs, on Ubuntu 24.04:
+There is no application to download here: once built, it holds the game's
+compiled code. Everyone builds their own, in three steps.
+
+**1. What the build needs.** It is made with [CMake](https://cmake.org), and makes
+the Mac and the Windows application from the same system. On Ubuntu 24.04:
 
 ```sh
-sudo apt install cmake ninja-build clang lld llvm wabt binaryen python3-venv
+sudo apt install git cmake ninja-build clang lld llvm wabt binaryen python3-venv
 ```
 
 On macOS 13 or later (it should do the same there, but nobody has tried yet):
@@ -64,12 +67,22 @@ brew install cmake ninja llvm@18 binaryen
 On Windows, install Ubuntu with
 [WSL](https://learn.microsoft.com/windows/wsl/install), and work in it.
 
-**With VS Code:** open the folder of the repository, then Terminal > Run Build
+**2. The sources,** with git (not GitHub's "Download ZIP", which lacks the link to
+the decompilation):
+
+```sh
+git clone https://github.com/zozo787/recoded-port
+cd recoded-port
+```
+
+**3. The build,** in VS Code or in a terminal.
+
+With VS Code: open the folder of the repository, then Terminal > Run Build
 Task. This builds both; Terminal > Run Task has each alone. The extensions it
 proposes, CMake Tools and C/C++, give the same in the status bar. On Windows,
 open the folder from Ubuntu first, with the extension WSL.
 
-**In a terminal:**
+In a terminal:
 
 ```sh
 cmake --preset recoded

@@ -13,7 +13,8 @@ cmake --build --preset windows
 ```
 
 This makes `build/Recoded-windows.zip`, with one program and its notice in
-French and English.
+French and English. To open its folder in Windows, from Ubuntu with WSL:
+`cd build && explorer.exe .`
 
 ## Play
 
