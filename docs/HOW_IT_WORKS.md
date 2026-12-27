@@ -104,7 +104,6 @@ the system's time zone; a pause of more than half a second (the computer asleep)
 is not caught up with. Help > Diagnosis shows the state of the sound, the stylus and the
 wheel, for reports.
 
-
 ## Where the game touches the hardware
 
 `tools/hw_inventory.py` lists it (`build/reports/HW_INVENTORY.md`). In short:
@@ -126,7 +125,7 @@ is stubbed; MobiClip's hand-written ARM kernels need an interpreter; DS Protect 
 `host_build.py` compiles the kept EU units (about 12,070) with Clang for i686
 (`-fgnu89-inline`, CodeWarrior's inline semantics) and links them, with the host
 shell and 32-bit libgcc, into one static executable
-(`build/host32/kh_eu.elf`, 1.9 MB of x86 code) with no undefined or
+(`build/host32/kh_eu.elf`, 2.5 MB of x86 code) with no undefined or
 duplicate symbol. Left out: 105 assembly bodies and 29 assembly files, 82 DS
 Protect units, 42 units of ARM processor control (CP15, CPSR, SWP), and the units
 whose symbols the host shell defines.
@@ -192,7 +191,7 @@ own MSL):
 | `checkpoint.c` | `KH_CHECKPOINT`: stop at a frame and start copies of the program from there, for tests (`tools/checkpoint.py`). |
 | `lib.c` | The assembly routines: MI copies and fills, ITCM memory routines, `CpuSet`, backward and streaming LZ, BIOS decompression, waits and division, MSL integer and float helpers, matrices, `MSL_Sqrt`, sort. |
 | `trace.c` | `KH_TRACE=script`: the script VM's cursor and wait function. `KH_TRACE=pos`: the player's position in the field; `objects`: its objects, enemies, characters and trigger zones. |
-| `runtime.c`, `kh_hw.h`, `host.h` | `kh_ds_space`, the placeholder hook, tracing, `memcpy` and friends; the host `KH_HW`; shared declarations. |
+| `runtime.c`, `format.c`, `kh_hw.h`, `host.h` | `kh_ds_space`, the placeholder hook, tracing, `memcpy` and friends, `printf`-style texts; the host `KH_HW`; shared declarations. |
 
 ## Known gaps
 

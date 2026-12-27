@@ -39,7 +39,7 @@ save is written next to the ROM: name another with `KH_SAVE`.
 | `KH_GX_DUMP` | `1`: with each screenshot, save what its 3D was drawn from (`gx_<frame>.bin`, with the game's textures: keep it under `build/`). |
 | `KH_LOG` | Write what the program says to this file. |
 | `KH_KEEP_GOING` | `1`: continue past a placeholder. |
-| `KH_TRACE` | Comma list, or `all`: `boot,irq,thread,pxi,dma,rom,fs,overlay,backup,sound,seq,note,touch,movie,timer,vram,gx,gxfx,gxv,gxc,io,iosite,disp,dispall,input,redirect,script,pos,objects,prof` (`gxfx`: the 3D effects in use, when they change; `movie`: each picture decoded and each frame blitted; `timer`: the game's writes to the timers; `sound`: the sound commands; `seq`: the sequence players that start and stop; `note`: each note, its instrument and channel, or why it was not played; `touch`: automatic sampling, and each stylus sample with the point the game's calibration reads; `iosite`: the instructions that still stop on the I/O page; `dispall`: the display registers every frame). |
+| `KH_TRACE` | Comma list, or `all`: `boot,irq,thread,pxi,dma,rom,fs,overlay,backup,wireless,sound,seq,note,touch,movie,timer,vram,gx,gxcmd,gxfx,gxv,gxc,smooth,camera,loop,io,iosite,disp,dispall,input,redirect,script,pos,objects,prof` (`gxfx`: the 3D effects in use, when they change; `movie`: each picture decoded and each frame blitted; `timer`: the game's writes to the timers; `sound`: the sound commands; `seq`: the sequence players that start and stop; `note`: each note, its instrument and channel, or why it was not played; `touch`: automatic sampling, and each stylus sample with the point the game's calibration reads; `iosite`: the instructions that still stop on the I/O page; `dispall`: the display registers every frame). |
 
 Only in the native programs:
 
@@ -70,6 +70,7 @@ through generated calls and not through its stops (about 300 per frame).
 |---|---|
 | `prepare.py`, `hardware.py` | Make `build/game`, the sources ready for the port. |
 | `wasm_build.py`, `wasm_obj.py` | Convert the game to C for 64-bit machines; `CMakeLists.txt` calls them. |
+| `app_common.py` | What the packagers of both applications share: version and icon. |
 | `eu_units.py` | The EU unit list (every FILE entry of the 108 `delinks.txt`) and the include paths CodeWarrior uses for each. Shared by the other tools. |
 | `hw_inventory.py` | Scans every unit of the EU link, as CodeWarrior sees it, for DS hardware access, library calls and assembly. Needs only the checkout and Clang. |
 | `address_literals.py` | Lists the functions and variables the host build still names by their DS address (there must be none). |

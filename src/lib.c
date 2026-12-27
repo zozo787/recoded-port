@@ -415,7 +415,13 @@ double _dsub(double a, double b) { return a - b; }
 
 double MSL_Sqrt(double x)
 {
+#if defined(__i386__) /* the 32-bit program has no library to ask */
+    double r;
+    __asm__("fsqrt" : "=t"(r) : "0"(x));
+    return r;
+#else
     return __builtin_sqrt(x);
+#endif
 }
 
 /* ------------------------------------------------------------------ */
