@@ -49,58 +49,63 @@ picture is the DS's.
 ## Build and play
 
 There is no application to download here: once built, it holds the game's
-compiled code. Everyone builds their own, in three steps.
+compiled code. Everyone builds their own. To play, you also need your own ROM of the
+European game.
 
-**1. What the build needs.** It is made with [CMake](https://cmake.org), and makes
-the Mac and the Windows application from the same system. On Ubuntu 24.04:
+### On Windows 10 or 11
 
-```sh
-sudo apt install git cmake ninja-build clang lld llvm wabt binaryen python3-venv
-```
+1. Install these programs, with the choices their installers propose:
+   - [Git](https://git-scm.com/download/win)
+   - [Python 3](https://www.python.org/downloads/)
+   - [LLVM 18.1.8](https://github.com/llvm/llvm-project/releases/download/llvmorg-18.1.8/LLVM-18.1.8-win64.exe)
+   - [CMake](https://cmake.org/download/) (the "Windows x64 Installer"), with the
+     box "Add CMake to the PATH" ticked
+   - [Visual Studio Code](https://code.visualstudio.com/)
+2. Download [Ninja](https://github.com/ninja-build/ninja/releases/latest/download/ninja-win.zip).
+   It has no installer: put the `ninja.exe` of the zip in `C:\Program Files\CMake\bin`.
+3. Open Visual Studio Code, press F1, choose **Git: Clone** and give it
+   `https://github.com/zozo787/recoded-port`. Open the folder when it proposes to,
+   and trust it.
+4. In the menu Terminal > Run Task, choose **Build Windows**.
+5. When it ends, the application is in the folder of the repository:
+   `build\Recoded-windows.zip`. Extract it, start `Recoded.exe` and choose your ROM.
 
-On macOS 13 or later (it should do the same there, but nobody has tried yet):
+### On a Mac
+
+With macOS 13 or later, and [Homebrew](https://brew.sh), in the Terminal:
 
 ```sh
 brew install cmake ninja llvm@18 binaryen
-```
-
-On Windows 10 or 11 (tried with the Windows versions of these programs, but not yet
-on a real PC), install:
-
-- [Visual Studio Code](https://code.visualstudio.com/)
-- [Git](https://git-scm.com/download/win)
-- [Python](https://www.python.org/downloads/) 3
-- [CMake](https://cmake.org/download/), with "Add CMake to the PATH"
-- [Ninja](https://github.com/ninja-build/ninja/releases/latest/download/ninja-win.zip):
-  put its `ninja.exe` in `C:\Program Files\CMake\bin`
-- [LLVM 18.1.8](https://github.com/llvm/llvm-project/releases/download/llvmorg-18.1.8/LLVM-18.1.8-win64.exe)
-
-**2. The sources,** with git (not GitHub's "Download ZIP", which lacks the link to
-the decompilation). In VS Code: Clone Git Repository, with the address of this
-page. In a terminal:
-
-```sh
 git clone https://github.com/zozo787/recoded-port
 cd recoded-port
+cmake --preset recoded
+cmake --build --preset mac
 ```
 
-**3. The build,** in VS Code or in a terminal.
+The application is in `build/Recoded-mac.zip`. In Visual Studio Code, open the
+folder, then Terminal > Run Task > **Build Mac** does the last two lines.
 
-With VS Code: open the folder of the repository, then Terminal > Run Build
-Task. This builds both; Terminal > Run Task has each alone. The extensions it
-proposes, CMake Tools and C/C++, give the same in the status bar.
+### On Linux
 
-In a terminal:
+Ubuntu 24.04 builds both applications, but there is none for Linux itself:
 
 ```sh
+sudo apt install git cmake ninja-build clang lld llvm wabt binaryen python3-venv
+git clone https://github.com/zozo787/recoded-port
+cd recoded-port
 cmake --preset recoded
-cmake --build --preset both     # or mac, or windows
+cmake --build --preset both
 ```
 
-The first time, this downloads the decompilation and what else is missing (zig,
-wabt 1.0.34 when the system has another, and binaryen on Windows), then compiles
-the whole game: it takes several minutes. How to start the result: [Mac](src/mac/README.md),
-[Windows](src/windows/README.md).
+### Good to know
+
+- The first build downloads the decompilation and the other tools it needs, then
+  compiles the whole game: it takes a while. The next ones are much shorter.
+- GitHub's "Download ZIP" does not work: it lacks the link to the decompilation.
+- Any of the three systems can build both applications: the task "Build Mac and
+  Windows", or the preset `both`.
+- The first start, the save and the log: [Mac](src/mac/README.md),
+  [Windows](src/windows/README.md).
 
 ## Where the game's code is
 
