@@ -91,6 +91,7 @@ They need no ROM. Every build runs them first, and stops when one fails;
 |---|---|
 | `files_test.c` | Which file is a save of the game, whether it is damaged (any bit changed is seen), and what is left when one cannot be written. By hand, `build/tests/files_test build/tests/files <rom.nds> <saves>` also checks that the ROM is known, a changed bit seen, and the saves good. |
 | `saved_game_test.c` | What the launcher says of a saved game (place, level, time…), from a small ROM made for it; then from damaged ones, which must stop nothing. |
+| `update_test.c` | New versions: GitHub's answer, also cut or altered; the package's SHA-256; zips, damaged ones too; and on a Mac or Windows, an application replaced by another, or left as it was when the package is wrong. |
 | `controls_test.c` | The keys, the mouse's and the controllers' buttons, and the file that keeps the choices. |
 | `picture_test.c` | Where the two screens go in every arrangement of the options and several shapes of window, how they are drawn, and the files of the options and of the sound, damaged ones too. |
 | `raster_test.c` | The 3D renderer: simple frames whose picture is known, then random ones, which must be the same drawn 8 pixels at a time by several threads and pixel by pixel. |

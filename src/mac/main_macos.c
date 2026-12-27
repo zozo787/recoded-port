@@ -14,8 +14,9 @@
  *
  * Files: ~/Library/Application Support/Recoded has the save (recoded.sav), the
  * ROM's place (rom.txt), the choices about the picture (3d.txt), the sound
- * (sound.txt), the keys (keys.txt) and the device that plays (device.txt);
- * ~/Library/Logs/Recoded.log has what the game says.
+ * (sound.txt), the keys (keys.txt), the device that plays (device.txt) and whether
+ * new versions install themselves (update.txt); ~/Library/Logs/Recoded.log has
+ * what the game says.
  */
 #include "app.h"
 #include "runtime_native.h"
@@ -169,6 +170,8 @@ int sys_language(void)
     return SEND0(unsigned long, wanted, "count") ? language_of(SEND0(const char *, SEND1(id, wanted, "objectAtIndex:", 0ul), "UTF8String")) : 0;
 }
 
+int sys_asking;
+
 int sys_ask(const char *title, const char *more, const char *yes, const char *no)
 {
     id alert = NEW("NSAlert");
@@ -177,7 +180,10 @@ int sys_ask(const char *title, const char *more, const char *yes, const char *no
     SEND1(id, alert, "addButtonWithTitle:", string(yes));
     if (no)
         SEND1(id, alert, "addButtonWithTitle:", string(no));
-    return SEND0(long, alert, "runModal") == 1000; /* the first button */
+    sys_asking++;
+    long pressed = SEND0(long, alert, "runModal");
+    sys_asking--;
+    return pressed == 1000; /* the first button */
 }
 
 /* --- Files ------------------------------------------------------------------ */
@@ -242,7 +248,10 @@ int sys_choose_file(char *path, size_t size, int what)
         SEND1(void, panel, "setAllowsMultipleSelection:", NO);
         SEND1(void, panel, "setMessage:", string(what == FILE_SAVE ? say("Choose the save to import (.sav)") : say("Choose your copy of the game (.nds)")));
     }
-    if (SEND0(long, panel, "runModal") != 1)
+    sys_asking++;
+    long pressed = SEND0(long, panel, "runModal");
+    sys_asking--;
+    if (pressed != 1)
         return 0;
     const char *chosen = SEND0(const char *, SEND0(id, SEND0(id, panel, "URL"), "path"), "UTF8String");
     return chosen && snprintf(path, size, "%s", chosen) < (int)size;
@@ -765,6 +774,18 @@ void sys_open_folder(void)
 void sys_open_page(const char *address)
 {
     SEND1(Bool, workspace(), "openURL:", SEND1(id, get_class("NSURL"), "URLWithString:", string(address)));
+}
+
+/* Not when it runs from the disk image or from the place macOS makes up for a
+   download that was not moved: update_put sees that nothing can be written there. */
+void sys_place(char *path, size_t size)
+{
+    id pool = autorelease_push ? autorelease_push() : 0; /* also from another thread */
+    const char *is = SEND0(const char *, SEND0(id, SEND0(id, get_class("NSBundle"), "mainBundle"), "bundlePath"), "UTF8String");
+    size_t n = is ? strlen(is) : 0;
+    snprintf(path, size, "%s", n > 4 && n < size && !strcmp(is + n - 4, ".app") ? is : "");
+    if (pool)
+        autorelease_pop(pool);
 }
 
 /* What to send when something is wrong. */

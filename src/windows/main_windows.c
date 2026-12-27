@@ -9,8 +9,8 @@
  *
  * Files: %APPDATA%\Recoded has the save (recoded.sav), the ROM's place
  * (rom.txt), the choices about the picture (3d.txt), the sound (sound.txt), the
- * keys (keys.txt), the device that plays (device.txt), and what the game says
- * (Recoded.log).
+ * keys (keys.txt), the device that plays (device.txt), whether new versions
+ * install themselves (update.txt), and what the game says (Recoded.log).
  */
 #define UNICODE
 #define _UNICODE
@@ -73,8 +73,10 @@ int sys_language(void)
 static HWND window; /* the game's; hidden before it starts */
 static HWND settings;
 
+int sys_asking;
+
 /* The button's words are ours: a task dialog; the plain box when there is none. */
-int sys_ask(const char *title, const char *more, const char *yes, const char *no)
+static int ask(const char *title, const char *more, const char *yes, const char *no)
 {
     HRESULT(WINAPI * dialog)(const TASKDIALOGCONFIG *, int *, int *, BOOL *) = (void *)GetProcAddress(GetModuleHandleW(L"comctl32.dll"), "TaskDialogIndirect");
     HWND over = settings && IsWindowVisible(settings) ? settings : IsWindowVisible(window) ? window : 0;
@@ -88,6 +90,14 @@ int sys_ask(const char *title, const char *more, const char *yes, const char *no
     char text[1800];
     snprintf(text, sizeof text, "%s\n\n%s%s%s", title, more, no ? "\n\nOK : " : "", no ? yes : "");
     return MessageBoxW(over, wide(text), wide(TITLE), no ? MB_OKCANCEL | MB_ICONINFORMATION : MB_OK) == IDOK;
+}
+
+int sys_ask(const char *title, const char *more, const char *yes, const char *no)
+{
+    sys_asking++;
+    int is = ask(title, more, yes, no);
+    sys_asking--;
+    return is;
 }
 
 /* --- Files ------------------------------------------------------------------ */
@@ -124,7 +134,10 @@ int sys_choose_file(char *path, size_t size, int what)
         panel.lpstrDefExt = L"sav";
         panel.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR | OFN_EXPLORER;
     }
-    return (what == FILE_COPY ? GetSaveFileNameW(&panel) : GetOpenFileNameW(&panel)) && narrow(chosen, path, (int)size);
+    sys_asking++;
+    int is = what == FILE_COPY ? GetSaveFileNameW(&panel) : GetOpenFileNameW(&panel);
+    sys_asking--;
+    return is && narrow(chosen, path, (int)size);
 }
 
 /* What the program is started with: a file dropped on it, or --play to go
@@ -669,6 +682,14 @@ void sys_open_folder(void)
 void sys_open_page(const char *address)
 {
     ShellExecuteW(0, L"open", wide(address), 0, 0, SW_SHOWNORMAL);
+}
+
+void sys_place(char *path, size_t size)
+{
+    wchar_t program[1000];
+    DWORD n = GetModuleFileNameW(0, program, 1000);
+    if (!n || n >= 1000 || !narrow(program, path, (int)size))
+        path[0] = 0;
 }
 
 /* What to send when something is wrong. */

@@ -32,4 +32,5 @@ what the program says is in `~/Library/Logs/Recoded.log`.
 | File | |
 |---|---|
 | `main_macos.c` | Windows, menus, keyboard, mouse, controllers and sound, as `../app.h` asks for them. On Linux it runs under GNUstep, to try it. |
+| `update_macos.c` | Fetches a new version (`curl`) and puts it in the application's place (`hdiutil`, `ditto`), as `../update.h` asks. |
 | `mac_app.py` | Puts the application together, and its `.dmg` or `.zip`. |

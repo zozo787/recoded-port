@@ -1,0 +1,105 @@
+/*
+ * A new version on a Mac: see ../update.h. The system's own programs do the work:
+ * curl fetches the disk image, hdiutil opens it, ditto copies the application out
+ * of it. Two changes of name then put it in the place of the one that runs, which
+ * goes on from what it has open.
+ */
+#include "../update.h"
+
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <spawn.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+const char *const update_ending = "-mac.dmg";
+
+static int run(const char *const words[]) /* 1 when it went well; what it says goes with what the game says */
+{
+    extern char **environ;
+    posix_spawn_file_actions_t files;
+    pid_t child;
+    int code = -1;
+    posix_spawn_file_actions_init(&files);
+    posix_spawn_file_actions_addopen(&files, 0, "/dev/null", O_RDONLY, 0);
+    posix_spawn_file_actions_adddup2(&files, 2, 1);
+    int started = !posix_spawn(&child, words[0], &files, 0, (char *const *)words, environ);
+    posix_spawn_file_actions_destroy(&files);
+    if (!started)
+        return 0;
+    while (waitpid(child, &code, 0) < 0)
+        if (errno != EINTR)
+            return 0;
+    return WIFEXITED(code) && !WEXITSTATUS(code);
+}
+#define RUN(...) run((const char *const[]){__VA_ARGS__, 0})
+
+int update_fetch(const char *address, const char *path, long most)
+{
+    char size[24];
+    snprintf(size, sizeof size, "%ld", most);
+    unlink(path);
+    if (RUN("/usr/bin/curl", "--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--connect-timeout", "15",
+            "--max-time", "900", "--max-filesize", size, "--user-agent", "Recoded", "--output", path, address))
+        return 1;
+    unlink(path);
+    return 0;
+}
+
+/* The application in a folder, by its ending. */
+static int find_app(const char *folder, char *out, size_t size)
+{
+    DIR *d = opendir(folder);
+    int found = 0;
+    for (struct dirent *e; d && !found && (e = readdir(d));) {
+        size_t n = strlen(e->d_name);
+        found = n > 4 && !strcmp(e->d_name + n - 4, ".app") && snprintf(out, size, "%s/%s", folder, e->d_name) < (int)size;
+    }
+    if (d)
+        closedir(d);
+    return found;
+}
+
+int update_put(const char *package, const char *place)
+{
+    char disk[1100], app[1500], fresh[1100], old[1100], program[1200];
+    int folder = (int)(strrchr(place, '/') - place), done = 0;
+    struct stat is;
+    snprintf(disk, sizeof disk, "%s.disk", package);
+    snprintf(fresh, sizeof fresh, "%.*s/.Recoded-new.app", folder, place); /* beside it: a change of name is then done at once */
+    snprintf(old, sizeof old, "%.*s/.Recoded-old.app", folder, place);
+    snprintf(program, sizeof program, "%s/Contents/MacOS/Recoded", fresh);
+    if (access(place, W_OK)) /* on the disk image itself, or in a place macOS made up for it */
+        return 0;
+    update_tidy(place);
+    mkdir(disk, 0700);
+    if (RUN("/usr/bin/hdiutil", "attach", "-quiet", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", disk, package)) {
+        done = find_app(disk, app, sizeof app) && RUN("/usr/bin/ditto", app, fresh) && !stat(program, &is) && is.st_mode & S_IXUSR;
+        for (int i = 0; i < 10 && !RUN("/usr/bin/hdiutil", "detach", i < 5 ? "-quiet" : "-force", disk); i++)
+            sleep(1); /* it is sometimes "busy" for a moment */
+    }
+    rmdir(disk);
+    if (done && (done = !rename(place, old)) && rename(fresh, place)) {
+        fprintf(stderr, "kh_eu: the new version cannot take its place: %s\n", strerror(errno));
+        rename(old, place);
+        done = 0;
+    }
+    update_tidy(place);
+    return done;
+}
+
+void update_tidy(const char *place)
+{
+    static const char *const left[] = {"new", "old"};
+    char path[1100];
+    struct stat is;
+    for (int i = 0; i < 2 && !stat(place, &is); i++) { /* never the old one when there is no other */
+        snprintf(path, sizeof path, "%.*s/.Recoded-%s.app", (int)(strrchr(place, '/') - place), place, left[i]);
+        if (!stat(path, &is))
+            RUN("/bin/rm", "-rf", path);
+    }
+}

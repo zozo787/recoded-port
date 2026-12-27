@@ -41,6 +41,9 @@ Commandes, où se choisit aussi la manette. Plein écran : F11.
 Pendant le jeu, Fichier > Réglages rouvre les mêmes onglets, et Fichier >
 Retour au lanceur arrête la partie (sauvegarde d'abord dans le jeu).
 
+Les nouvelles versions s'installent toutes seules, à l'ouverture du lanceur. Pour
+l'éviter, décoche « Mises à jour automatiques » dans l'onglet Présentation.
+
 Sauvegarde et réglages : Fichier > Dossier de la sauvegarde.
 En cas de problème : Aide > Diagnostic, et le fichier Recoded.log de ce dossier.
 
@@ -60,6 +63,9 @@ on the lower screen. All of it can be changed in the Controls tab, where a
 controller is also chosen. Full screen: F11.
 During the game, File > Settings opens the same tabs again, and File > Back to
 the Launcher stops the game (save in the game first).
+
+New versions install themselves when the launcher opens. To prevent it, untick
+"Automatic Updates" in the View tab.
 
 Save and settings: File > Folder of the Save.
 If something is wrong: Help > Diagnosis, and the file Recoded.log there.
