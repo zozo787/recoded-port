@@ -41,13 +41,11 @@ jobs:
               test -L "$RUNNER_TEMP/dmg/Applications"
               test -x "$RUNNER_TEMP"/dmg/Re*coded.app/Contents/MacOS/Recoded
               lipo -info "$RUNNER_TEMP"/dmg/Re*coded.app/Contents/MacOS/Recoded
-            headless: build/native/macos-arm64/kh_eu_headless
           - name: Windows
             preset: windows
             machine: windows-2025
             install: choco install llvm --version 18.1.8 --allow-downgrade -y --no-progress
             check: python -m zipfile -t build/Recoded-windows.zip && python -m zipfile -l build/Recoded-windows.zip | grep Recoded.exe
-            headless: build/native/windows-x86_64/kh_eu_headless.exe
     steps:
       - uses: actions/checkout@v7
         with:
@@ -60,13 +58,9 @@ jobs:
         run: ${{ matrix.install }}
       - name: Prepare the build
         run: cmake --preset recoded
-      - name: Test the controls and the texts
-        run: |
-          cmake --build build --target controls_test
-          ctest --preset controls
-      - name: Build the application
+      - name: Test the parts
+        run: cmake --build build --target check
+      - name: Build the application, and start the game without a ROM
         run: cmake --build --preset ${{ matrix.preset }}
       - name: Check the package
         run: ${{ matrix.check }}
-      - name: Start the program, which asks for a ROM
-        run: (${{ matrix.headless }} 2>&1 || true) | tee /dev/stderr | grep BK9P

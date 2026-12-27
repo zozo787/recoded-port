@@ -213,20 +213,69 @@ add_dependencies(mac macos-arm64 macos-x86_64)
 add_custom_target(windows COMMAND ${PYTHON} "${CMAKE_SOURCE_DIR}/src/windows/windows_app.py" VERBATIM)
 add_dependencies(windows windows-x86_64)
 
-# ------------------------------------------------------------------- the test
+# ------------------------------------------------------------------ the tests
+# Those of the parts come before anything else is built, and stop the build when
+# one fails; they are run again only when something of theirs has changed.
 
 enable_testing()
-set(sources tests/controls_test.c src/controls.c src/words.c)
+file(GLOB test_files CONFIGURE_DEPENDS src/*.c src/*.h src/windows/pad* tests/*)
+set(test_programs)
+set(exe "")
 if(CMAKE_HOST_WIN32)
-    set(test "${CMAKE_CURRENT_BINARY_DIR}/controls_test.exe")
-    add_custom_command(OUTPUT "${test}" COMMAND "${RECODED_ZIG}" cc -w -I src ${sources} -o "${test}"
-                       WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" DEPENDS ${sources} src/controls.h src/words.h VERBATIM)
-    add_custom_target(controls_test DEPENDS "${test}")
-else()
-    set(test controls_test)
-    add_executable(controls_test ${sources})
-    target_include_directories(controls_test PRIVATE src)
-    target_compile_options(controls_test PRIVATE -w)
+    set(exe .exe)
 endif()
-add_test(NAME controls COMMAND "${test}" "${CMAKE_CURRENT_BINARY_DIR}/controls_test.txt")
-add_test(NAME words COMMAND ${PYTHON} "${CMAKE_CURRENT_SOURCE_DIR}/tests/words_test.py")
+function(add_part name flags) # name, flags, sources beside its own, then ARGS and what the test is given
+    cmake_parse_arguments(PARSE_ARGV 2 this "" "" "ARGS")
+    set(sources "${CMAKE_SOURCE_DIR}/tests/${name}_test.c" ${this_UNPARSED_ARGUMENTS})
+    set(options -O2 -w -fno-strict-aliasing -fwrapv ${flags})
+    set(program "${CMAKE_CURRENT_BINARY_DIR}/tests/${name}_test${exe}")
+    if(CMAKE_HOST_WIN32)
+        add_custom_command(OUTPUT "${program}" COMMAND "${CMAKE_COMMAND}" -E make_directory tests
+                           COMMAND "${RECODED_ZIG}" cc ${options} -I "${CMAKE_SOURCE_DIR}/src" ${sources} -o "${program}" -lpthread
+                           DEPENDS ${test_files} VERBATIM COMMENT "Building the test ${name}")
+    else()
+        add_executable(${name}_test ${sources})
+        target_include_directories(${name}_test PRIVATE src)
+        target_compile_options(${name}_test PRIVATE ${options})
+        target_link_libraries(${name}_test PRIVATE m pthread)
+        set_target_properties(${name}_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tests")
+    endif()
+    add_test(NAME ${name} COMMAND "${program}" ${this_ARGS})
+    set_tests_properties(${name} PROPERTIES LABELS parts TIMEOUT 300)
+    set(test_programs ${test_programs} "${program}" PARENT_SCOPE)
+endfunction()
+set(src "${CMAKE_SOURCE_DIR}/src")
+set(notes "${CMAKE_CURRENT_BINARY_DIR}/tests")
+add_part(controls "" "${src}/controls.c" "${src}/words.c" ARGS "${notes}/controls.txt")
+add_part(picture "" "${src}/controls.c" "${src}/words.c" ARGS "${notes}/picture.txt")
+add_part(raster "")
+add_part(console -fno-builtin)
+add_part(pads "" "${src}/controls.c" "${src}/words.c" ARGS "${src}/windows/pads.txt")
+add_test(NAME words COMMAND ${PYTHON} "${CMAKE_SOURCE_DIR}/tests/words_test.py")
+set_tests_properties(words PROPERTIES LABELS parts)
+
+add_custom_command(OUTPUT "${notes}/passed" COMMAND "${CMAKE_CTEST_COMMAND}" -L parts --output-on-failure
+                   COMMAND "${CMAKE_COMMAND}" -E touch "${notes}/passed"
+                   DEPENDS ${test_programs} ${test_files} VERBATIM USES_TERMINAL COMMENT "Testing the parts")
+add_custom_target(check DEPENDS "${notes}/passed")
+add_dependencies(game check)
+add_dependencies(convert check)
+
+# The game itself, as far as it starts without a ROM: on the machine that builds it.
+set(here linux)
+if(CMAKE_HOST_WIN32)
+    set(here windows-x86_64)
+elseif(CMAKE_HOST_APPLE)
+    set(here macos-arm64)
+    if(CMAKE_HOST_SYSTEM_PROCESSOR STREQUAL "x86_64")
+        set(here macos-x86_64)
+    endif()
+endif()
+set(start ${PYTHON} "${CMAKE_SOURCE_DIR}/tests/start_test.py"
+          "${BUILD}/native/${here}/kh_eu_headless${exe}")
+add_test(NAME start COMMAND ${start})
+if(TARGET ${here})
+    add_custom_command(TARGET ${here} POST_BUILD COMMAND ${start} VERBATIM COMMENT "Starting the game without a ROM")
+elseif(TARGET kh_eu_headless)
+    add_custom_command(TARGET kh_eu_headless POST_BUILD COMMAND ${start} VERBATIM COMMENT "Starting the game without a ROM")
+endif()

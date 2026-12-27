@@ -23,6 +23,6 @@
     }
   ],
   "testPresets": [
-    { "name": "controls", "displayName": "Controls", "configurePreset": "recoded", "output": { "outputOnFailure": true } }
+    { "name": "tests", "displayName": "Tests", "configurePreset": "recoded", "output": { "outputOnFailure": true } }
   ]
 }

@@ -33,9 +33,9 @@ that say why.
 
 ## Before a pull request
 
-1. Build both applications: `cmake --build --preset both`.
-2. Run the tests of the controls and of the texts: `cmake --build build --target controls_test`, then
-   `ctest --preset controls`.
+1. Build both applications: `cmake --build --preset both`. This runs the tests that
+   need no ROM ([TESTING](docs/TESTING.md#the-tests-of-every-build)).
+2. If the change can be tested so, add it to one of them in `tests/`.
 3. Try the change in the game, with your own ROM. [TESTING](docs/TESTING.md) has
    what helps: running without a window, pictures at chosen frames.
 4. Say in the pull request what changes for the player, on which system you tried

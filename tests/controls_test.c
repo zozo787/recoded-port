@@ -1,8 +1,7 @@
 /*
  * Tests of the keys, the mouse's buttons and the controller's (../src/controls.c).
  *
- *   clang -I src tests/controls_test.c src/controls.c src/words.c -o build/controls_test
- *   build/controls_test build/controls_test.txt
+ *   controls_test FILE     (a file it may write)
  */
 #include "controls.h"
 #include <stdio.h>

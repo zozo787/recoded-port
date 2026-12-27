@@ -70,6 +70,12 @@ int pad_map_find(const char *list, unsigned long size, unsigned maker, unsigned 
             }
             s = comma + 1;
         }
+        /* Both triggers on one axis: when the list says it of one only, the other has the other half. */
+        __typeof__(map->from[0]) *l = &map->from[6], *r = &map->from[7];
+        if (l->kind == 'a' && r->kind == 'a' && l->number == r->number) {
+            l->half = l->half ? l->half : (signed char)-r->half;
+            r->half = r->half ? r->half : (signed char)-l->half;
+        }
         return 1;
     }
     return 0;

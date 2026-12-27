@@ -81,11 +81,27 @@ through generated calls and not through its stops (about 300 per frame).
 The reports of `hw_inventory.py` and `host_build.py` (what is left out, how each
 symbol of the DS toolchain is provided) are written in `build/reports`.
 
-Two parts have a test of their own: the controls, `tests/controls_test.c`, and
-the application's texts, `tests/words_test.py`, which finds one that is missing
-in a language. `ctest --test-dir build` runs both, once built. On GitHub, the
-workflow `.github/workflows/build.yml` runs them and builds both applications at each change of the code, without a ROM. It does
-not keep them.
+## The tests of every build
+
+They need no ROM. Every build runs them first, and stops when one fails;
+`cmake --build build --target check` runs them alone, `ctest --preset tests` again.
+
+| Test (`tests`) | What it checks |
+|---|---|
+| `controls_test.c` | The keys, the mouse's and the controllers' buttons, and the file that keeps the choices. |
+| `picture_test.c` | Where the two screens go in every arrangement of the options and several shapes of window, how they are drawn, and the files of the options and of the sound, damaged ones too. |
+| `raster_test.c` | The 3D renderer: simple frames whose picture is known, then random ones, which must be the same drawn 8 pixels at a time by several threads and pixel by pixel. |
+| `console_test.c` | Decompression, checksums, division, roots, sorting and copies, against known results. |
+| `pads_test.c` | Every controller of `pads.txt`, the guess for the others, Sony's and Nintendo's reports. |
+| `words_test.py` | The application's texts: all there in the five languages. |
+
+Once the program is built, `start_test.py` starts the game without a ROM, when this
+machine can run it: the game's own code sets up its memory and its threads, then
+asks for its first files, in their order. What comes after needs a ROM and is not
+tested there.
+
+On GitHub, `.github/workflows/build.yml` does all this on a Mac and on Windows at
+each change of the code. It does not keep what it builds.
 
 ## What has been played
 
