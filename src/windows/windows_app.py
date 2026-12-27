@@ -19,7 +19,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "tools"))
-from app_common import OUT, pictures, version  # noqa: E402
+from app_common import OUT, licences, pictures, version  # noqa: E402
 
 README = """Re:coded
 
@@ -107,7 +107,8 @@ def main():
     packed = OUT / "Recoded-windows.zip"
     with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as z:
         for name, data in (("Recoded.exe", program.read_bytes()),
-                           ("Lisez-moi - Read me.txt", b"\xef\xbb\xbf" + (README + notice).replace("\n", "\r\n").encode())):
+                           ("Lisez-moi - Read me.txt", b"\xef\xbb\xbf" + (README + notice).replace("\n", "\r\n").encode()),
+                           *(("Licences/" + name, text.replace("\n", "\r\n").encode()) for name, text in licences())):
             entry = zipfile.ZipInfo("Recoded/" + name, (2026, 1, 1, 0, 0, 0))
             entry.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(entry, data)

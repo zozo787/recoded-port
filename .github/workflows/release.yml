@@ -1,0 +1,101 @@
+# Prepares a release, only when asked: Actions > Release > Run workflow. Both
+# applications are built and tested, each on its own system, and put in a draft
+# that only those who can write to the repository see. Nothing is public before the draft is
+# published by hand.
+#
+# The version is KH_VERSION (src/app.h), the text comes from CHANGELOG.md. Run
+# again before the draft is published, it replaces what the draft has.
+name: Release
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+defaults:
+  run:
+    shell: bash
+
+env: # and GH_TOKEN, only for the steps that write the draft
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  draft:
+    name: Draft
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.text.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Take the version and its text
+        id: text
+        run: |
+          version=$(sed -n 's/^#define KH_VERSION "\([0-9.]*\)".*/\1/p' src/app.h)
+          awk -v v="$version" '/^## /{on = $2 == v; next} on' CHANGELOG.md > notes.md
+          grep -q '[a-z]' notes.md || { echo "::error::CHANGELOG.md says nothing of version $version"; exit 1; }
+          cat .github/release-notes.md >> notes.md
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Make the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.text.outputs.version }}
+        run: |
+          case $(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || echo none) in
+            false) echo "::error::$TAG is already published: change KH_VERSION first"; exit 1 ;;
+            true) gh release edit "$TAG" --draft --target "$GITHUB_SHA" --title "Re:coded ${TAG#v}" --notes-file notes.md ;;
+            *) gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Re:coded ${TAG#v}" --notes-file notes.md ;;
+          esac
+
+  build:
+    name: ${{ matrix.name }}
+    needs: draft
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Mac
+            preset: mac
+            machine: macos-15
+            install: brew install ninja llvm@18 binaryen
+            made: Recoded-mac.dmg
+            file: mac.dmg
+          - name: Windows
+            preset: windows
+            machine: windows-2025
+            install: choco install llvm --version 18.1.8 --allow-downgrade -y --no-progress
+            made: Recoded-windows.zip
+            file: windows.zip
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install the compilers
+        run: ${{ matrix.install }}
+      - name: Build and test
+        run: |
+          cmake --preset recoded
+          cmake --build --preset ${{ matrix.preset }}
+      - name: Put it in the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.draft.outputs.version }}
+        run: |
+          cp "build/${{ matrix.made }}" "Recoded-$VERSION-${{ matrix.file }}"
+          gh release upload "v$VERSION" "Recoded-$VERSION-${{ matrix.file }}" --clobber

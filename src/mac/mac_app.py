@@ -4,8 +4,10 @@ build/Re:coded.app, and build/Recoded-mac.dmg to install it from. Only macOS can
 make a disk image: elsewhere it is build/Recoded-mac.zip.
 
 One application for both processors when both were built. It holds no game
-data: the player's own ROM is asked for when it starts. The bundle is not
-signed: macOS asks once, in System Settings > Privacy & Security > Open Anyway.
+data: the player's own ROM is asked for when it starts. No certificate of Apple's
+signs it: macOS asks once, in System Settings > Privacy & Security > Open Anyway.
+Made on a Mac, it has a signature without a name, or macOS would call a downloaded
+one damaged and not ask.
 
 Its icon: ../tools/app_common.py.
 """
@@ -19,7 +21,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-from app_common import OUT, pictures, version  # noqa: E402
+from app_common import OUT, licences, pictures, version  # noqa: E402
 
 # macOS takes no ":" in a file's name; this is the letter that looks like it.
 APP = OUT / "Re\uA789coded.app"
@@ -49,6 +51,13 @@ def icon():
     png = pictures()
     return icns((kind, png(size)) for kind, size in ((b"ic11", 32), (b"ic12", 64), (b"ic07", 128), (b"ic08", 256),
                                                      (b"ic09", 512), (b"ic10", 1024)))
+
+
+def seal():
+    for command in (["codesign", "--force", "--sign", "-", str(APP)], ["codesign", "--verify", "--strict", str(APP)]):
+        r = subprocess.run(command, capture_output=True, text=True)
+        if r.returncode:
+            raise SystemExit(r.stderr[-3000:])
 
 
 def disk_image(packed):
@@ -104,6 +113,11 @@ def main():
         "CFBundleDocumentTypes": [{"CFBundleTypeName": "Nintendo DS ROM", "CFBundleTypeExtensions": ["nds"],
                                    "CFBundleTypeRole": "Viewer", "LSHandlerRank": "Alternate"}]}))
     (APP / "Contents/PkgInfo").write_text("APPL????")
+    (APP / "Contents/Resources/Licences").mkdir()
+    for name, text in licences():
+        (APP / "Contents/Resources/Licences" / name).write_bytes(text.encode())
+    if sys.platform == "darwin":
+        seal()
     packed = OUT / ("Recoded-mac.dmg" if sys.platform == "darwin" else "Recoded-mac.zip")
     (disk_image if packed.suffix == ".dmg" else archive)(packed)
     print("%s, %s (%.1f MB), %d processor(s)" % (APP, packed, packed.stat().st_size / 1e6, len(parts)))

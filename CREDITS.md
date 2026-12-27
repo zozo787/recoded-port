@@ -23,11 +23,18 @@ one, and shares code with
 - [WABT](https://github.com/WebAssembly/wabt): the runtime of its `wasm2c` is
   compiled into the programs. Apache License 2.0:
   [licenses/wabt-Apache-2.0.txt](licenses/wabt-Apache-2.0.txt).
+- [Zig](https://ziglang.org), which adds a few routines to the programs:
+  [licenses/zig-MIT.txt](licenses/zig-MIT.txt). To the Windows one, it also adds the
+  runtime of [mingw-w64](https://www.mingw-w64.org):
+  [licenses/mingw-w64.txt](licenses/mingw-w64.txt).
+
+Both packages hold all these licences: in the application's `Contents/Resources/Licences`
+on a Mac, in the folder `Licences` on Windows.
 
 ## To build
 
 [LLVM](https://llvm.org) (clang, lld), WABT, [Binaryen](https://github.com/WebAssembly/binaryen)
-and [Zig](https://ziglang.org).
+and Zig.
 
 ## The game
 

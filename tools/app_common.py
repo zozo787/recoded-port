@@ -1,4 +1,4 @@
-"""What the packages of the Mac and of Windows share: the version and the icon.
+"""What the packages of the Mac and of Windows share: the version, the icon, the licences.
 
 The icon is src/icon/, at each size the systems ask for. A picture of your own
 instead: build/icon.png, never in git (this needs Pillow).
@@ -14,6 +14,12 @@ OWN_ICON = ROOT / "build/icon.png"
 
 def version():
     return re.search(r'#define KH_VERSION "([\d.]+)"', (ROOT / "src/app.h").read_text(encoding="utf-8")).group(1)
+
+
+def licences():
+    """This port's and those of the code of others in the programs: name and text of each."""
+    files = [ROOT / "LICENSE", *sorted((ROOT / "licenses").glob("*.txt"))]
+    return [("Recoded-MIT.txt" if p.name == "LICENSE" else p.name, p.read_text(encoding="utf-8")) for p in files]
 
 
 def pictures_from(path):
