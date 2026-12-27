@@ -17,7 +17,8 @@ This makes `build/Recoded-mac.dmg`, with one application for both processors, or
 
 ## Play
 
-1. Open the `.dmg`, drag the application to Applications, and start it from there.
+1. Open the `.dmg`, drag the application to Applications, and start it from there
+   (from the `.zip`: extract it first).
    It is not signed: if it was built on another computer, macOS refuses it the first
    time. Go to System Settings > Privacy & Security and choose "Open Anyway".
 2. In the launcher, choose your own ROM of the European game, then Play.
@@ -30,4 +31,4 @@ what the program says is in `~/Library/Logs/Recoded.log`.
 | File | |
 |---|---|
 | `main_macos.c` | Windows, menus, keyboard, mouse, controllers and sound, as `../app.h` asks for them. On Linux it runs under GNUstep, to try it. |
-| `mac_app.py` | Puts the application and its zip together. |
+| `mac_app.py` | Puts the application together, and its `.dmg` or `.zip`. |
