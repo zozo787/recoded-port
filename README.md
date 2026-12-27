@@ -64,8 +64,16 @@ On macOS 13 or later (it should do the same there, but nobody has tried yet):
 brew install cmake ninja llvm@18 binaryen
 ```
 
-On Windows, install Ubuntu with
-[WSL](https://learn.microsoft.com/windows/wsl/install), and work in it.
+On Windows 10 or 11, in PowerShell (open a new window of it afterwards, so that it
+finds them; Visual Studio is not needed):
+
+```powershell
+winget install Git.Git
+winget install Kitware.CMake
+winget install Ninja-build.Ninja
+winget install Python.Python.3.13
+winget install LLVM.LLVM --version 18.1.8
+```
 
 **2. The sources,** with git (not GitHub's "Download ZIP", which lacks the link to
 the decompilation):
@@ -79,8 +87,7 @@ cd recoded-port
 
 With VS Code: open the folder of the repository, then Terminal > Run Build
 Task. This builds both; Terminal > Run Task has each alone. The extensions it
-proposes, CMake Tools and C/C++, give the same in the status bar. On Windows,
-open the folder from Ubuntu first, with the extension WSL.
+proposes, CMake Tools and C/C++, give the same in the status bar.
 
 In a terminal:
 
@@ -90,8 +97,8 @@ cmake --build --preset both     # or mac, or windows
 ```
 
 The first time, this downloads the decompilation and what else is missing (zig,
-and wabt 1.0.34 when the system has another), then compiles the whole game: it
-takes several minutes. How to start the result: [Mac](src/mac/README.md),
+wabt 1.0.34 when the system has another, and binaryen on Windows), then compiles
+the whole game: it takes several minutes. How to start the result: [Mac](src/mac/README.md),
 [Windows](src/windows/README.md).
 
 ## Where the game's code is

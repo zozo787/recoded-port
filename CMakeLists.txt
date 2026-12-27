@@ -13,9 +13,6 @@
 # for changes made in build/game.
 cmake_minimum_required(VERSION 3.20...3.28)
 
-if(CMAKE_HOST_WIN32)
-    message(FATAL_ERROR "On Windows, the build is made in Ubuntu, with WSL: see README.md")
-endif()
 if(NOT EXISTS "${CMAKE_SOURCE_DIR}/.git" AND NOT EXISTS "${CMAKE_SOURCE_DIR}/decomp/.git")
     message(FATAL_ERROR "This copy was not made with git, and cannot find the decompilation. Take it with:\n"
                         "  git clone https://github.com/zozo787/recoded-port")
@@ -28,9 +25,14 @@ if(NOT CMAKE_C_COMPILER AND NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED ENV{CC})
 endif()
 file(STRINGS src/app.h version REGEX "#define KH_VERSION")
 string(REGEX MATCH "[0-9.]+" version "${version}")
-project(Recoded VERSION ${version} LANGUAGES C)
+if(CMAKE_HOST_WIN32 AND NOT CMAKE_TOOLCHAIN_FILE) # zig compiles everything: Visual Studio is not needed
+    project(Recoded VERSION ${version} LANGUAGES NONE)
+else()
+    project(Recoded VERSION ${version} LANGUAGES C)
+endif()
 set(CMAKE_C_FLAGS_RELEASE "-O2")
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(PYTHON "${Python3_EXECUTABLE}" -X utf8) # Windows would read the files in another encoding
 
 set(BUILD "${CMAKE_SOURCE_DIR}/build")
 set(GAME "${BUILD}/native/c")
@@ -49,15 +51,19 @@ set(game_files ${game_sources} "${GAME}/game.h" "${GAME}/game-impl.h" "${GAME}/k
 
 option(RECODED_CONVERT "Convert the game when its sources change (off: build/native/c is ready)" ON)
 if(RECODED_CONVERT)
+    if(CMAKE_HOST_WIN32)
+        include(cmake/windows_tools.cmake)
+    endif()
     foreach(program clang wasm-ld llvm-objcopy wasm-opt)
         string(TOUPPER "RECODED_${program}" name)
         string(MAKE_C_IDENTIFIER "${name}" name)
         find_program(${name} ${program} DOC "The program ${program}"
-                     HINTS /usr/lib/llvm-18/bin
+                     HINTS "$ENV{ProgramFiles}/LLVM/bin" /usr/lib/llvm-18/bin
                            /opt/homebrew/opt/llvm@18/bin /usr/local/opt/llvm@18/bin)
         if(NOT ${name})
             message(FATAL_ERROR "${program} is needed. On Ubuntu:\n  sudo apt install clang lld llvm wabt binaryen python3-venv\n"
-                                "On a Mac:\n  brew install cmake ninja llvm@18 binaryen")
+                                "On a Mac:\n  brew install cmake ninja llvm@18 binaryen\n"
+                                "On Windows:\n  winget install LLVM.LLVM --version 18.1.8")
         endif()
         get_filename_component(folder "${${name}}" DIRECTORY)
         list(APPEND folders "--path=${folder}")
@@ -82,7 +88,8 @@ if(RECODED_CONVERT)
             URL_HASH SHA256=ec080d7e0f103c0a8e84f9c4f09340be77b89439b04c72b0f78f18991cd44359
             DOWNLOAD_NO_PROGRESS TRUE PREFIX "${BUILD}/cmake/wabt" INSTALL_DIR "${BUILD}/cmake/wabt/installed"
             CMAKE_ARGS -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=OFF -DBUILD_LIBWASM=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5
-                       "-DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>" -DCMAKE_INSTALL_BINDIR=bin)
+                       "-DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>" -DCMAKE_INSTALL_BINDIR=bin
+            ${wabt_compilers})
         set(wabt wabt)
         list(PREPEND folders "--path=${BUILD}/cmake/wabt/installed/bin") # ahead of the other one
     endif()
@@ -102,7 +109,7 @@ if(RECODED_CONVERT)
             list(APPEND port_files "${folder}/HEAD")
         endif()
     endif()
-    set(convert "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/wasm_build.py" ${folders})
+    set(convert ${PYTHON} "${CMAKE_SOURCE_DIR}/tools/wasm_build.py" ${folders})
     set(done "${BUILD}/native/converted")
     add_custom_command(OUTPUT "${done}" BYPRODUCTS ${game_files}
                        COMMAND ${convert} COMMAND "${CMAKE_COMMAND}" -E touch "${done}"
@@ -163,7 +170,7 @@ if(RECODED_SYSTEM)
         set(resources "${out}/recoded.res")
         file(GLOB icon CONFIGURE_DEPENDS src/icon/*.png build/icon.png)
         add_custom_command(OUTPUT "${resources}"
-                           COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/src/windows/windows_app.py"
+                           COMMAND ${PYTHON} "${CMAKE_SOURCE_DIR}/src/windows/windows_app.py"
                                    --resources "${resources}" --zig "${RECODED_ZIG}"
                            DEPENDS src/windows/windows_app.py src/windows/recoded.rc src/windows/recoded.manifest
                                    src/windows/pads.txt src/app.h tools/app_common.py ${icon} VERBATIM)
@@ -200,18 +207,25 @@ foreach(system macos-arm64 macos-x86_64 windows-x86_64)
 endforeach()
 add_dependencies(macos-x86_64 macos-arm64) # one after the other: each takes every processor
 
-add_custom_target(mac COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/src/mac/mac_app.py" VERBATIM)
+add_custom_target(mac COMMAND ${PYTHON} "${CMAKE_SOURCE_DIR}/src/mac/mac_app.py" VERBATIM)
 add_dependencies(mac macos-arm64 macos-x86_64)
-add_custom_target(windows COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/src/windows/windows_app.py" VERBATIM)
+add_custom_target(windows COMMAND ${PYTHON} "${CMAKE_SOURCE_DIR}/src/windows/windows_app.py" VERBATIM)
 add_dependencies(windows windows-x86_64)
 
 # ------------------------------------------------------------------- the test
 
-if(NOT MSVC)
-    enable_testing()
-    add_executable(controls_test tests/controls_test.c src/controls.c src/words.c)
+enable_testing()
+set(sources tests/controls_test.c src/controls.c src/words.c)
+if(CMAKE_HOST_WIN32)
+    set(test "${CMAKE_CURRENT_BINARY_DIR}/controls_test.exe")
+    add_custom_command(OUTPUT "${test}" COMMAND "${RECODED_ZIG}" cc -w -I src ${sources} -o "${test}"
+                       WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" DEPENDS ${sources} src/controls.h src/words.h VERBATIM)
+    add_custom_target(controls_test DEPENDS "${test}")
+else()
+    set(test controls_test)
+    add_executable(controls_test ${sources})
     target_include_directories(controls_test PRIVATE src)
     target_compile_options(controls_test PRIVATE -w)
-    add_test(NAME controls COMMAND controls_test "${CMAKE_CURRENT_BINARY_DIR}/controls_test.txt")
-    add_test(NAME words COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/words_test.py")
 endif()
+add_test(NAME controls COMMAND "${test}" "${CMAKE_CURRENT_BINARY_DIR}/controls_test.txt")
+add_test(NAME words COMMAND ${PYTHON} "${CMAKE_CURRENT_SOURCE_DIR}/tests/words_test.py")

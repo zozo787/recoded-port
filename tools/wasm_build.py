@@ -472,7 +472,7 @@ def adapters(program, info, defs):
             if have == want and not (differs and tuple(d[4]) != by_copy):
                 continue
             if have == want:
-                same_shape.append("%s in %s" % (s.name, path.rsplit("/", 1)[-1]))
+                same_shape.append("%s in %s" % (s.name, Path(path).name))
             if i not in o.calls:
                 o.set_signature(s, want)
                 continue
@@ -877,7 +877,7 @@ def check_layout(text):
 
 
 MAP_LINE = re.compile(r"^ *([0-9a-f]+) +[0-9a-f]+ +([0-9a-f]+) ( *)(\S.*)$")
-MAP_CHUNK = re.compile(r"^.*/(\d+)\.o:\((.*)\)$")
+MAP_CHUNK = re.compile(r"^.*[/\\](\d+)\.o:\((.*)\)$")
 
 
 def overlay_reset_table(objects, symbols):
@@ -920,6 +920,8 @@ def overlay_reset_table(objects, symbols):
                 merged.append([a, n])
         table += [(module, kind, a, n) for a, n in merged]
     saved = sum(e[3] for e in table if not e[1])
+    if not table:
+        raise SystemExit("no overlay found in game.map")
     if len(table) > hb.OVERLAY_RESET_ENTRIES or saved > hb.OVERLAY_RESET_SAVED:
         raise SystemExit("overlay reset table full: %d entries, %d bytes" % (len(table), saved))
     print("[native] overlay reset table: %d entries, %d bytes of initial data" % (len(table), saved))
@@ -981,6 +983,7 @@ def main():
     ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 4)
     ap.add_argument("--path", action="append", default=[], help="a folder to look for the compilers in first")
     args = ap.parse_args()
+    os.environ["PYTHONUTF8"] = "1"  # for the scripts this one starts
     os.environ["PATH"] = os.pathsep.join([*args.path, os.environ.get("PATH", "")])
     prepare.prepare()
     build_module(args)

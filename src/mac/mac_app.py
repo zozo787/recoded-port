@@ -79,7 +79,7 @@ def main():
             if p.is_file():
                 entry = zipfile.ZipInfo(str(p.relative_to(OUT)), (2026, 1, 1, 0, 0, 0))
                 entry.create_system = 3  # Unix: keeps the program's permissions
-                entry.external_attr = (0o100000 | p.stat().st_mode & 0o777) << 16
+                entry.external_attr = (0o100755 if p == program else 0o100644) << 16  # Windows does not keep them
                 entry.compress_type = zipfile.ZIP_DEFLATED
                 z.writestr(entry, p.read_bytes())
     print("%s, %s (%.1f MB), %d processor(s)" % (APP, packed, packed.stat().st_size / 1e6, len(parts)))

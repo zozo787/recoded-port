@@ -1,6 +1,6 @@
 # Builds both applications from a fresh copy, without a ROM: the Mac's on a Mac,
-# the one for Windows on Ubuntu, as with WSL (README.md). It only tells whether
-# they build: they hold the game's compiled code, so they are not kept.
+# the one for Windows on Windows. It only tells whether they build: they hold the
+# game's compiled code, so they are not kept.
 name: Build
 
 on:
@@ -23,6 +23,9 @@ jobs:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
@@ -32,13 +35,13 @@ jobs:
             machine: macos-15
             install: brew install ninja llvm@18 binaryen
             program: build/Recoded-mac.zip Contents/MacOS/Recoded
+            headless: build/native/macos-arm64/kh_eu_headless
           - name: Windows
             preset: windows
-            machine: ubuntu-24.04
-            install: >-
-              sudo apt-get update &&
-              sudo apt-get install -y --no-install-recommends cmake ninja-build clang lld llvm wabt binaryen
+            machine: windows-2025
+            install: choco install llvm --version 18.1.8 --allow-downgrade -y --no-progress
             program: build/Recoded-windows.zip Recoded.exe
+            headless: build/native/windows-x86_64/kh_eu_headless.exe
     steps:
       - uses: actions/checkout@v7
         with:
@@ -62,5 +65,4 @@ jobs:
           set -- ${{ matrix.program }}
           unzip -l "$1" | grep "$2\$"
       - name: Start the program, which asks for a ROM
-        if: matrix.preset == 'mac'
-        run: build/native/macos-arm64/kh_eu_headless 2>&1 | tee /dev/stderr | grep BK9P
+        run: (${{ matrix.headless }} 2>&1 || true) | tee /dev/stderr | grep BK9P

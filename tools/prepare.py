@@ -95,7 +95,7 @@ def prepare(reset=False):
         count += 1
     patches = sorted(PATCHES.glob("*.patch"))
     for patch in patches:
-        r = git("apply", "--whitespace=nowarn", str(patch), cwd=new, text=True)
+        r = git("-c", "core.autocrlf=false", "apply", "--whitespace=nowarn", str(patch), cwd=new, text=True)
         if r.returncode:
             raise SystemExit("prepare.py: %s does not apply:\n%s" % (patch.name, r.stderr[-3000:]))
     shutil.rmtree(GAME, ignore_errors=True)
@@ -122,7 +122,7 @@ def save(name):
             to = base / side / rel
             to.parent.mkdir(parents=True, exist_ok=True)
             to.write_bytes(data)
-        r = git("diff", "--no-index", "--no-prefix", "-U1", "--no-color", "a/%s" % rel, "b/%s" % rel, cwd=base)
+        r = git("-c", "core.autocrlf=false", "diff", "--no-index", "--no-prefix", "-U1", "--no-color", "a/%s" % rel, "b/%s" % rel, cwd=base)
         text = re.sub(rb"(?m)^index .*\n", b"", r.stdout, count=1)
         parts.setdefault(owner.get(rel.as_posix(), PATCHES / (name + ".patch")), []).append(text)
     for patch, texts in parts.items():
