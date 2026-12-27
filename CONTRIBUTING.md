@@ -60,6 +60,9 @@ copied, and the small corrections of `patches/` applied to the copy.
 4. Say in the pull request what changes for the player, on which system you tried
    it, and what you could not try.
 
+By contributing, you agree that your code is under the [MIT licence](LICENSE), as
+the rest.
+
 ## To prepare a release
 
 For those who can write to the repository:
@@ -69,6 +72,3 @@ For those who can write to the repository:
 2. On GitHub, Actions > Release > Run workflow. It builds and tests both applications
    and puts them in a draft, which only you see.
 3. Try both, then publish the draft.
-
-By contributing, you agree that your code is under the [MIT licence](LICENSE), as
-the rest.
