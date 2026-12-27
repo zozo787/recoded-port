@@ -1,7 +1,7 @@
 # Prepares a release, only when asked: Actions > Release > Run workflow. Both
 # applications are built and tested, each on its own system, and put in a draft
-# that only those who can write to the repository see. Nothing is public before the draft is
-# published by hand.
+# that only those who can write to the repository see. Nothing is public before the
+# draft is published by hand.
 #
 # The version is KH_VERSION (src/app.h), the text comes from CHANGELOG.md. Run
 # again before the draft is published, it replaces what the draft has.
@@ -26,7 +26,7 @@ jobs:
   draft:
     name: Draft
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-15
+    runs-on: windows-2025 # GitHub is sometimes short of Macs: only the .dmg waits for one
     timeout-minutes: 10
     permissions:
       contents: write
