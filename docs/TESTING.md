@@ -29,6 +29,7 @@ save is written next to the ROM: name another with `KH_SAVE`.
 | `KH_SHOT_FROM` | The first frame `KH_SHOT_EVERY` counts from. |
 | `KH_MEM_DUMP` | `1`: with each screenshot, the main memory too, to compare two builds. |
 | `KH_EXIT_FRAME` | End the run after frame n. |
+| `KH_GPU` | `0`: the graphics chip is never asked. `1`: it is, at once, also without a window. `warp`: on Windows, Microsoft's software one. |
 | `KH_FAST` | `1`: a halt skips ahead to the next display event, timer interrupt or sound alarm instead of sleeping. `2`: the same without reading the host clock at all, so that two runs with the same input are identical (tests). |
 | `KH_AUDIO_WAV` | Write the sound to this file: WAV, 16-bit stereo, 32768 Hz. |
 | `KH_AUDIO_CMD` | Pipe the same samples (raw, 16-bit little-endian stereo, 32768 Hz) to this command, for example `aplay -q -f S16_LE -c 2 -r 32768` or `pacat --format=s16le --channels=2 --rate=32768`. |
@@ -95,6 +96,7 @@ They need no ROM. Every build runs them first, and stops when one fails;
 | `controls_test.c` | The keys, the mouse's and the controllers' buttons, and the file that keeps the choices. |
 | `picture_test.c` | Where the two screens go in every arrangement of the options and several shapes of window, how they are drawn, and the files of the options and of the sound, damaged ones too. |
 | `raster_test.c` | The 3D renderer: simple frames whose picture is known, then random ones, which must be the same drawn 8 pixels at a time by several threads and pixel by pixel. |
+| `gpu_test.c` | The same frames as `raster_test.c`, drawn by this computer's graphics chip and by the processor. On Windows, by Microsoft's software one (`KH_GPU=warp`). Not tested on Linux, where `raster_test.c` runs the chip's program as C. |
 | `between_test.c` | The pictures drawn between two of the game's at 60 FPS: the camera is where the game would have put it, however fast it turns. |
 | `console_test.c` | Decompression, checksums, division, roots, sorting and copies, against known results. |
 | `pads_test.c` | Every controller of `pads.txt`, the guess for the others, Sony's and Nintendo's reports. |

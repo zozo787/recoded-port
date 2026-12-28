@@ -813,7 +813,7 @@ static void state_of_things(char *text, size_t size)
 
 void sys_state(void)
 {
-    char text[900];
+    char text[1200];
     state_of_things(text, sizeof text);
     fprintf(stderr, "kh_eu: %s\n", text);
     sys_ask(say("Diagnosis"), text, "OK", 0);
@@ -1451,6 +1451,7 @@ void sys_words(void)
     entry(menu, DO_FINE, "");
     entry(menu, DO_CRISP, "");
     entry(menu, DO_SMOOTH, "");
+    entry(menu, DO_CHIP, "");
     line(menu);
     entry(menu, DO_WIDE, "e");
     entry(menu, DO_LOWER, "");

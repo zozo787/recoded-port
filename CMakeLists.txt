@@ -103,7 +103,7 @@ if(RECODED_CONVERT)
 
     file(GLOB port_files CONFIGURE_DEPENDS src/*.c src/*.h patches/*.patch tools/*.py)
     list(FILTER port_files EXCLUDE REGEX
-         "src/(app|controls|front|main_headless|picture|raster_native|runtime_native|update|words)\\.[ch]$")
+         "src/(app|controls|front|gpu|main_headless|picture|raster_gpu|raster_native|raster_shader|runtime_native|update|words)\\.[ch]$")
     if(EXISTS "${CMAKE_SOURCE_DIR}/decomp/.git") # the version of the decompilation
         execute_process(COMMAND git -C "${CMAKE_SOURCE_DIR}/decomp" rev-parse --absolute-git-dir
                         OUTPUT_VARIABLE folder OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
@@ -134,8 +134,10 @@ if(RECODED_SYSTEM)
     set(shared_sources ${game_sources} "${WABT}/wasm-rt-impl.c" src/runtime_native.c src/front.c src/raster_native.c
                        src/controls.c src/words.c src/picture.c src/files.c src/saved_game.c)
     set(main src/mac/main_macos.c src/mac/update_macos.c) # Linux too: it runs there under GNUstep, to try it
-    if(RECODED_SYSTEM MATCHES "^windows")
-        list(APPEND shared_sources src/windows/pads_windows.c src/windows/pad_reports.c)
+    if(NOT RECODED_SYSTEM MATCHES "^windows")
+        list(APPEND shared_sources src/mac/gpu_metal.c)
+    else()
+        list(APPEND shared_sources src/windows/pads_windows.c src/windows/pad_reports.c src/windows/gpu_direct3d.c)
         set(main src/windows/main_windows.c src/windows/update_windows.c)
     endif()
 
@@ -219,7 +221,7 @@ add_dependencies(windows windows-x86_64)
 # one fails; they are run again only when something of theirs has changed.
 
 enable_testing()
-file(GLOB test_files CONFIGURE_DEPENDS src/*.c src/*.h src/mac/update* src/windows/pad* src/windows/update* tests/* tools/gx_alone.h)
+file(GLOB test_files CONFIGURE_DEPENDS src/*.c src/*.h src/mac/update* src/mac/gpu* src/windows/gpu* src/windows/pad* src/windows/update* tests/* tools/gx_alone.h)
 set(test_programs)
 set(exe "")
 if(CMAKE_HOST_WIN32)
@@ -250,6 +252,12 @@ set(notes "${CMAKE_CURRENT_BINARY_DIR}/tests")
 add_part(controls "" "${src}/controls.c" "${src}/words.c" ARGS "${notes}/controls.txt")
 add_part(picture "" "${src}/controls.c" "${src}/words.c" ARGS "${notes}/picture.txt")
 add_part(raster "")
+if(CMAKE_HOST_WIN32)
+    add_part(gpu "" "${src}/windows/gpu_direct3d.c")
+    set_tests_properties(gpu PROPERTIES ENVIRONMENT KH_GPU=warp) # every Windows has it
+else()
+    add_part(gpu "" "${src}/mac/gpu_metal.c") # not tested on Linux
+endif()
 add_part(between -DKH_HOST=1)
 add_part(console -fno-builtin)
 add_part(pads "" "${src}/controls.c" "${src}/words.c" ARGS "${src}/windows/pads.txt")

@@ -14,5 +14,6 @@ int main(int argc, char **argv)
 {
     if (getenv("KH_WINDOW"))
         front_start();
+    raster_use_chip(getenv("KH_GPU") != 0); /* else every computer gives the same picture */
     return khn_run(argc, argv);
 }

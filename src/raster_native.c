@@ -7,6 +7,9 @@
  * The other threads ask for little urgency: a Mac then gives them its frugal
  * cores, which do the same work for a fraction of the heat. When two pictures
  * running take long, they ask for as much as the game, until it is calm again.
+ *
+ * Drawn larger than the DS does, a frame goes to the graphics chip instead, if
+ * there is one that can (raster_gpu.h): the same picture, for less.
  */
 #include "runtime_native.h"
 
@@ -29,6 +32,7 @@ static unsigned char *memory;
 #define KH_AT(a) ((void *)(memory + (a)))
 #define KH_RASTER_NATIVE
 #include "raster.c"
+#include "raster_gpu.h"
 
 #define GROUPS 24 /* of 8 DS lines */
 #define MOST 5    /* threads: the game's and four more, as many as a Mac has frugal cores */
@@ -129,17 +133,103 @@ static void start_helpers(void)
     }
 }
 
-void raster_draw(unsigned char *ram, unsigned at)
+/* The chip: whether it is wanted, and what is known of it. */
+static _Atomic int chip_wanted;
+enum { CHIP_UNKNOWN, CHIP_OPENING, CHIP_READY, CHIP_NONE };
+static _Atomic int chip;
+static char chip_name[200];
+
+void raster_use_chip(int on)
 {
-    static int started;
-    memory = ram;
-    if (!started) {
-        started = 1;
-        start_helpers();
+    chip_wanted = on;
+}
+
+const char *raster_chip(void)
+{
+    return chip_name;
+}
+
+/* Its program is made for it when it is first needed, which takes a moment: the
+   processor draws until then. */
+static void *open_chip(void *unused)
+{
+    int ready = gpu_open(chip_name, sizeof chip_name);
+    fprintf(stderr, "kh_eu: 3D drawn by %s%s\n", ready ? "" : "the processor: ", chip_name);
+    chip = ready ? CHIP_READY : CHIP_NONE;
+    return 0;
+}
+
+/* An old chip may be slower than the processor. Told what each frame took and
+   who drew it, says who is to draw the next one: 1 the chip. When it takes long
+   for a while, the processor tries as many, and the quicker of the two stays. */
+static int choose_drawer(int by_chip, double took)
+{
+    enum { TRIAL = 90 };
+    static double chip_time, own_time;
+    static int chip_count, own_count, long_for, chosen = 1, settled;
+    if (settled)
+        return chosen;
+    if (by_chip) {
+        chip_time = chip_time * chip_count + took;
+        chip_time /= ++chip_count;
+        if (chip_count < TRIAL)
+            return 1;
+        chip_count = TRIAL - 1; /* from here on, a mean of the last ones */
+        long_for = chip_time > 0.011 ? long_for + 1 : 0;
+        return chosen = long_for < 2 * TRIAL;
     }
-    struct timespec from, to;
-    clock_gettime(CLOCK_MONOTONIC, &from);
-    kh_raster_begin((const Raster *)(ram + at));
+    own_time += took;
+    if (++own_count < TRIAL)
+        return 0;
+    settled = 1;
+    chosen = chip_time < own_time / TRIAL;
+    size_t end = strlen(chip_name);
+    snprintf(chip_name + end, sizeof chip_name - end, ", %.1f ms; the processor, %.1f ms", chip_time * 1000, own_time / TRIAL * 1000);
+    fprintf(stderr, "kh_eu: %s\n", chip_name);
+    return chosen;
+}
+
+/* 1 when the chip has drawn the frame begun. */
+static int draw_on_chip(void)
+{
+    static int before;
+    GpuFrame g;
+    if (frame.scale == 1 || !chip_wanted || chip == CHIP_NONE)
+        return 0;
+    if (chip == CHIP_UNKNOWN) {
+        pthread_t thread;
+        const char *asked = getenv("KH_GPU"); /* for tests */
+        chip = CHIP_OPENING;
+        if (asked && *asked == '0')
+            chip = CHIP_NONE;
+        else if (asked)
+            open_chip(0);
+        else if (pthread_create(&thread, 0, open_chip, 0))
+            chip = CHIP_NONE;
+        else
+            pthread_detach(thread);
+    }
+    if (chip != CHIP_READY)
+        return 0;
+    if (!gpu_prepare(&g)) { /* never seen: too many shapes or textures */
+        if (!before++)
+            fprintf(stderr, "kh_eu: a frame is too much for the graphics chip\n");
+        return 0;
+    }
+    const unsigned *picture = gpu_draw(&g);
+    if (!picture) {
+        chip = CHIP_NONE;
+        snprintf(chip_name, sizeof chip_name, "it has failed");
+        fprintf(stderr, "kh_eu: the graphics chip has failed: the processor draws\n");
+        return 0;
+    }
+    gpu_take(picture);
+    return 1;
+}
+
+/* The frame begun, by this thread and the helpers. */
+static void draw_here(void)
+{
     drawn_groups = 0;
     next_group = 0; /* from here on, whoever is free may begin, even one late from the last frame */
     if (helpers) {
@@ -154,7 +244,28 @@ void raster_draw(unsigned char *ram, unsigned at)
         while (drawn_groups < GROUPS)
             pthread_cond_wait(&done, &lock);
         pthread_mutex_unlock(&lock);
-        clock_gettime(CLOCK_MONOTONIC, &to);
-        hurried = pace(hurried, (double)(to.tv_sec - from.tv_sec) + (double)(to.tv_nsec - from.tv_nsec) / 1e9);
     }
+}
+
+void raster_draw(unsigned char *ram, unsigned at)
+{
+    static int started;
+    memory = ram;
+    if (!started) {
+        started = 1;
+        start_helpers();
+    }
+    struct timespec from, to;
+    clock_gettime(CLOCK_MONOTONIC, &from);
+    static int chip_better = 1;
+    kh_raster_begin((const Raster *)(ram + at));
+    int by_chip = chip_better && draw_on_chip();
+    if (!by_chip)
+        draw_here();
+    clock_gettime(CLOCK_MONOTONIC, &to);
+    double took = (double)(to.tv_sec - from.tv_sec) + (double)(to.tv_nsec - from.tv_nsec) / 1e9;
+    if (!by_chip && helpers)
+        hurried = pace(hurried, took);
+    if (chip == CHIP_READY && chip_wanted && frame.scale > 1 && by_chip == chip_better && !getenv("KH_GPU"))
+        chip_better = choose_drawer(by_chip, took);
 }

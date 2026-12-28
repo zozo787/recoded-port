@@ -1,0 +1,33 @@
+/* A 3D frame given to the graphics chip (raster_gpu.h), by Metal on a Mac and
+   Direct3D 11 on Windows. */
+#ifndef KH_GPU_H
+#define KH_GPU_H
+
+#define GPU_MEMORY (0x80000 + 0x20000) /* the console's textures, then its palettes */
+#define GPU_TEXELS (3u << 20)
+#define GPU_PARAMS 48
+/* The most there is of each list, in numbers of 32 bits. */
+#define GPU_HEADS (2048 * 12)
+#define GPU_POINTS (2048 * 10 * 12)
+#define GPU_TILES (1 << 18)
+
+typedef struct {
+    unsigned at, param, palbase, width, height;
+} GpuTexture;
+
+typedef struct {
+    unsigned params[GPU_PARAMS];
+    const unsigned *heads, *points, *tiles;
+    unsigned head_count, point_count, tile_count; /* numbers of 32 bits */
+    const unsigned char *memory;                  /* when there are textures to make */
+    const GpuTexture *textures;
+    int texture_count, width, height;
+} GpuFrame;
+
+/* 1 when there is a chip that can; what says which one, or why not. */
+int gpu_open(char *what, unsigned size);
+/* The frame's pixels, colour and opacity << 24, until the next one; 0 if the
+   chip has failed: it is not asked again. */
+const unsigned *gpu_draw(const GpuFrame *frame);
+
+#endif

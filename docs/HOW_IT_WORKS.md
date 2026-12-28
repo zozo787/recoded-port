@@ -54,6 +54,8 @@ opens the system's frameworks when it starts.
 | `platform_wasm.c` | The platform layer, inside the module. |
 | `runtime_native.c`, `runtime_native.h`, `hooks.h` | Memory, files, clocks, thread stacks (fibers on Windows), the I/O page. |
 | `raster_native.c` | The renderer of the shell (`src/raster.c`), compiled for the machine and shared between several threads (`KH_3D_THREADS` sets how many). On a Mac they ask for its frugal cores; as soon as two pictures running take long, for the quick ones, until it is calm again. `KH_3D_SLOW=1` draws each pixel by itself, to compare. |
+| `raster_shader.h`, `raster_gpu.h`, `gpu.h` | The same renderer for the graphics chip, at × 2 and × 4: one text that Metal, Direct3D 11 and C read, run for each pixel over the polygons that touch its tile, in their order; and what the processor prepares for it. Same rules, same picture, but for a pixel here and there where a division is rounded otherwise. The processor draws at the DS's size, while the chip gets ready, without a chip that can, and when it is the quicker of the two. |
+| `mac/gpu_metal.c`, `windows/gpu_direct3d.c` | That chip, by Metal or Direct3D 11. |
 | `front.c` | Pictures, keys and sound between the game's thread and the window's; how many pictures a second were really shown, for "Show the FPS". |
 | `main_headless.c` | No window: scripts and screenshots, as the 32-bit build. `KH_WINDOW=1` adds the work a window asks for, to time it. |
 | `controls.c` | Which key of the keyboard, of the mouse and of a controller is which of the console's; the file that keeps the choice. |
@@ -98,9 +100,9 @@ the keyboard and mouse do. Each stick of a controller is the directions, a
 pointer on the lower screen, which a button of choice presses, or four more
 buttons; the four ways of its cross are buttons too. The Sound menu turns the
 sound off and sets its volume (`sound.txt`). `3d.txt` keeps the choices of the
-View menu, thirteen numbers: 3D resolution, 24-bit colours, texture and text smoothing, 60 FPS, upper
+View menu, fourteen numbers: 3D resolution, 24-bit colours, texture and text smoothing, 60 FPS, upper
 screen in 16:9, lower screen in a corner, hidden, in 16:9, flat pictures
-stretched, side by side, size of the window, full screen, FPS shown. The language, chosen
+stretched, side by side, size of the window, full screen, FPS shown, 3D by the graphics chip. The language, chosen
 in the launcher (`language.txt`), is the system's at first; it is both the
 application's and the game's, which reads it when it starts. When the launcher opens, a
 thread asks GitHub for the last published release (a draft is not seen). A newer one is

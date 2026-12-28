@@ -170,6 +170,7 @@ typedef struct {
     int across;   /* w = 1 << across */
     kh_u32 *texels;
     kh_u16 *cuts;
+    int made, made_crisp; /* by the graphics chip, for itself (raster_gpu.h) */
 } Sheet;
 
 static Sheet sheets[SHEETS];
@@ -233,8 +234,10 @@ static const Sheet *find_sheet(kh_u32 param, kh_u32 palbase)
         if (t->param == param && t->palbase == palbase) {
             if (t->frame != frame_number) {
                 Word sum = sum_of(t);
-                if (sum != t->sum)
+                if (sum != t->sum) {
                     kh_memset(t->texels, 0, (kh_u32)(t->w * t->h) * sizeof t->texels[0]);
+                    t->made = 0;
+                }
                 t->sum = sum;
                 t->frame = frame_number;
             }

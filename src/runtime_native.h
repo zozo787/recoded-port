@@ -13,7 +13,10 @@ int khn_put_in_place(const char *from, const char *to); /* a file takes the othe
 void khn_setenv(const char *name, const char *value); /* what the game reads with kh_getenv */
 void khn_finish(int code);          /* the front end's last word before the program ends (main_*.c) */
 
-void raster_draw(unsigned char *ram, unsigned frame); /* raster_native.c: a 3D frame (raster.h) */
+/* raster_native.c */
+void raster_draw(unsigned char *ram, unsigned frame); /* a 3D frame (raster.h) */
+void raster_use_chip(int on); /* whether the graphics chip may draw the frames larger than the DS's; not at first */
+const char *raster_chip(void); /* its name, or why it does not; "" before the first such frame */
 
 /* front.c: what passes between the game's thread and the window's. */
 enum { FRONT_PEN = 12 }; /* key bits 0-11: A B SELECT START RIGHT LEFT UP DOWN R L X Y */

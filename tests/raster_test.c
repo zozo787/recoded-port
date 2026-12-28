@@ -2,17 +2,23 @@
  * Tests of the 3D renderer (../src/raster.c, ../src/raster_native.c) with shapes
  * and textures made up here: what a few simple frames must look like, then many
  * random ones, which must come out the same drawn 8 pixels at a time by several
- * threads, by one, and pixel by pixel.
+ * threads, by one, and pixel by pixel; and the same again as the graphics chip
+ * draws them, its program being run here in C. In gpu_test.c, by a real chip.
  */
 #include "../src/raster_native.c"
 
 #include "check.h"
+
+#ifndef REAL_CHIP
+#include "chip_in_c.h"
+#endif
 
 enum { FRAME = 0x1000, ORDER = 0x2000, LIST = 0x4000, TEXTURES = 0x100000, PALETTES = 0x180000, ALPHA = 0x200000, COLOR = 0x400000,
        SIZE = 0x1000000 };
 static unsigned char *ram, *kept;
 static Raster *f;
 static Polygon *shapes;
+static double most_other; /* pixels in a thousand */
 
 static void begin(int scale, int wide, int fine, int crisp)
 {
@@ -55,7 +61,8 @@ static Polygon *box(float x0, float y0, float x1, float y1, float depth, int r, 
 static void draw(int slow)
 {
     memset(ram + ALPHA, 0x55, SIZE - ALPHA);
-    one_by_one = slow;
+    one_by_one = slow == 1;
+    chip_wanted = slow == 2;
     raster_draw(ram, FRAME);
 }
 
@@ -125,6 +132,21 @@ static void simple_frames(int scale, int wide, int fine, int slow)
     T(same);
 }
 
+/* The chip's picture, beside the processor's. A real one divides a little
+   differently: here and there a pixel is another. */
+static void by_chip(const unsigned char *colors, const unsigned char *alphas, int pixels)
+{
+    int other = 0, size = f->fine ? 4 : 2;
+    for (int i = 0; i < pixels; i++)
+        other += memcmp(colors + i * size, ram + COLOR + i * size, size) || alphas[i] != ram[ALPHA + i];
+    most_other = other * 1000.0 / pixels > most_other ? other * 1000.0 / pixels : most_other;
+#ifdef REAL_CHIP
+    T(other < pixels / 100);
+#else
+    T(other < 10); /* a side is not looked at in the same order */
+#endif
+}
+
 static void random_frame(void)
 {
     static const int scales[] = {1, 2, 4};
@@ -173,6 +195,16 @@ static void random_frame(void)
     kh_raster_begin(f);
     kh_raster_lines(0, height);
     T(!memcmp(colors, ram + COLOR, bytes) && !memcmp(alphas, ram + ALPHA, pixels));
+    if (scale > 1) { /* and by the graphics chip */
+        draw(2);
+#ifdef REAL_CHIP
+        if (chip != CHIP_READY) {
+            printf("not tested: %s\n", raster_chip());
+            exit(0);
+        }
+#endif
+        by_chip(colors, alphas, pixels);
+    }
     int most = 0;
     for (int i = 0; i < pixels; i++)
         most = alphas[i] > most ? alphas[i] : most;
@@ -216,9 +248,34 @@ static void paces(void)
     T(!hurry);
 }
 
+/* The chip stays while it is quick; when it is not, the quicker of the two. */
+static void drawers(void)
+{
+    int by_chip = 1;
+    int tried = 0;
+    for (int i = 0; i < 5000 && by_chip; i++) /* a long one now and then is nothing */
+        by_chip = choose_drawer(1, i % 50 ? 0.003 : 0.05);
+    T(by_chip);
+    for (int i = 0; i < 1000; i++) {
+        by_chip = choose_drawer(by_chip, by_chip ? 0.03 : 0.012);
+        tried += !by_chip;
+    }
+    T(!by_chip && tried > 700);
+    T(strstr(chip_name, "the processor, 12.0 ms") != 0);
+}
+
 int main(void)
 {
+#ifdef REAL_CHIP
+    if (!getenv("KH_GPU"))
+        putenv("KH_GPU=1");
+#else
+    putenv("KH_GPU=1");
+#endif
     paces();
+#ifndef REAL_CHIP
+    drawers();
+#endif
     ram = calloc(1, SIZE), kept = malloc(SIZE);
     f = (Raster *)(ram + FRAME), shapes = (Polygon *)(ram + LIST);
     putenv("KH_3D_THREADS=4");
@@ -234,5 +291,6 @@ int main(void)
         ram[PALETTES + i] = (unsigned char)any(256);
     for (int i = 0; i < 150; i++)
         random_frame();
+    printf("the chip, %s: %.3f pixels in a thousand are others at most\n", raster_chip(), most_other);
     return result();
 }

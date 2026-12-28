@@ -142,6 +142,7 @@ static const char *const words[][LANGUAGES] = {
      "Superiore in 16:9: inferiore in un angolo", "Superior en 16:9: inferior en una esquina"},
     {"Upper in 16:9: Hide the Lower Screen", "Haut en 16:9 : cacher l'écran du bas", "Oben in 16:9: unteren ausblenden",
      "Superiore in 16:9: nascondi l'inferiore", "Superior en 16:9: ocultar la inferior"},
+    {"3D by the Graphics Chip", "3D par la puce graphique", "3D durch den Grafikchip", "3D dal chip grafico", "3D por el chip gráfico"},
     {"Show the FPS", "Afficher les FPS", "FPS anzeigen", "Mostra gli FPS", "Mostrar los FPS"},
     {"Full Screen", "Plein écran", "Vollbild", "Schermo intero", "Pantalla completa"},
     {"Sound On", "Son activé", "Ton an", "Suono attivo", "Sonido activado"},

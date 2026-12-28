@@ -16,7 +16,7 @@ extern Rect places[2]; /* the upper and the lower screen in the window, from its
 /* The choices: picture.c says what each one is. */
 extern int side_by_side, chosen_detail, fine_colors, crisp_lines, smooth_moves, wide_view, wide_lower, stretch_flat;
 extern int lower_in_corner, lower_hidden, full_view;
-extern int show_rate;
+extern int show_rate, chip_draws;
 extern long chosen_size;
 extern int pointer_time, pointer_down;
 

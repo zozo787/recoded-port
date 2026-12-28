@@ -496,6 +496,7 @@ static const struct {
     {DO_FINE, &fine_colors, "24-bit Colours"},
     {DO_CRISP, &crisp_lines, "Texture and Text Smoothing"},
     {DO_SMOOTH, &smooth_moves, "60 FPS"},
+    {DO_CHIP, &chip_draws, "3D by the Graphics Chip"},
     {DO_SIDE, &side_by_side, "Screens Side by Side"},
     {DO_WIDE, &wide_view, "Upper Screen in 16:9"},
     {DO_LOWER, &wide_lower, "Lower Screen in 16:9"},
@@ -505,7 +506,7 @@ static const struct {
     {DO_RATE, &show_rate, "Show the FPS"},
     {DO_FULL, &full_view, "Full Screen"},
     {DO_SOUND, &sound_on, "Sound On"}};
-enum { SWITCHES = sizeof switches / sizeof switches[0], PICTURE_SWITCHES = 10 };
+enum { SWITCHES = sizeof switches / sizeof switches[0], PICTURE_SWITCHES = 11, LEFT_SWITCHES = 4 };
 static const int details[3] = {1, 2, 4}, sizes[4] = {2, 3, 4, 6};
 
 static const struct {
@@ -544,7 +545,7 @@ int app_is_on(int command)
 static int matters(int command)
 {
     switch (command) {
-    case DO_FINE: case DO_CRISP: case DO_SMOOTH: return chosen_detail > 1;
+    case DO_FINE: case DO_CRISP: case DO_SMOOTH: case DO_CHIP: return chosen_detail > 1;
     case DO_SIDE: return !is_wide() || (!lower_in_corner && !lower_hidden);
     case DO_STRETCH: return is_wide() || wide_lower;
     case DO_CORNER: return is_wide() && !lower_hidden;
@@ -716,7 +717,8 @@ static void make_first_pages(int first)
         ui_add(size_menu, app_title(DO_SIZE + sizes[i]));
     ui_label(in, 345, 16, 300, 20, say("Screens"), STRONG);
     for (int i = 0; i < PICTURE_SWITCHES; i++)
-        switch_boxes[i] = ui_box(in, i < 3 ? 18 : 345, i < 3 ? 80 + i * 28 : 42 + (i - 3) * 28, i < 3 ? 310 : 320,
+        switch_boxes[i] = ui_box(in, i < LEFT_SWITCHES ? 18 : 345, i < LEFT_SWITCHES ? 76 + i * 26 : 42 + (i - LEFT_SWITCHES) * 28,
+                                 i < LEFT_SWITCHES ? 310 : 320,
                                  app_title(switches[i].command), switches[i].command);
     switch_boxes[PICTURE_SWITCHES] = ui_box(in, 18, 252, 310, app_title(DO_FULL), DO_FULL);
     ui_label(in, 345, 246, 320, 20, say("Greyed: no effect with the current choices."), PLAIN);
@@ -1123,8 +1125,8 @@ int app_say_state(char *text, size_t size)
     front_sound_state(sound, sizeof sound);
     snprintf(detail, sizeof detail, "%s%s%s%s", more && fine_colors ? " 24-bit" : "", more && crisp_lines ? " smoothing" : "",
              more && smooth_moves ? " 60fps" : "", is_wide() ? " wide" : "");
-    return snprintf(text, size, "3D x %d%s, %d pictures/s, processor %d%%\nrom: %s; save: %s\nsound: %s; volume %d%s\nlower screen %.0f,%.0f %.0fx%.0f\nkeys: %03x\n",
-                    chosen_detail, detail, front_rate(), front_load(), rom_is() == ROM_ORIGINAL ? "original" : rom_is() == ROM_OTHER ? "not like the original" : "not read whole",
+    return snprintf(text, size, "3D x %d%s, %d pictures/s, processor %d%%\ngraphics chip: %s\nrom: %s; save: %s\nsound: %s; volume %d%s\nlower screen %.0f,%.0f %.0fx%.0f\nkeys: %03x\n",
+                    chosen_detail, detail, front_rate(), front_load(), !chip_draws ? "not wanted" : *raster_chip() ? raster_chip() : "not asked yet", rom_is() == ROM_ORIGINAL ? "original" : rom_is() == ROM_OTHER ? "not like the original" : "not read whole",
                     khn_writing() ? "being written" : saves[own_save(save)], sound, sound_level, sound_on ? "" : " (off)", places[1].x, places[1].y,
                     places[1].w, places[1].h, held_now);
 }

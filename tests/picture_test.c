@@ -11,6 +11,8 @@
 static double volume;
 static int asked_scale;
 void front_set_scale(int scale) { asked_scale = scale; }
+static int asked_chip;
+void raster_use_chip(int on) { asked_chip = on; }
 void front_set_volume(double v) { volume = v; }
 void front_pen(int down, int x, int y) { (void)down, (void)x, (void)y; }
 static int shown;
@@ -157,25 +159,25 @@ static void drawing(const char *path)
 static void choices(const char *path)
 {
     int *const flags[] = {&fine_colors, &crisp_lines, &smooth_moves, &wide_view, &lower_in_corner, &lower_hidden, &wide_lower,
-                          &stretch_flat, &side_by_side, &full_view, &show_rate};
+                          &stretch_flat, &side_by_side, &full_view, &show_rate, &chip_draws};
     static const int details[] = {1, 2, 4};
     for (int n = 0; n < 300; n++) {
-        int kept[11], detail = chosen_detail = details[any(3)];
+        int kept[12], detail = chosen_detail = details[any(3)];
         long size = chosen_size = 2 + any(5);
-        for (int i = 0; i < 11; i++)
+        for (int i = 0; i < 12; i++)
             kept[i] = *flags[i] = any(2);
         write_detail(path);
         chosen_detail = 0, chosen_size = 0;
-        for (int i = 0; i < 11; i++)
+        for (int i = 0; i < 12; i++)
             *flags[i] = !kept[i];
         read_detail(path);
         int same = chosen_detail == detail && chosen_size == size;
-        for (int i = 0; i < 11; i++)
+        for (int i = 0; i < 12; i++)
             same &= *flags[i] == kept[i];
         T(same);
         set_detail();
         T((asked_scale & 15) == detail && !(asked_scale & FRONT_FINE) == !kept[0] && !(asked_scale & FRONT_CRISP) == !kept[1]
-          && !(asked_scale & FRONT_SMOOTH) == !kept[2] && !(asked_scale & FRONT_WIDE) == !kept[3]);
+          && asked_chip == chip_draws && !(asked_scale & FRONT_SMOOTH) == !kept[2] && !(asked_scale & FRONT_WIDE) == !kept[3]);
     }
     /* A file that is missing, empty, damaged or from an older version. */
     static const char *const texts[] = {0, "", "\n", "x y z", "\xff\xfe\x01", "9 9 9", "-1", "99999999999999 1", "3 1 1 1 1 1 1 1 1 1 77 1"};
@@ -185,12 +187,12 @@ static void choices(const char *path)
             write_text(path, texts[i]);
         read_detail(path);
         T(chosen_detail == 2 && chosen_size == 4);
-        for (int k = 0; k < 11; k++)
+        for (int k = 0; k < 12; k++)
             T(*flags[k] == 0 || *flags[k] == 1);
     }
     write_text(path, "4 0 1");
     read_detail(path);
-    T(chosen_detail == 4 && !fine_colors && crisp_lines && smooth_moves && !wide_view && lower_in_corner && stretch_flat && !full_view && !show_rate);
+    T(chosen_detail == 4 && !fine_colors && crisp_lines && smooth_moves && !wide_view && lower_in_corner && stretch_flat && !full_view && !show_rate && chip_draws);
     write_text(path, "2 1 1 1 0 1 0 0 1 0 4 1"); /* 0.33 had no FPS to show */
     read_detail(path);
     T(full_view && !show_rate);

@@ -2,6 +2,12 @@
 
 Each release takes its text from here: the part under its number. One line for each paragraph: GitHub would keep the line ends.
 
+## 0.35
+
+- The 3D at × 2 and × 4 is drawn by the graphics chip, with Metal on a Mac and Direct3D 11 on Windows: the same picture, and far less work for the processor. "3D by the Graphics Chip", under the View tab, turns it off; without a chip that can, the processor draws as before
+
+Known issues: those of 0.29. Keep a copy of your save.
+
 ## 0.34
 
 - With 60 FPS, blocks no longer jump into the picture for a moment when the camera turns fast
