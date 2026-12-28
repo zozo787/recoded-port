@@ -37,6 +37,7 @@ end. Expect bugs, and keep a copy of your save.
 - **Every key and button to choose**, with the mouse or a stick as the stylus
 - **Five languages**, for the game and the launcher: English, French, German, Italian, Spanish
 - **Sound, movies and saves** as on the DS; a save already made can be taken along
+- **Automatic updates**, from version 0.33: the launcher installs new versions by itself
 
 Each improvement is an option of its own. With the 3D Resolution on "Native (DS)", the
 picture is the DS's; colours, smoothing and 60 FPS come with × 2 and × 4.
@@ -116,6 +117,16 @@ Play: the port starts from a copy of it.
 In `~/Library/Application Support/Recoded` on a Mac, in `%APPDATA%\Recoded` on
 Windows. "Folder of the Save", in the File menu, opens it.
 
+### How do updates work? Does it use the Internet?
+
+From version 0.33, the launcher asks GitHub for the last release when it opens. If it is
+newer, the launcher downloads it, checks that it is the file GitHub announces, puts it in
+the place of the application and opens again. Your save and your settings stay. If this
+fails, nothing changes and a **Download…** button leads to the release.
+
+This is the only use of the Internet, and nothing about you or your game is sent. To turn
+it off, untick **Automatic Updates** under the View tab.
+
 ### The system refuses to open the application
 
 It is not signed, so the system asks the first time:
@@ -131,8 +142,8 @@ Linux can build both applications, but there is none for Linux itself.
 
 - Tag Mode (wireless) opens, but never finds another player.
 - The story was played to the end credits by automatic tests, which skip some rooms. They
-  also visited the side quests and optional floors of every world, but did not finish
-  them all.
+  also finished the 15 side quests, once given what each one asks for, and visited the
+  optional floors of every world without finishing them all.
 - Few Windows PCs and controllers have been tried so far.
 
 A full play-through with the side quests is still to come. If something goes wrong,

@@ -14,11 +14,13 @@
  *
  * Files: ~/Library/Application Support/Recoded has the save (recoded.sav), the
  * ROM's place (rom.txt), the choices about the picture (3d.txt), the sound
- * (sound.txt), the keys (keys.txt) and the device that plays (device.txt);
- * ~/Library/Logs/Recoded.log has what the game says.
+ * (sound.txt), the keys (keys.txt), the device that plays (device.txt) and whether
+ * new versions install themselves (updates.txt); ~/Library/Logs/Recoded.log has
+ * what the game says.
  */
 #include "app.h"
 #include "runtime_native.h"
+#include "update.h"
 
 #include <dlfcn.h>
 #include <fcntl.h>
@@ -169,6 +171,8 @@ int sys_language(void)
     return SEND0(unsigned long, wanted, "count") ? language_of(SEND0(const char *, SEND1(id, wanted, "objectAtIndex:", 0ul), "UTF8String")) : 0;
 }
 
+int sys_asking;
+
 int sys_ask(const char *title, const char *more, const char *yes, const char *no)
 {
     id alert = NEW("NSAlert");
@@ -177,7 +181,10 @@ int sys_ask(const char *title, const char *more, const char *yes, const char *no
     SEND1(id, alert, "addButtonWithTitle:", string(yes));
     if (no)
         SEND1(id, alert, "addButtonWithTitle:", string(no));
-    return SEND0(long, alert, "runModal") == 1000; /* the first button */
+    sys_asking++;
+    long pressed = SEND0(long, alert, "runModal");
+    sys_asking--;
+    return pressed == 1000; /* the first button */
 }
 
 /* --- Files ------------------------------------------------------------------ */
@@ -242,7 +249,10 @@ int sys_choose_file(char *path, size_t size, int what)
         SEND1(void, panel, "setAllowsMultipleSelection:", NO);
         SEND1(void, panel, "setMessage:", string(what == FILE_SAVE ? say("Choose the save to import (.sav)") : say("Choose your copy of the game (.nds)")));
     }
-    if (SEND0(long, panel, "runModal") != 1)
+    sys_asking++;
+    long pressed = SEND0(long, panel, "runModal");
+    sys_asking--;
+    if (pressed != 1)
         return 0;
     const char *chosen = SEND0(const char *, SEND0(id, SEND0(id, panel, "URL"), "path"), "UTF8String");
     return chosen && snprintf(path, size, "%s", chosen) < (int)size;
@@ -767,6 +777,31 @@ void sys_open_page(const char *address)
     SEND1(Bool, workspace(), "openURL:", SEND1(id, get_class("NSURL"), "URLWithString:", string(address)));
 }
 
+void sys_place(char *path, size_t size)
+{
+    id pool = autorelease_push ? autorelease_push() : 0; /* also from another thread */
+    const char *is = SEND0(const char *, SEND0(id, SEND0(id, get_class("NSBundle"), "mainBundle"), "bundlePath"), "UTF8String");
+    size_t n = is ? strlen(is) : 0;
+    snprintf(path, size, "%s", n > 4 && n < size && !strcmp(is + n - 4, ".app") ? is : "");
+    if (pool)
+        autorelease_pop(pool);
+    if (strstr(path, "/AppTranslocation/")) { /* asked once: macOS no longer knows when a new version is there */
+        static pthread_mutex_t asking = PTHREAD_MUTEX_INITIALIZER;
+        static char own[1000];
+        pthread_mutex_lock(&asking);
+        if (!*own) {
+            snprintf(own, sizeof own, "%s", path);
+            int found = update_own_place(own, sizeof own);
+            fprintf(stderr, "kh_eu: macOS runs a copy; the player's own: %s\n", found ? own : "unknown");
+            if (!found)
+                *own = 0;
+        }
+        if (*own)
+            snprintf(path, size, "%s", own);
+        pthread_mutex_unlock(&asking);
+    }
+}
+
 /* What to send when something is wrong. */
 static void state_of_things(char *text, size_t size)
 {
@@ -853,8 +888,9 @@ static void on_tick(id self, SEL name, id timer)
 
 void sys_start_again(int play)
 {
-    id path = SEND0(id, SEND0(id, get_class("NSBundle"), "mainBundle"), "bundlePath");
-    char *arguments[] = {"open", "-n", (char *)SEND0(const char *, path, "UTF8String"), play ? "--args" : 0, "--play", 0};
+    char path[1000];
+    sys_place(path, sizeof path);
+    char *arguments[] = {"open", "-n", path, play ? "--args" : 0, "--play", 0};
     const char *program = "/usr/bin/open";
     extern char **environ;
     pid_t child;

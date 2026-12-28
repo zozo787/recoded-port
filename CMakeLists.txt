@@ -103,7 +103,7 @@ if(RECODED_CONVERT)
 
     file(GLOB port_files CONFIGURE_DEPENDS src/*.c src/*.h patches/*.patch tools/*.py)
     list(FILTER port_files EXCLUDE REGEX
-         "src/(app|controls|front|main_headless|picture|raster_native|runtime_native|words)\\.[ch]$")
+         "src/(app|controls|front|main_headless|picture|raster_native|runtime_native|update|words)\\.[ch]$")
     if(EXISTS "${CMAKE_SOURCE_DIR}/decomp/.git") # the version of the decompilation
         execute_process(COMMAND git -C "${CMAKE_SOURCE_DIR}/decomp" rev-parse --absolute-git-dir
                         OUTPUT_VARIABLE folder OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
@@ -133,16 +133,16 @@ if(RECODED_SYSTEM)
     set(out "${BUILD}/native/${RECODED_SYSTEM}")
     set(shared_sources ${game_sources} "${WABT}/wasm-rt-impl.c" src/runtime_native.c src/front.c src/raster_native.c
                        src/controls.c src/words.c src/picture.c src/files.c src/saved_game.c)
-    set(main src/mac/main_macos.c) # Linux too: it runs there under GNUstep, to try it
+    set(main src/mac/main_macos.c src/mac/update_macos.c) # Linux too: it runs there under GNUstep, to try it
     if(RECODED_SYSTEM MATCHES "^windows")
         list(APPEND shared_sources src/windows/pads_windows.c src/windows/pad_reports.c)
-        set(main src/windows/main_windows.c)
+        set(main src/windows/main_windows.c src/windows/update_windows.c)
     endif()
 
     add_library(shared OBJECT ${shared_sources})
     add_dependencies(shared game)
     add_executable(kh_eu_headless src/main_headless.c $<TARGET_OBJECTS:shared>)
-    add_executable(Recoded ${main} src/app.c $<TARGET_OBJECTS:shared>)
+    add_executable(Recoded ${main} src/app.c src/update.c $<TARGET_OBJECTS:shared>)
     foreach(part shared kh_eu_headless Recoded)
         target_include_directories(${part} PRIVATE "${GAME}" src "${WABT}")
         target_compile_definitions(${part} PRIVATE WASM_RT_TRAP_HANDLER=khn_trap WASM_RT_USE_STACK_DEPTH_COUNT=0)
@@ -219,7 +219,7 @@ add_dependencies(windows windows-x86_64)
 # one fails; they are run again only when something of theirs has changed.
 
 enable_testing()
-file(GLOB test_files CONFIGURE_DEPENDS src/*.c src/*.h src/windows/pad* tests/*)
+file(GLOB test_files CONFIGURE_DEPENDS src/*.c src/*.h src/mac/update* src/windows/pad* src/windows/update* tests/*)
 set(test_programs)
 set(exe "")
 if(CMAKE_HOST_WIN32)
@@ -254,6 +254,12 @@ add_part(console -fno-builtin)
 add_part(pads "" "${src}/controls.c" "${src}/words.c" ARGS "${src}/windows/pads.txt")
 add_part(files "" "${src}/files.c" ARGS "${notes}/files")
 add_part(saved_game "" "${src}/saved_game.c" "${src}/files.c" "${src}/words.c" ARGS "${notes}/saved_game.nds")
+if(CMAKE_HOST_WIN32)
+    set(update_here "${src}/windows/update_windows.c" "${src}/files.c")
+else()
+    set(update_here "${src}/mac/update_macos.c")
+endif()
+add_part(update "" "${src}/update.c" ${update_here} ARGS "${notes}/update")
 add_test(NAME words COMMAND ${PYTHON} "${CMAKE_SOURCE_DIR}/tests/words_test.py")
 set_tests_properties(words PROPERTIES LABELS parts)
 

@@ -13,7 +13,7 @@
 
 #include <stddef.h>
 
-#define KH_VERSION "0.32"
+#define KH_VERSION "0.33"
 #define TITLE "Kingdom Hearts Re:coded"
 
 /* --- Commands: of the menus and of the settings' window ----------------------- */
@@ -24,7 +24,7 @@ enum {
     DO_DETAIL = 130, /* + 1, 2 or 4 */
     DO_SIZE = 140,   /* + the size in halves */
     /* the window's only; those with a value give it to app_do */
-    DO_PLAY = 150, DO_CLOSE, DO_IMPORT, DO_ORIGINAL, DO_PICK_DETAIL, DO_PICK_SIZE, DO_LANGUAGE, DO_LEVEL, DO_DEVICE, DO_ALONE, DO_DELIVERED,
+    DO_PLAY = 150, DO_CLOSE, DO_IMPORT, DO_ORIGINAL, DO_PICK_DETAIL, DO_PICK_SIZE, DO_LANGUAGE, DO_LEVEL, DO_UPDATES, DO_DEVICE, DO_ALONE, DO_DELIVERED,
     DO_STICK = 170, DO_MOUSE = 180,
     DO_CHOICE = 200 /* + the console's key, + 100 for a controller */
 };
@@ -104,8 +104,10 @@ void sys_start_again(int play); /* the program: straight to the game, or not */
 void sys_open_folder(void);
 void sys_state(void);
 void sys_open_page(const char *address); /* in the browser */
+void sys_place(char *path, size_t size); /* the application itself, which a new version takes the place of; "" when it has none */
 enum { FILE_ROM, FILE_SAVE, FILE_COPY }; /* the last one: where to write a copy of the save */
 int sys_choose_file(char *path, size_t size, int what);
+extern int sys_asking; /* one of these two waits for an answer */
 int sys_ask(const char *title, const char *more, const char *yes, const char *no); /* 1 for yes; no: 0 for a mere message */
 int sys_key_name(int code, char *out, size_t size); /* what its keyboard writes on a key */
 

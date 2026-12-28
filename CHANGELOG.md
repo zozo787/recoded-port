@@ -2,6 +2,12 @@
 
 Each release takes its text from here: the part under its number. One line for each paragraph: GitHub would keep the line ends.
 
+## 0.33
+
+- Automatic updates, on Mac and Windows: when it opens, the launcher asks GitHub for the last release, installs it if it is newer, and opens again. The save and the settings stay, and a box under the View tab turns it off
+
+Known issues: those of 0.29. Keep a copy of your save.
+
 ## 0.32
 
 - The figures in 3D that the game sets to one side are in their place: Sora in the main menu, the shopkeepers, and the enemies of the reports, of which only a piece was seen

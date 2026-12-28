@@ -6,6 +6,7 @@
 #include "files.h"
 #include "runtime_native.h"
 #include "saved_game.h"
+#include "update.h"
 
 #include <pthread.h>
 #include <stdatomic.h>
@@ -15,7 +16,7 @@
 
 int app_playing;
 char app_folder[700], app_save[800], app_log[800], app_rom[800];
-static char rom_note[800], detail_note[800], keys_note[800], device_note[800], sound_note[800], language_note[800]; /* the player's choices */
+static char rom_note[800], detail_note[800], keys_note[800], device_note[800], sound_note[800], language_note[800], update_note[800]; /* the player's choices */
 
 static int settings_made; /* the window */
 static void show_settings(void), choose_control(int command, int value), chosen(void);
@@ -28,7 +29,8 @@ void app_name_files(const char *folder, const char *between, const char *log)
         char *to;
         const char *name;
     } all[] = {{app_save, "recoded.sav"}, {rom_note, "rom.txt"}, {detail_note, "3d.txt"}, {keys_note, "keys.txt"},
-               {device_note, "device.txt"}, {sound_note, "sound.txt"}, {language_note, "language.txt"}};
+               {device_note, "device.txt"}, {sound_note, "sound.txt"}, {language_note, "language.txt"},
+               {update_note, "updates.txt"}};
     snprintf(app_folder, sizeof app_folder, "%s", folder);
     for (unsigned i = 0; i < sizeof all / sizeof all[0]; i++)
         snprintf(all[i].to, 800, "%s%s%s", folder, between, all[i].name);
@@ -354,6 +356,90 @@ static void choose_language(int which)
     app_open_settings(PAGE_PICTURE);
 }
 
+/* --- New versions --------------------------------------------------------------------- */
+
+/* The launcher asks GitHub for the last release, beside the rest, and puts it in the
+   place of this one; it opens again when nobody plays, else the next start is the new
+   one. A version is only put there once: if this one is still here after it, the
+   player is given the page. */
+static int updates_on = 1;
+static char put_version[16];
+enum { UPDATE_NONE, UPDATE_COMING, UPDATE_THERE, UPDATE_BY_HAND };
+static _Atomic int update_is;
+static int update_shown, update_seen; /* what the window says of it, and for how many ticks */
+static Update update;
+
+static int note_updates(void)
+{
+    FILE *f = khn_fopen(update_note, "wb");
+    int written = f && fprintf(f, "%s %s\n", updates_on ? "on" : "off", put_version) > 0;
+    return f && !fclose(f) && written;
+}
+
+static void read_updates(void)
+{
+    char word[8] = "";
+    FILE *f = khn_fopen(update_note, "rb");
+    if (f) {
+        fscanf(f, "%7s %15s", word, put_version);
+        fclose(f);
+    }
+    updates_on = strcmp(word, "off") != 0;
+    if (*put_version && !update_is_newer(put_version, KH_VERSION)) { /* it is there: an older one put back later may be replaced again */
+        *put_version = 0;
+        note_updates();
+    }
+}
+
+static void *look_for_update(void *unused)
+{
+    char path[800], place[1000];
+    static char news[400000];
+    size_t n = 0;
+    sys_place(place, sizeof place);
+    if (*place)
+        update_tidy(place);
+    snprintf(path, sizeof path, "%s/update%s", app_folder, strrchr(update_ending, '.'));
+    if (!updates_on || !update_fetch(UPDATE_NEWS, path, sizeof news - 1))
+        return 0;
+    FILE *f = khn_fopen(path, "rb");
+    if (f) {
+        n = fread(news, 1, sizeof news - 1, f);
+        fclose(f);
+    }
+    news[n] = 0;
+    khn_put_in_place(path, 0);
+    if (!update_read(news, update_ending, &update) || !update_is_newer(update.version, KH_VERSION))
+        return 0;
+    int again = !strcmp(update.version, put_version);
+    if (again)
+        fprintf(stderr, "kh_eu: version %s was put there already, but this is %s\n", update.version, KH_VERSION);
+    if (!*place || again || !update_can_put(place)) {
+        update_is = UPDATE_BY_HAND;
+        return 0;
+    }
+    update_is = UPDATE_COMING;
+    int put = 0;
+    if (update_fetch(update.address, path, update.size) && update_is_whole(path, &update)) {
+        put = update_put(path, place);
+        if (put)
+            strcpy(put_version, update.version);
+        note_updates();
+    }
+    khn_put_in_place(path, 0);
+    fprintf(stderr, "kh_eu: version %s: %s\n", update.version, put ? "installed" : "not installed");
+    update_is = put ? UPDATE_THERE : UPDATE_BY_HAND;
+    return 0;
+}
+
+static void start_looking(void)
+{
+    pthread_t thread;
+    static int started;
+    if (!started++ && !pthread_create(&thread, 0, look_for_update, 0))
+        pthread_detach(thread);
+}
+
 /* --- The choices ---------------------------------------------------------------------- */
 
 static int sound_unwritten;
@@ -368,6 +454,7 @@ static void note_sound(void)
 void app_read_choices(void)
 {
     read_language();
+    read_updates();
     controls_reset();
     controls_load(keys_note);
     read_device();
@@ -474,6 +561,8 @@ static void original_settings(void)
     read_sound("");
     sound_unwritten = 1;
     note_sound();
+    updates_on = 1;
+    note_updates();
     controls_reset();
     chosen();
     if (app_playing)
@@ -505,7 +594,7 @@ void app_do(int command, int value)
             import_save();
         return;
     case DO_EXPORT: export_save(); return;
-    case DO_LATEST: sys_open_page("https://github.com/zozo787/recoded-port/releases/latest"); return;
+    case DO_LATEST: sys_open_page(UPDATE_PAGE); return;
     case DO_STATE: sys_state(); return;
     case DO_ROM:
         if (choose_rom() && app_playing)
@@ -535,6 +624,11 @@ void app_do(int command, int value)
         }
         full_view = !full_view;
         break;
+    case DO_UPDATES:
+        updates_on = !updates_on;
+        note_updates();
+        show_settings();
+        return;
     case DO_SOUND: sound_on = !sound_on; sound_unwritten = 1; note_sound(); break;
     case DO_LOUDER: set_level((sound_on ? sound_level : 0) + 10); break;
     case DO_SOFTER: set_level((sound_on ? sound_level : 0) - 10); break;
@@ -587,6 +681,7 @@ void app_full_is(int yes)
 
 /* --- The settings' window: the game, the picture, the sound ------------------------------ */
 
+static Part update_line, update_button, updates_box;
 static Part rom_line, rom_state, rom_button, save_state, game_lines[2][3], play_button;
 static Part detail_menu, size_menu, language_menu, switch_boxes[SWITCHES], level_label, level_slider;
 
@@ -601,6 +696,8 @@ static void make_first_pages(int first)
     if (first) {
         ui_button(in, 14, 622, 130, 30, say("Quit"), DO_QUIT);
         play_button = ui_button(in, 524, 618, 162, 36, say("Play"), DO_PLAY);
+        update_line = ui_label(in, 160, 628, 350, 20, "", PLAIN);
+        update_button = ui_button(in, 390, 622, 120, 30, say("Download…"), DO_LATEST);
     } else {
         ui_label(in, 20, 628, 480, 20, say("The game goes on; a change is seen at once."), PLAIN);
         play_button = ui_button(in, 554, 622, 132, 30, say("Close"), DO_CLOSE);
@@ -628,6 +725,8 @@ static void make_first_pages(int first)
     for (int i = ENGLISH; i <= LANGUAGES; i++)
         ui_add(language_menu, language_names[i]);
     ui_label(in, 18, 360, 310, 20, first ? say("For the launcher and the game.") : say("To change it, the game starts again."), PLAIN);
+
+    updates_box = ui_box(in, 18, 396, 310, say("Automatic Updates"), DO_UPDATES);
 
     ui_label(in, 345, 300, 300, 20, say("Save"), STRONG);
     if (first)
@@ -676,6 +775,13 @@ static void show_first_pages(void)
                 ui_text(game_lines[game][i], is == SAVE_EMPTY ? "" : lines[i]);
         }
         ui_enable(play_button, *name != 0);
+        update_shown = update_is;
+        *text = 0;
+        if (update_shown != UPDATE_NONE)
+            snprintf(text, sizeof text, update_shown == UPDATE_COMING ? say("Version %s: downloading…")
+                     : update_shown == UPDATE_THERE ? say("Version %s installed: opening it…") : say("Version %s is out."), update.version);
+        ui_text(update_line, text);
+        ui_show(update_button, update_shown == UPDATE_BY_HAND);
     }
     for (int i = 0; i < 3; i++)
         if (details[i] == chosen_detail)
@@ -684,6 +790,7 @@ static void show_first_pages(void)
         if (sizes[i] == chosen_size)
             ui_set(size_menu, i);
     ui_set(language_menu, language - 1);
+    ui_set(updates_box, updates_on);
     for (int i = 0; i < SWITCHES; i++) {
         ui_set(switch_boxes[i], *switches[i].value);
         ui_enable(switch_boxes[i], matters(switches[i].command));
@@ -967,6 +1074,8 @@ void app_open_settings(int page)
         list_devices(1);
         if (*app_rom && rom_is() == ROM_UNREAD)
             start_reading_rom();
+        if (!app_playing)
+            start_looking();
         show_settings();
     }
     ui_show_settings(page);
@@ -982,6 +1091,14 @@ void app_tick(void)
     list_devices(0);
     if (rom_shown != rom_is())
         show_settings();
+    if (!app_playing) {
+        if (update_shown != update_is)
+            show_settings();
+        if (update_shown == UPDATE_THERE && waiting_for < 0 && !sys_asking && ++update_seen > 200) { /* the time to read it */
+            sys_start_again(0);
+            return;
+        }
+    }
     if (waiting_for < 0 || !waiting_pad)
         return;
     unsigned held = seen_buttons(), fresh = held & ~held_before;

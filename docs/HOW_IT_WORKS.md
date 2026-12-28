@@ -61,6 +61,7 @@ opens the system's frameworks when it starts.
 | `picture.c` | Where the two screens go, how they are enlarged, the controller's pointer, the choices about picture and sound. |
 | `files.c`, `files.h` | The player's files: whether the ROM is the cartridge as it was sold (read whole on a thread of its own), which file is a save of the game and whether the game can read all of it (its own SHA-1, on each of its two games' two copies), and a save written so that the old one stays if it fails. |
 | `saved_game.c`, `saved_game.h` | What a save holds, for the launcher: place, level, time, munny, difficulty. The names of places and what the chips give are read in the player's ROM (`db/&.p2`, `db/db.p2`, `ui/smx_map.z`), as the game does. |
+| `update.c`, `update.h` | A new version: what GitHub answers about the last release, the package's SHA-256, and the reading of a zip. Each system's `update_*.c` fetches the package and puts it in the application's place. |
 | `app.c`, `app.h` | What the applications do, whatever the system: their commands and options, the player's files, the device that plays, and the settings' window. Before the game that window is the launcher (the ROM, the options, Play); during it, it opens again from the menu. |
 
 The files of each system: [mac](../src/mac/README.md), [windows](../src/windows/README.md).
@@ -101,7 +102,12 @@ View menu, twelve numbers: 3D resolution, 24-bit colours, texture and text smoot
 screen in 16:9, lower screen in a corner, hidden, in 16:9, flat pictures
 stretched, side by side, size of the window, full screen. The language, chosen
 in the launcher (`language.txt`), is the system's at first; it is both the
-application's and the game's, which reads it when it starts. The game follows
+application's and the game's, which reads it when it starts. When the launcher opens, a
+thread asks GitHub for the last published release (a draft is not seen). A newer one is
+downloaded, compared with the SHA-256 that GitHub gives, and put in the application's place
+by changes of name, so that the old one stays if anything fails; the launcher then opens
+again, or the next start is the new one if the game was started meanwhile. `updates.txt`
+keeps whether this is on, and the last version put there: each is put there once. The game follows
 the system's time zone; a pause of more than half a second (the computer asleep)
 is not caught up with. Help > Diagnosis shows the state of the sound, the stylus and the
 wheel, for reports.
