@@ -4,9 +4,18 @@ Each release takes its text from here: the part under its number. One line for e
 
 ## 0.36
 
-- "3D Engine", beside the 3D Resolution and in the View menu, to choose what draws the 3D at × 2 and × 4: Metal (on a Mac) or Direct3D 11 (on Windows), Vulkan on both, or the processor. "Automatic", as at first, is Metal or Direct3D 11, or the processor on a computer where that is quicker. The picture is the same with all of them, and the choice can change while the game runs
-- To compare them, Help > Diagnosis says what each one that was used takes for a picture
-- Vulkan comes with the graphics chip's driver on Windows. macOS has none: the application brings MoltenVK, which gives Vulkan's work to Metal. It asks for macOS 12 or later
+What is new since 0.33:
+
+- **The graphics chip draws the 3D** at × 2 and × 4, with Metal on a Mac and Direct3D 11 on Windows: the same picture, and far less work for the processor
+- **"3D Engine"**, beside the 3D Resolution and in the View menu, to choose what draws: Metal or Direct3D 11, Vulkan on both systems, or the processor. The choice can change while the game runs. "Automatic", as at first, is Metal or Direct3D 11, or the processor on a computer where that is quicker
+- **"Show the FPS"**, under the View tab and in the View menu: how many pictures a second are really shown, in a corner of the upper screen
+- With 60 FPS, blocks no longer jump into the picture for a moment when the camera turns fast
+- On a Mac, when the processor draws, fewer pictures are missed in fights at × 2 and × 4
+- To compare the engines, Help > Diagnosis says what each one that was used takes for a picture
+
+Vulkan comes with the graphics chip's driver on Windows. macOS has none: the application brings MoltenVK, which gives Vulkan's work to Metal and asks for macOS 12 or later.
+
+If you have 0.33, the launcher installs this version by itself.
 
 Known issues: those of 0.29. Keep a copy of your save.
 
