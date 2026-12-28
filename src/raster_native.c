@@ -133,30 +133,48 @@ static void start_helpers(void)
     }
 }
 
-/* The chip: whether it is wanted, and what is known of it. */
-static _Atomic int chip_wanted;
+/* Who draws what is larger than the DS's: a way to the graphics chip, or this
+   processor. The two ways and what is known of each. */
+enum { SYSTEM, VULKAN, ENGINES, HERE = ENGINES };
 enum { CHIP_UNKNOWN, CHIP_OPENING, CHIP_READY, CHIP_NONE };
-static _Atomic int chip;
-static char chip_name[200];
+static struct {
+    const GpuEngine *is;
+    _Atomic int state;
+    char what[200]; /* the chip, or why there is none */
+} engines[ENGINES] = {{&gpu_system}, {&gpu_vulkan}};
+static _Atomic int wanted; /* runtime_native.h: DRAW_PROCESSOR at first */
+static double times[ENGINES + 1]; /* what each takes for a picture lately, in seconds; 0 when it has not drawn */
+static int chip_better = 1;       /* than the processor: choose_drawer */
 
-void raster_use_chip(int on)
+void raster_use(int engine)
 {
-    chip_wanted = on;
-}
-
-const char *raster_chip(void)
-{
-    return chip_name;
+    wanted = engine;
 }
 
 /* Its program is made for it when it is first needed, which takes a moment: the
    processor draws until then. */
-static void *open_chip(void *unused)
+static void *open_chip(void *which)
 {
-    int ready = gpu_open(chip_name, sizeof chip_name);
-    fprintf(stderr, "kh_eu: 3D drawn by %s%s\n", ready ? "" : "the processor: ", chip_name);
-    chip = ready ? CHIP_READY : CHIP_NONE;
+    __typeof__(&engines[0]) e = which;
+    int ready = e->is->open(e->what, sizeof e->what);
+    fprintf(stderr, ready ? "kh_eu: 3D drawn by %s (%s)\n" : "kh_eu: no 3D by the graphics chip: %s (%s)\n", e->what, e->is->name);
+    e->state = ready ? CHIP_READY : CHIP_NONE;
     return 0;
+}
+
+static void ask_for(int engine)
+{
+    pthread_t thread;
+    const char *asked = getenv("KH_GPU"); /* for tests */
+    engines[engine].state = CHIP_OPENING;
+    if (asked && *asked == '0')
+        engines[engine].state = CHIP_NONE;
+    else if (asked)
+        open_chip(&engines[engine]);
+    else if (pthread_create(&thread, 0, open_chip, &engines[engine]))
+        engines[engine].state = CHIP_NONE;
+    else
+        pthread_detach(thread);
 }
 
 /* An old chip may be slower than the processor. Told what each frame took and
@@ -182,49 +200,83 @@ static int choose_drawer(int by_chip, double took)
     if (++own_count < TRIAL)
         return 0;
     settled = 1;
-    chosen = chip_time < own_time / TRIAL;
-    size_t end = strlen(chip_name);
-    snprintf(chip_name + end, sizeof chip_name - end, ", %.1f ms; the processor, %.1f ms", chip_time * 1000, own_time / TRIAL * 1000);
-    fprintf(stderr, "kh_eu: %s\n", chip_name);
-    return chosen;
+    return chosen = chip_time < own_time / TRIAL;
+}
+
+/* The one asked for. Without Vulkan, and when it is automatic, the system's own
+   way, as long as it is quicker than the processor. */
+static int who_draws(void)
+{
+    int asked = wanted;
+    if (frame.scale == 1 || asked == DRAW_PROCESSOR)
+        return HERE;
+    int engine = asked == DRAW_VULKAN && engines[VULKAN].state != CHIP_NONE ? VULKAN : SYSTEM;
+    if (engines[engine].state == CHIP_UNKNOWN)
+        ask_for(engine);
+    if (engines[engine].state != CHIP_READY || (asked != engine + DRAW_SYSTEM && !chip_better))
+        return HERE;
+    return engine;
 }
 
 /* 1 when the chip has drawn the frame begun. */
-static int draw_on_chip(void)
+static int draw_on_chip(int engine)
 {
-    static int before;
+    static int before, last = SYSTEM;
     GpuFrame g;
-    if (frame.scale == 1 || !chip_wanted || chip == CHIP_NONE)
-        return 0;
-    if (chip == CHIP_UNKNOWN) {
-        pthread_t thread;
-        const char *asked = getenv("KH_GPU"); /* for tests */
-        chip = CHIP_OPENING;
-        if (asked && *asked == '0')
-            chip = CHIP_NONE;
-        else if (asked)
-            open_chip(0);
-        else if (pthread_create(&thread, 0, open_chip, 0))
-            chip = CHIP_NONE;
-        else
-            pthread_detach(thread);
-    }
-    if (chip != CHIP_READY)
-        return 0;
+    if (last != engine)
+        gpu_forget();
+    last = engine;
     if (!gpu_prepare(&g)) { /* never seen: too many shapes or textures */
         if (!before++)
             fprintf(stderr, "kh_eu: a frame is too much for the graphics chip\n");
         return 0;
     }
-    const unsigned *picture = gpu_draw(&g);
+    const unsigned *picture = engines[engine].is->draw(&g);
     if (!picture) {
-        chip = CHIP_NONE;
-        snprintf(chip_name, sizeof chip_name, "it has failed");
-        fprintf(stderr, "kh_eu: the graphics chip has failed: the processor draws\n");
+        engines[engine].state = CHIP_NONE;
+        snprintf(engines[engine].what, sizeof engines[engine].what, "it has failed");
+        fprintf(stderr, "kh_eu: %s has failed\n", engines[engine].is->name);
         return 0;
     }
     gpu_take(picture);
     return 1;
+}
+
+/* For each, a mean of its last pictures at this size: to compare them. */
+static void note_time(int engine, double took)
+{
+    static int counts[ENGINES + 1], pixels, last, fresh;
+    if (last != engine) { /* its first pictures take longer: the textures are made again */
+        last = engine;
+        fresh = 10;
+    }
+    if (fresh) {
+        fresh--;
+        return;
+    }
+    if (pixels != width * height) {
+        pixels = width * height;
+        memset(counts, 0, sizeof counts);
+        memset(times, 0, sizeof times);
+    }
+    if (counts[engine] < 120)
+        counts[engine]++;
+    times[engine] += (took - times[engine]) / counts[engine];
+}
+
+int raster_say(char *text, int size)
+{
+    static const char *const asked[] = {"the processor", "automatic", "", "Vulkan"};
+    int engine = wanted, n = snprintf(text, size, "3D engine: %s\n", engine == DRAW_SYSTEM ? gpu_system.name : asked[engine & 3]);
+    for (int i = 0; i <= ENGINES && n < size; i++) {
+        int state = i < ENGINES ? engines[i].state : CHIP_READY;
+        const char *name = i < ENGINES ? engines[i].is->name : "processor", *what = i < ENGINES ? engines[i].what : "";
+        if (state == CHIP_READY && times[i] > 0)
+            n += snprintf(text + n, size - n, "- %s: %.1f ms a picture%s%s\n", name, times[i] * 1000, *what ? ", " : "", what);
+        else if (state == CHIP_READY || state == CHIP_NONE)
+            n += i < ENGINES ? snprintf(text + n, size - n, "- %s: %s\n", name, what) : 0;
+    }
+    return n < size ? n : size - 1;
 }
 
 /* The frame begun, by this thread and the helpers. */
@@ -257,15 +309,19 @@ void raster_draw(unsigned char *ram, unsigned at)
     }
     struct timespec from, to;
     clock_gettime(CLOCK_MONOTONIC, &from);
-    static int chip_better = 1;
     kh_raster_begin((const Raster *)(ram + at));
-    int by_chip = chip_better && draw_on_chip();
-    if (!by_chip)
+    int engine = who_draws();
+    if (engine == HERE || !draw_on_chip(engine)) {
         draw_here();
+        engine = HERE;
+    }
     clock_gettime(CLOCK_MONOTONIC, &to);
     double took = (double)(to.tv_sec - from.tv_sec) + (double)(to.tv_nsec - from.tv_nsec) / 1e9;
-    if (!by_chip && helpers)
+    if (frame.scale > 1)
+        note_time(engine, took);
+    if (engine == HERE && helpers)
         hurried = pace(hurried, took);
-    if (chip == CHIP_READY && chip_wanted && frame.scale > 1 && by_chip == chip_better && !getenv("KH_GPU"))
-        chip_better = choose_drawer(by_chip, took);
+    int automatic = wanted == DRAW_AUTOMATIC || (wanted == DRAW_VULKAN && engines[VULKAN].state == CHIP_NONE);
+    if (automatic && frame.scale > 1 && engines[SYSTEM].state == CHIP_READY && (engine == SYSTEM) == chip_better)
+        chip_better = choose_drawer(engine == SYSTEM, took);
 }

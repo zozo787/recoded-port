@@ -15,8 +15,11 @@ void khn_finish(int code);          /* the front end's last word before the prog
 
 /* raster_native.c */
 void raster_draw(unsigned char *ram, unsigned frame); /* a 3D frame (raster.h) */
-void raster_use_chip(int on); /* whether the graphics chip may draw the frames larger than the DS's; not at first */
-const char *raster_chip(void); /* its name, or why it does not; "" before the first such frame */
+/* What draws the frames larger than the DS's: this processor, as at first, or
+   the graphics chip, by Metal or Direct3D 11 (the system's own way) or by Vulkan. */
+enum { DRAW_PROCESSOR, DRAW_AUTOMATIC, DRAW_SYSTEM, DRAW_VULKAN };
+void raster_use(int engine);
+int raster_say(char *text, int size); /* for Diagnosis: each one that was used, and what it takes; gives the length */
 
 /* front.c: what passes between the game's thread and the window's. */
 enum { FRONT_PEN = 12 }; /* key bits 0-11: A B SELECT START RIGHT LEFT UP DOWN R L X Y */

@@ -3,7 +3,8 @@
  * and textures made up here: what a few simple frames must look like, then many
  * random ones, which must come out the same drawn 8 pixels at a time by several
  * threads, by one, and pixel by pixel; and the same again as the graphics chip
- * draws them, its program being run here in C. In gpu_test.c, by a real chip.
+ * draws them, its program being run here in C. In gpu_test.c and vulkan_test.c,
+ * by a real chip.
  */
 #include "../src/raster_native.c"
 
@@ -62,7 +63,12 @@ static void draw(int slow)
 {
     memset(ram + ALPHA, 0x55, SIZE - ALPHA);
     one_by_one = slow == 1;
-    chip_wanted = slow == 2;
+#ifdef REAL_CHIP
+    raster_use(slow == 2 ? REAL_CHIP : DRAW_PROCESSOR);
+#else
+    static int frames; /* one way or the other: what one has made, the other has not */
+    raster_use(slow == 2 ? DRAW_SYSTEM + (frames++ / 3 & 1) : DRAW_PROCESSOR);
+#endif
     raster_draw(ram, FRAME);
 }
 
@@ -198,9 +204,11 @@ static void random_frame(void)
     if (scale > 1) { /* and by the graphics chip */
         draw(2);
 #ifdef REAL_CHIP
-        if (chip != CHIP_READY) {
-            printf("not tested: %s\n", raster_chip());
-            exit(0);
+        if (engines[REAL_CHIP - DRAW_SYSTEM].state != CHIP_READY) {
+            char text[1000];
+            raster_say(text, sizeof text);
+            printf("not tested\n%s", text);
+            exit(77); /* for ctest: skipped */
         }
 #endif
         by_chip(colors, alphas, pixels);
@@ -261,7 +269,6 @@ static void drawers(void)
         tried += !by_chip;
     }
     T(!by_chip && tried > 700);
-    T(strstr(chip_name, "the processor, 12.0 ms") != 0);
 }
 
 int main(void)
@@ -291,6 +298,8 @@ int main(void)
         ram[PALETTES + i] = (unsigned char)any(256);
     for (int i = 0; i < 150; i++)
         random_frame();
-    printf("the chip, %s: %.3f pixels in a thousand are others at most\n", raster_chip(), most_other);
+    char text[1000];
+    raster_say(text, sizeof text);
+    printf("%s%.3f pixels in a thousand are others at most\n", text, most_other);
     return result();
 }

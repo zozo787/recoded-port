@@ -15,21 +15,8 @@
 
 #define KH_SHADER(...) #__VA_ARGS__
 static const char program[] =
-    "cbuffer Set : register(b0) { uint4 in_set[12]; };\n"
-    "StructuredBuffer<uint> in_heads : register(t0), in_points : register(t1), in_tiles : register(t2), in_texels : register(t3),\n"
-    "    in_cuts : register(t4), in_memory : register(t5);\n"
-    "RWStructuredBuffer<uint> out_made : register(u0);\n"
-    "#define PARAM(i) in_set[(uint)(i) >> 2][(uint)(i) & 3u]\n"
-    "#define HEAD(i) in_heads[i]\n#define POINT(i) in_points[i]\n#define TILE(i) in_tiles[i]\n"
-    "#define TEXEL(i) in_texels[i]\n#define CUT(i) in_cuts[i]\n#define VRAM(i) in_memory[i]\n"
-    "#define AS_FLOAT(u) asfloat(u)\n#define LOOP [loop]\n"
-#include "../raster_shader.h"
-    "\n[numthreads(8, 8, 1)] void draw(uint3 at : SV_DispatchThreadID)\n"
-    "{ if (at.x < PARAM(0) && at.y < PARAM(1)) out_made[at.y * PARAM(0) + at.x] = draw_at((int)at.x, (int)at.y); }\n"
-    "[numthreads(8, 8, 1)] void make(uint3 at : SV_DispatchThreadID)\n"
-    "{ out_made[PARAM(12) + at.y * PARAM(15) + at.x] = texel_of(PARAM(13), PARAM(14), (int)at.x, (int)at.y); }\n"
-    "[numthreads(8, 8, 1)] void cut(uint3 at : SV_DispatchThreadID)\n"
-    "{ out_made[PARAM(12) + at.y * PARAM(15) + at.x] = cuts_of(PARAM(13), (int)PARAM(12), (int)at.x, (int)at.y); }\n";
+#include "../raster_hlsl.h"
+    ;
 
 static const GUID dxgi_device = {0x54ec77fa, 0x1377, 0x44e6, {0x8c, 0x32, 0x88, 0xfd, 0x5f, 0x44, 0xc8, 0x4c}};
 static ID3D11Device *device;
@@ -85,7 +72,7 @@ static ID3D11ComputeShader *compile(pD3DCompile with, const char *entry, char *w
     return made;
 }
 
-int gpu_open(char *what, unsigned size)
+static int direct3d_open(char *what, unsigned size)
 {
     HMODULE direct3d = LoadLibraryW(L"d3d11.dll"), compiler = LoadLibraryW(L"d3dcompiler_47.dll");
     PFN_D3D11_CREATE_DEVICE create = direct3d ? (PFN_D3D11_CREATE_DEVICE)(void *)GetProcAddress(direct3d, "D3D11CreateDevice") : 0;
@@ -125,7 +112,7 @@ int gpu_open(char *what, unsigned size)
     }
     if (!(make = compile(with, "make", what, size)) || !(cut = compile(with, "cut", what, size)) || !(draw = compile(with, "draw", what, size)))
         return 0;
-    snprintf(what, size, "%.100s (Direct3D 11)", name);
+    snprintf(what, size, "%.100s", name);
     return 1;
 }
 
@@ -143,7 +130,7 @@ static void run(ID3D11ComputeShader *with, const List *to, const unsigned *param
     ID3D11DeviceContext_Dispatch(context, (unsigned)(width + 7) / 8, (unsigned)(height + 7) / 8, 1);
 }
 
-const unsigned *gpu_draw(const GpuFrame *g)
+static const unsigned *direct3d_draw(const GpuFrame *g)
 {
     static int mapped;
     unsigned params[GPU_PARAMS];
@@ -169,3 +156,5 @@ const unsigned *gpu_draw(const GpuFrame *g)
     mapped = 1;
     return from.pData;
 }
+
+const GpuEngine gpu_system = {"Direct3D 11", direct3d_open, direct3d_draw};

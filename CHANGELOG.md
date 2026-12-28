@@ -2,6 +2,14 @@
 
 Each release takes its text from here: the part under its number. One line for each paragraph: GitHub would keep the line ends.
 
+## 0.36
+
+- "3D Engine", beside the 3D Resolution and in the View menu, to choose what draws the 3D at × 2 and × 4: Metal (on a Mac) or Direct3D 11 (on Windows), Vulkan on both, or the processor. "Automatic", as at first, is Metal or Direct3D 11, or the processor on a computer where that is quicker. The picture is the same with all of them, and the choice can change while the game runs
+- To compare them, Help > Diagnosis says what each one that was used takes for a picture
+- Vulkan comes with the graphics chip's driver on Windows. macOS has none: the application brings MoltenVK, which gives Vulkan's work to Metal. It asks for macOS 12 or later
+
+Known issues: those of 0.29. Keep a copy of your save.
+
 ## 0.35
 
 - The 3D at × 2 and × 4 is drawn by the graphics chip, with Metal on a Mac and Direct3D 11 on Windows: the same picture, and far less work for the processor. "3D by the Graphics Chip", under the View tab, turns it off; without a chip that can, the processor draws as before

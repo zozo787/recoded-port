@@ -31,7 +31,7 @@ int wide_lower, stretch_flat = 1;
 int full_view;                          /* the window fills the monitor */
 int lower_in_corner = 1, lower_hidden; /* where the lower screen is beside a wide one */
 int show_rate;                         /* the FPS, in a corner of the upper screen */
-int chip_draws = 1;                    /* the 3D larger than the DS's, when there is a graphics chip that can */
+int chosen_engine = DRAW_AUTOMATIC;    /* the 3D larger than the DS's: runtime_native.h */
 long chosen_size = 4;                  /* the window's, in halves of the DS's */
 int upper_width = 256;                 /* the upper picture's now: the game has flat ones too */
 int lower_empty;                       /* nothing on the lower screen, as in the films and dialogues */
@@ -390,7 +390,7 @@ void set_detail(void)
 {
     front_set_scale(chosen_detail + (fine_colors ? FRONT_FINE : 0) + (crisp_lines ? FRONT_CRISP : 0)
                     + (smooth_moves ? FRONT_SMOOTH : 0) + (wide_view ? FRONT_WIDE : 0));
-    raster_use_chip(chip_draws);
+    raster_use(chosen_engine);
 }
 
 void write_detail(const char *path)
@@ -398,7 +398,7 @@ void write_detail(const char *path)
     FILE *f = khn_fopen(path, "w");
     if (f) {
         fprintf(f, "%d %d %d %d %d %d %d %d %d %d %ld %d %d %d\n", chosen_detail, fine_colors, crisp_lines, smooth_moves, wide_view,
-                lower_in_corner, lower_hidden, wide_lower, stretch_flat, side_by_side, chosen_size, full_view, show_rate, chip_draws);
+                lower_in_corner, lower_hidden, wide_lower, stretch_flat, side_by_side, chosen_size, full_view, show_rate, chosen_engine);
         fclose(f);
     }
 }
@@ -406,12 +406,12 @@ void write_detail(const char *path)
 void read_detail(const char *path)
 {
     /* A note of an older version has the first ones only. */
-    int detail = 0, fine = 1, crisp = 1, moves = 1, wide = 0, corner = 1, hidden = 0, lower = 0, stretch = 1, side = 0, full = 0, rate = 0, chip = 1;
+    int detail = 0, fine = 1, crisp = 1, moves = 1, wide = 0, corner = 1, hidden = 0, lower = 0, stretch = 1, side = 0, full = 0, rate = 0, engine = DRAW_AUTOMATIC;
     long size = 4;
     FILE *f = khn_fopen(path, "r");
     if (f) {
         if (fscanf(f, "%d %d %d %d %d %d %d %d %d %d %ld %d %d %d", &detail, &fine, &crisp, &moves, &wide, &corner, &hidden, &lower, &stretch,
-                   &side, &size, &full, &rate, &chip) < 1)
+                   &side, &size, &full, &rate, &engine) < 1)
             detail = 0;
         fclose(f);
     }
@@ -427,7 +427,7 @@ void read_detail(const char *path)
     side_by_side = side != 0;
     full_view = full != 0;
     show_rate = rate != 0;
-    chip_draws = chip != 0;
+    chosen_engine = engine >= DRAW_PROCESSOR && engine <= DRAW_VULKAN ? engine : DRAW_AUTOMATIC;
     chosen_size = size >= 2 && size <= 6 ? size : 4;
 }
 

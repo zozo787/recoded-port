@@ -12,7 +12,7 @@ static double volume;
 static int asked_scale;
 void front_set_scale(int scale) { asked_scale = scale; }
 static int asked_chip;
-void raster_use_chip(int on) { asked_chip = on; }
+void raster_use(int engine) { asked_chip = engine; }
 void front_set_volume(double v) { volume = v; }
 void front_pen(int down, int x, int y) { (void)down, (void)x, (void)y; }
 static int shown;
@@ -159,25 +159,26 @@ static void drawing(const char *path)
 static void choices(const char *path)
 {
     int *const flags[] = {&fine_colors, &crisp_lines, &smooth_moves, &wide_view, &lower_in_corner, &lower_hidden, &wide_lower,
-                          &stretch_flat, &side_by_side, &full_view, &show_rate, &chip_draws};
+                          &stretch_flat, &side_by_side, &full_view, &show_rate};
     static const int details[] = {1, 2, 4};
     for (int n = 0; n < 300; n++) {
-        int kept[12], detail = chosen_detail = details[any(3)];
+        int kept[11], detail = chosen_detail = details[any(3)];
         long size = chosen_size = 2 + any(5);
-        for (int i = 0; i < 12; i++)
+        int engine = chosen_engine = any(4);
+        for (int i = 0; i < 11; i++)
             kept[i] = *flags[i] = any(2);
         write_detail(path);
-        chosen_detail = 0, chosen_size = 0;
-        for (int i = 0; i < 12; i++)
+        chosen_detail = 0, chosen_size = 0, chosen_engine = 9;
+        for (int i = 0; i < 11; i++)
             *flags[i] = !kept[i];
         read_detail(path);
-        int same = chosen_detail == detail && chosen_size == size;
-        for (int i = 0; i < 12; i++)
+        int same = chosen_detail == detail && chosen_engine == engine && chosen_size == size;
+        for (int i = 0; i < 11; i++)
             same &= *flags[i] == kept[i];
         T(same);
         set_detail();
         T((asked_scale & 15) == detail && !(asked_scale & FRONT_FINE) == !kept[0] && !(asked_scale & FRONT_CRISP) == !kept[1]
-          && asked_chip == chip_draws && !(asked_scale & FRONT_SMOOTH) == !kept[2] && !(asked_scale & FRONT_WIDE) == !kept[3]);
+          && asked_chip == engine && !(asked_scale & FRONT_SMOOTH) == !kept[2] && !(asked_scale & FRONT_WIDE) == !kept[3]);
     }
     /* A file that is missing, empty, damaged or from an older version. */
     static const char *const texts[] = {0, "", "\n", "x y z", "\xff\xfe\x01", "9 9 9", "-1", "99999999999999 1", "3 1 1 1 1 1 1 1 1 1 77 1"};
@@ -187,15 +188,22 @@ static void choices(const char *path)
             write_text(path, texts[i]);
         read_detail(path);
         T(chosen_detail == 2 && chosen_size == 4);
-        for (int k = 0; k < 12; k++)
+        for (int k = 0; k < 11; k++)
             T(*flags[k] == 0 || *flags[k] == 1);
     }
     write_text(path, "4 0 1");
     read_detail(path);
-    T(chosen_detail == 4 && !fine_colors && crisp_lines && smooth_moves && !wide_view && lower_in_corner && stretch_flat && !full_view && !show_rate && chip_draws);
+    T(chosen_detail == 4 && !fine_colors && crisp_lines && smooth_moves && !wide_view && lower_in_corner && stretch_flat && !full_view && !show_rate && chosen_engine == DRAW_AUTOMATIC);
     write_text(path, "2 1 1 1 0 1 0 0 1 0 4 1"); /* 0.33 had no FPS to show */
     read_detail(path);
     T(full_view && !show_rate);
+    for (int i = -1; i < 6; i++) { /* 0.35 had 0 and 1 only: the processor, or the chip */
+        char text[60];
+        snprintf(text, sizeof text, "4 1 1 1 0 1 0 0 1 0 4 0 1 %d", i);
+        write_text(path, text);
+        read_detail(path);
+        T(chosen_engine == (i < 0 || i > 3 ? DRAW_AUTOMATIC : i));
+    }
 
     for (int on = 0; on < 2; on++)
         for (int level = 1; level <= 100; level++) {

@@ -28,7 +28,7 @@ end. Expect bugs, and keep a copy of your save.
 ## Features
 
 - **Sharper 3D**: 3D Resolution at the DS's own, × 2 or × 4, with 24-bit Colours,
-  drawn by the graphics chip (Metal on a Mac, Direct3D 11 on Windows)
+  drawn by the graphics chip: Metal on a Mac, Direct3D 11 on Windows, or Vulkan on both
 - **60 FPS** in 3D, where the DS game makes 30; the rate can be shown in a corner
 - **Texture and Text Smoothing**: slanted lines without steps, and without blur
 - **Widescreen**: 16:9 for each screen; in 3D the view is wider, not stretched

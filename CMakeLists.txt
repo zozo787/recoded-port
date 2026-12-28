@@ -103,7 +103,7 @@ if(RECODED_CONVERT)
 
     file(GLOB port_files CONFIGURE_DEPENDS src/*.c src/*.h patches/*.patch tools/*.py)
     list(FILTER port_files EXCLUDE REGEX
-         "src/(app|controls|front|gpu|main_headless|picture|raster_gpu|raster_native|raster_shader|runtime_native|update|words)\\.[ch]$")
+         "src/(app|controls|front|gpu|gpu_vulkan|main_headless|picture|raster_gpu|raster_hlsl|raster_native|raster_shader|runtime_native|update|vulkan_part|vulkan_program|words)\\.[ch]$")
     if(EXISTS "${CMAKE_SOURCE_DIR}/decomp/.git") # the version of the decompilation
         execute_process(COMMAND git -C "${CMAKE_SOURCE_DIR}/decomp" rev-parse --absolute-git-dir
                         OUTPUT_VARIABLE folder OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
@@ -131,7 +131,7 @@ set_source_files_properties(${game_files} PROPERTIES GENERATED TRUE)
 
 if(RECODED_SYSTEM)
     set(out "${BUILD}/native/${RECODED_SYSTEM}")
-    set(shared_sources ${game_sources} "${WABT}/wasm-rt-impl.c" src/runtime_native.c src/front.c src/raster_native.c
+    set(shared_sources ${game_sources} "${WABT}/wasm-rt-impl.c" src/runtime_native.c src/front.c src/raster_native.c src/gpu_vulkan.c
                        src/controls.c src/words.c src/picture.c src/files.c src/saved_game.c)
     set(main src/mac/main_macos.c src/mac/update_macos.c) # Linux too: it runs there under GNUstep, to try it
     if(NOT RECODED_SYSTEM MATCHES "^windows")
@@ -211,8 +211,19 @@ foreach(system macos-arm64 macos-x86_64 windows-x86_64)
 endforeach()
 add_dependencies(macos-x86_64 macos-arm64) # one after the other: each takes every processor
 
-add_custom_target(mac COMMAND ${PYTHON} "${CMAKE_SOURCE_DIR}/src/mac/mac_app.py" VERBATIM)
-add_dependencies(mac macos-arm64 macos-x86_64)
+# macOS has no Vulkan of its own: MoltenVK, as its authors build it, goes into the
+# application (src/gpu_vulkan.c). It is downloaded, never in git.
+include(ExternalProject)
+set(moltenvk "${BUILD}/cmake/moltenvk")
+set(moltenvk_library "${moltenvk}/files/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib")
+ExternalProject_Add(moltenvk EXCLUDE_FROM_ALL TRUE
+    URL https://github.com/KhronosGroup/MoltenVK/releases/download/v1.4.2/MoltenVK-macos.tar
+    URL_HASH SHA256=f95765a6229cb7b915990a2890ce12ebe36a730b021545d3d52ae69ce4c4024e
+    DOWNLOAD_NO_PROGRESS TRUE PREFIX "${moltenvk}" SOURCE_DIR "${moltenvk}/files"
+    CONFIGURE_COMMAND "" BUILD_COMMAND "" INSTALL_COMMAND "")
+
+add_custom_target(mac COMMAND ${PYTHON} "${CMAKE_SOURCE_DIR}/src/mac/mac_app.py" --moltenvk "${moltenvk}/files" VERBATIM)
+add_dependencies(mac macos-arm64 macos-x86_64 moltenvk)
 add_custom_target(windows COMMAND ${PYTHON} "${CMAKE_SOURCE_DIR}/src/windows/windows_app.py" VERBATIM)
 add_dependencies(windows windows-x86_64)
 
@@ -253,11 +264,20 @@ add_part(controls "" "${src}/controls.c" "${src}/words.c" ARGS "${notes}/control
 add_part(picture "" "${src}/controls.c" "${src}/words.c" ARGS "${notes}/picture.txt")
 add_part(raster "")
 if(CMAKE_HOST_WIN32)
-    add_part(gpu "" "${src}/windows/gpu_direct3d.c")
-    set_tests_properties(gpu PROPERTIES ENVIRONMENT KH_GPU=warp) # every Windows has it
+    set(engines "${src}/windows/gpu_direct3d.c" "${src}/gpu_vulkan.c")
 else()
-    add_part(gpu "" "${src}/mac/gpu_metal.c") # not tested on Linux
+    set(engines "${src}/mac/gpu_metal.c" "${src}/gpu_vulkan.c")
 endif()
+add_part(gpu "" ${engines}) # on Linux: skipped
+add_part(vulkan "" ${engines}) # where there is Vulkan
+if(CMAKE_HOST_WIN32)
+    set_tests_properties(gpu PROPERTIES ENVIRONMENT KH_GPU=warp) # every Windows has it
+elseif(CMAKE_HOST_APPLE)
+    set_tests_properties(vulkan PROPERTIES ENVIRONMENT "KH_VULKAN=${moltenvk_library}")
+endif()
+set_tests_properties(gpu vulkan PROPERTIES LABELS "parts;chip" SKIP_RETURN_CODE 77)
+add_test(NAME vulkan_program COMMAND ${PYTHON} "${CMAKE_SOURCE_DIR}/tools/shader_spirv.py" --check)
+set_tests_properties(vulkan_program PROPERTIES LABELS parts)
 add_part(between -DKH_HOST=1)
 add_part(console -fno-builtin)
 add_part(pads "" "${src}/controls.c" "${src}/words.c" ARGS "${src}/windows/pads.txt")
@@ -272,10 +292,14 @@ add_part(update "" "${src}/update.c" ${update_here} ARGS "${notes}/update")
 add_test(NAME words COMMAND ${PYTHON} "${CMAKE_SOURCE_DIR}/tests/words_test.py")
 set_tests_properties(words PROPERTIES LABELS parts)
 
-add_custom_command(OUTPUT "${notes}/passed" COMMAND "${CMAKE_CTEST_COMMAND}" -L parts --output-on-failure
+add_custom_command(OUTPUT "${notes}/passed" COMMAND "${CMAKE_CTEST_COMMAND}" -L parts -LE chip --output-on-failure
+                   COMMAND "${CMAKE_CTEST_COMMAND}" -L chip --verbose # says which chip has drawn
                    COMMAND "${CMAKE_COMMAND}" -E touch "${notes}/passed"
                    DEPENDS ${test_programs} ${test_files} VERBATIM USES_TERMINAL COMMENT "Testing the parts")
 add_custom_target(check DEPENDS "${notes}/passed")
+if(CMAKE_HOST_APPLE)
+    add_dependencies(check moltenvk)
+endif()
 add_dependencies(game check)
 add_dependencies(convert check)
 

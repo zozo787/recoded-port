@@ -4,6 +4,7 @@
 #include "app.h"
 
 #include "files.h"
+#include "gpu.h"
 #include "runtime_native.h"
 #include "saved_game.h"
 #include "update.h"
@@ -496,7 +497,6 @@ static const struct {
     {DO_FINE, &fine_colors, "24-bit Colours"},
     {DO_CRISP, &crisp_lines, "Texture and Text Smoothing"},
     {DO_SMOOTH, &smooth_moves, "60 FPS"},
-    {DO_CHIP, &chip_draws, "3D by the Graphics Chip"},
     {DO_SIDE, &side_by_side, "Screens Side by Side"},
     {DO_WIDE, &wide_view, "Upper Screen in 16:9"},
     {DO_LOWER, &wide_lower, "Lower Screen in 16:9"},
@@ -506,7 +506,8 @@ static const struct {
     {DO_RATE, &show_rate, "Show the FPS"},
     {DO_FULL, &full_view, "Full Screen"},
     {DO_SOUND, &sound_on, "Sound On"}};
-enum { SWITCHES = sizeof switches / sizeof switches[0], PICTURE_SWITCHES = 11, LEFT_SWITCHES = 4 };
+enum { SWITCHES = sizeof switches / sizeof switches[0], PICTURE_SWITCHES = 10, LEFT_SWITCHES = 3 };
+static const int engines[4] = {DRAW_AUTOMATIC, DRAW_SYSTEM, DRAW_VULKAN, DRAW_PROCESSOR}; /* as the lists have them */
 static const int details[3] = {1, 2, 4}, sizes[4] = {2, 3, 4, 6};
 
 static const struct {
@@ -522,8 +523,18 @@ static const struct {
               {DO_LOUDER, "Louder"},
               {DO_SOFTER, "Softer"}, {DO_STATE, "Diagnosis"}};
 
+static const char *engine_name(int engine)
+{
+    return engine == DRAW_SYSTEM ? gpu_system.name : engine == DRAW_VULKAN ? "Vulkan" : engine == DRAW_PROCESSOR ? say("Processor") : say("Automatic");
+}
+
 const char *app_title(int command)
 {
+    static char engine[80];
+    if (command >= DO_ENGINE && command <= DO_ENGINE + DRAW_VULKAN) {
+        snprintf(engine, sizeof engine, say("3D Engine: %s"), engine_name(command - DO_ENGINE));
+        return engine;
+    }
     for (int i = 0; i < SWITCHES; i++)
         if (switches[i].command == command)
             return say(switches[i].name);
@@ -538,14 +549,14 @@ int app_is_on(int command)
     for (int i = 0; i < SWITCHES; i++)
         if (switches[i].command == command)
             return *switches[i].value;
-    return command == DO_DETAIL + chosen_detail; /* the window can have any size: none has a tick */
+    return command == DO_DETAIL + chosen_detail || command == DO_ENGINE + chosen_engine; /* the window can have any size: none has a tick */
 }
 
 /* Whether a choice changes anything with the others as they are. */
 static int matters(int command)
 {
     switch (command) {
-    case DO_FINE: case DO_CRISP: case DO_SMOOTH: case DO_CHIP: return chosen_detail > 1;
+    case DO_FINE: case DO_CRISP: case DO_SMOOTH: case DO_PICK_ENGINE: return chosen_detail > 1;
     case DO_SIDE: return !is_wide() || (!lower_in_corner && !lower_hidden);
     case DO_STRETCH: return is_wide() || wide_lower;
     case DO_CORNER: return is_wide() && !lower_hidden;
@@ -638,6 +649,7 @@ void app_do(int command, int value)
     case DO_ORIGINAL: original_settings(); fit = 1; break;
     case DO_LANGUAGE: choose_language(value + 1); return;
     case DO_PICK_DETAIL: chosen_detail = details[value > 0 && value < 3 ? value : 0]; break;
+    case DO_PICK_ENGINE: chosen_engine = engines[value > 0 && value < 4 ? value : 0]; break;
     case DO_PICK_SIZE: chosen_size = sizes[value > 0 && value < 4 ? value : 0]; fit = 1; break;
     case DO_WIDE:
         wide_view = !wide_view;
@@ -652,6 +664,8 @@ void app_do(int command, int value)
         if (command > DO_SIZE) {
             chosen_size = command - DO_SIZE;
             fit = 1;
+        } else if (command >= DO_ENGINE) {
+            chosen_engine = command - DO_ENGINE;
         } else if (command > DO_DETAIL) {
             chosen_detail = command - DO_DETAIL;
         }
@@ -685,7 +699,7 @@ void app_full_is(int yes)
 
 static Part update_line, update_button, updates_box;
 static Part rom_line, rom_state, rom_button, save_state, game_lines[2][3], play_button;
-static Part detail_menu, size_menu, language_menu, switch_boxes[SWITCHES], level_label, level_slider;
+static Part detail_menu, engine_menu, size_menu, language_menu, switch_boxes[SWITCHES], level_label, level_slider;
 
 static void make_first_pages(int first)
 {
@@ -707,8 +721,12 @@ static void make_first_pages(int first)
     ui_main_button(play_button, 1);
 
     in = ui_page(PAGE_PICTURE);
-    ui_label(in, 18, 16, 300, 20, say("3D resolution"), STRONG);
-    detail_menu = ui_menu(in, 18, 42, 290, DO_PICK_DETAIL);
+    ui_label(in, 18, 16, 140, 20, say("3D resolution"), STRONG);
+    detail_menu = ui_menu(in, 18, 42, 140, DO_PICK_DETAIL);
+    ui_label(in, 168, 16, 140, 20, say("3D engine"), STRONG);
+    engine_menu = ui_menu(in, 168, 42, 140, DO_PICK_ENGINE);
+    for (int i = 0; i < 4; i++)
+        ui_add(engine_menu, engine_name(engines[i]));
     for (int i = 0; i < 3; i++)
         ui_add(detail_menu, i == 0 ? say("Native (DS)") : i == 1 ? "× 2" : "× 4");
     ui_label(in, 18, 188, 300, 20, say("Window"), STRONG);
@@ -789,6 +807,10 @@ static void show_first_pages(void)
     for (int i = 0; i < 3; i++)
         if (details[i] == chosen_detail)
             ui_set(detail_menu, i);
+    for (int i = 0; i < 4; i++)
+        if (engines[i] == chosen_engine)
+            ui_set(engine_menu, i);
+    ui_enable(engine_menu, matters(DO_PICK_ENGINE));
     for (int i = 0; i < 4; i++)
         if (sizes[i] == chosen_size)
             ui_set(size_menu, i);
@@ -1120,13 +1142,14 @@ int app_say_state(char *text, size_t size)
 {
     static unsigned char save[SAVE_SIZE];
     static const char *const saves[] = {"none", "good", "one copy damaged", "damaged"};
-    char sound[160], detail[60] = "";
+    char sound[160], detail[60] = "", drawing[800];
     int more = chosen_detail > 1;
     front_sound_state(sound, sizeof sound);
+    raster_say(drawing, sizeof drawing);
     snprintf(detail, sizeof detail, "%s%s%s%s", more && fine_colors ? " 24-bit" : "", more && crisp_lines ? " smoothing" : "",
              more && smooth_moves ? " 60fps" : "", is_wide() ? " wide" : "");
-    return snprintf(text, size, "3D x %d%s, %d pictures/s, processor %d%%\ngraphics chip: %s\nrom: %s; save: %s\nsound: %s; volume %d%s\nlower screen %.0f,%.0f %.0fx%.0f\nkeys: %03x\n",
-                    chosen_detail, detail, front_rate(), front_load(), !chip_draws ? "not wanted" : *raster_chip() ? raster_chip() : "not asked yet", rom_is() == ROM_ORIGINAL ? "original" : rom_is() == ROM_OTHER ? "not like the original" : "not read whole",
+    return snprintf(text, size, "3D x %d%s, %d pictures/s, processor %d%%\n%srom: %s; save: %s\nsound: %s; volume %d%s\nlower screen %.0f,%.0f %.0fx%.0f\nkeys: %03x\n",
+                    chosen_detail, detail, front_rate(), front_load(), drawing, rom_is() == ROM_ORIGINAL ? "original" : rom_is() == ROM_OTHER ? "not like the original" : "not read whole",
                     khn_writing() ? "being written" : saves[own_save(save)], sound, sound_level, sound_on ? "" : " (off)", places[1].x, places[1].y,
                     places[1].w, places[1].h, held_now);
 }

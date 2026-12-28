@@ -9,7 +9,8 @@ typedef struct Rule Rule;
 
 static const GpuFrame *given;
 static const unsigned *in_memory;
-static unsigned chip_params[GPU_PARAMS], chip_texels[GPU_TEXELS], chip_cuts[GPU_TEXELS];
+static unsigned chip_params[GPU_PARAMS], all_texels[2][GPU_TEXELS], all_cuts[2][GPU_TEXELS];
+static unsigned *chip_texels, *chip_cuts; /* of the way that draws: neither has the other one's */
 
 /* What is asked for beyond the end of a list would be a fault. */
 static uint within_list(const unsigned *list, uint i, uint count)
@@ -48,13 +49,13 @@ static float as_float(uint u)
 #undef max
 #undef clamp
 
-int gpu_open(char *what, unsigned size)
+static int c_open(char *what, unsigned size)
 {
     snprintf(what, size, "C");
     return 1;
 }
 
-const unsigned *gpu_draw(const GpuFrame *g)
+static const unsigned *c_draw(const GpuFrame *g)
 {
     static unsigned picture[192 * KH_MAX_SCALE * KH_WIDTH * KH_MAX_SCALE];
     given = g;
@@ -75,3 +76,17 @@ const unsigned *gpu_draw(const GpuFrame *g)
             picture[y * g->width + x] = draw_at(x, y);
     return picture;
 }
+
+static const unsigned *first_draw(const GpuFrame *g)
+{
+    chip_texels = all_texels[0], chip_cuts = all_cuts[0];
+    return c_draw(g);
+}
+
+static const unsigned *second_draw(const GpuFrame *g)
+{
+    chip_texels = all_texels[1], chip_cuts = all_cuts[1];
+    return c_draw(g);
+}
+
+const GpuEngine gpu_system = {"C", c_open, first_draw}, gpu_vulkan = {"C again", c_open, second_draw};

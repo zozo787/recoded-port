@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Put the Mac application together, once CMakeLists.txt has built its programs:
+"""Put the Mac application together, once CMakeLists.txt has built its programs
+and downloaded MoltenVK (--moltenvk, its folder), which is Vulkan on a Mac:
 build/Re:coded.app, and build/Recoded-mac.dmg to install it from. Only macOS can
 make a disk image: elsewhere it is build/Recoded-mac.zip.
 
@@ -11,6 +12,7 @@ one damaged and not ask.
 
 Its icon: ../tools/app_common.py.
 """
+import argparse
 import plistlib
 import shutil
 import struct
@@ -25,6 +27,7 @@ from app_common import OUT, licences, pictures, version  # noqa: E402
 
 # macOS takes no ":" in a file's name; this is the letter that looks like it.
 APP = OUT / "Re\uA789coded.app"
+VULKAN = "Contents/Frameworks/libMoltenVK.dylib"  # src/gpu_vulkan.c opens it there
 CPUS = {"macos-x86_64": (0x01000007, 3, 14), "macos-arm64": (0x0100000C, 0, 14)}  # type, subtype, alignment
 
 
@@ -54,7 +57,7 @@ def icon():
 
 
 def seal():
-    for command in (["codesign", "--force", "--sign", "-", str(APP)], ["codesign", "--verify", "--strict", str(APP)]):
+    for command in (["codesign", "--force", "--sign", "-", str(APP / VULKAN)], ["codesign", "--force", "--sign", "-", str(APP)], ["codesign", "--verify", "--strict", str(APP)]):
         r = subprocess.run(command, capture_output=True, text=True)
         if r.returncode:
             raise SystemExit(r.stderr[-3000:])
@@ -89,6 +92,9 @@ def archive(packed):
 
 
 def main():
+    options = argparse.ArgumentParser(description=__doc__)
+    options.add_argument("--moltenvk", type=Path, required=True)
+    moltenvk = options.parse_args().moltenvk
     parts = [(cpu, (OUT / "native" / target / "Recoded").read_bytes()) for target, cpu in CPUS.items()
              if (OUT / "native" / target / "Recoded").exists()]
     if not parts:
@@ -100,6 +106,8 @@ def main():
     program.write_bytes(universal(parts))
     program.chmod(0o755)
     (APP / "Contents/Resources/Recoded.icns").write_bytes(icon())
+    (APP / "Contents/Frameworks").mkdir()
+    (APP / VULKAN).write_bytes((moltenvk / "MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib").read_bytes())
     why = "The game is read from your own ROM file."
     (APP / "Contents/Info.plist").write_bytes(plistlib.dumps({
         "CFBundleExecutable": "Recoded", "CFBundleIdentifier": "port.khrecoded.native", "CFBundleName": "Re:coded",
@@ -116,6 +124,7 @@ def main():
     (APP / "Contents/Resources/Licences").mkdir()
     for name, text in licences():
         (APP / "Contents/Resources/Licences" / name).write_bytes(text.encode())
+    (APP / "Contents/Resources/Licences/MoltenVK-Apache-2.0.txt").write_bytes((moltenvk / "LICENSE").read_bytes())
     if sys.platform == "darwin":
         seal()
     packed = OUT / ("Recoded-mac.dmg" if sys.platform == "darwin" else "Recoded-mac.zip")

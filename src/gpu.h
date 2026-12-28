@@ -1,5 +1,5 @@
-/* A 3D frame given to the graphics chip (raster_gpu.h), by Metal on a Mac and
-   Direct3D 11 on Windows. */
+/* A 3D frame given to the graphics chip (raster_gpu.h), and what gives it: the
+   system's own way, Metal on a Mac and Direct3D 11 on Windows, or Vulkan. */
 #ifndef KH_GPU_H
 #define KH_GPU_H
 
@@ -10,6 +10,7 @@
 #define GPU_HEADS (2048 * 12)
 #define GPU_POINTS (2048 * 10 * 12)
 #define GPU_TILES (1 << 18)
+#define GPU_TEXTURES 1024 /* to make for one frame */
 
 typedef struct {
     unsigned at, param, palbase, width, height;
@@ -24,10 +25,15 @@ typedef struct {
     int texture_count, width, height;
 } GpuFrame;
 
-/* 1 when there is a chip that can; what says which one, or why not. */
-int gpu_open(char *what, unsigned size);
-/* The frame's pixels, colour and opacity << 24, until the next one; 0 if the
-   chip has failed: it is not asked again. */
-const unsigned *gpu_draw(const GpuFrame *frame);
+typedef struct {
+    const char *name;
+    /* 1 when there is a chip that can; what says which one, or why not. */
+    int (*open)(char *what, unsigned size);
+    /* The frame's pixels, colour and opacity << 24, until the next one; 0 if the
+       chip has failed: it is not asked again. */
+    const unsigned *(*draw)(const GpuFrame *frame);
+} GpuEngine;
+extern const GpuEngine gpu_system; /* mac/gpu_metal.c, windows/gpu_direct3d.c */
+extern const GpuEngine gpu_vulkan; /* gpu_vulkan.c */
 
 #endif

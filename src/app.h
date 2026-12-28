@@ -13,18 +13,19 @@
 
 #include <stddef.h>
 
-#define KH_VERSION "0.35"
+#define KH_VERSION "0.36"
 #define TITLE "Kingdom Hearts Re:coded"
 
 /* --- Commands: of the menus and of the settings' window ----------------------- */
 
 enum {
     DO_SETTINGS = 100, DO_KEYS, DO_VOLUME, DO_LAUNCHER, DO_QUIT, DO_ROM, DO_FOLDER, DO_EXPORT, DO_LATEST, DO_FULL, DO_SOUND, DO_LOUDER, DO_SOFTER, DO_STATE,
-    DO_SIDE, DO_FINE, DO_CRISP, DO_SMOOTH, DO_WIDE, DO_LOWER, DO_STRETCH, DO_CORNER, DO_HIDDEN, DO_RATE, DO_CHIP,
+    DO_SIDE, DO_FINE, DO_CRISP, DO_SMOOTH, DO_WIDE, DO_LOWER, DO_STRETCH, DO_CORNER, DO_HIDDEN, DO_RATE,
     DO_DETAIL = 130, /* + 1, 2 or 4 */
+    DO_ENGINE = 135, /* + DRAW_AUTOMATIC... of runtime_native.h */
     DO_SIZE = 140,   /* + the size in halves */
     /* the window's only; those with a value give it to app_do */
-    DO_PLAY = 150, DO_CLOSE, DO_IMPORT, DO_ORIGINAL, DO_PICK_DETAIL, DO_PICK_SIZE, DO_LANGUAGE, DO_LEVEL, DO_UPDATES, DO_DEVICE, DO_ALONE, DO_DELIVERED,
+    DO_PLAY = 150, DO_CLOSE, DO_IMPORT, DO_ORIGINAL, DO_PICK_DETAIL, DO_PICK_ENGINE, DO_PICK_SIZE, DO_LANGUAGE, DO_LEVEL, DO_UPDATES, DO_DEVICE, DO_ALONE, DO_DELIVERED,
     DO_STICK = 170, DO_MOUSE = 180,
     DO_CHOICE = 200 /* + the console's key, + 100 for a controller */
 };

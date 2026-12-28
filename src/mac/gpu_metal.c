@@ -118,7 +118,7 @@ static int open_metal(char *what, unsigned size)
     texels = list_new(device, GPU_TEXELS, 1), cuts = list_new(device, GPU_TEXELS, 1);
     id name = SEND0(id, device, "name");
     const char *words = name ? SEND0(const char *, name, "UTF8String") : 0;
-    snprintf(what, size, "%.100s (Metal)", words ? words : "the graphics chip");
+    snprintf(what, size, "%.100s", words ? words : "the graphics chip");
     if (queue && heads && points && tiles && memory && picture && texels && cuts)
         return 1;
     snprintf(what, size, "no room for the graphics chip's lists");
@@ -137,7 +137,7 @@ static int open_runtime(void)
     return send && get_class && selector && pool_push && pool_pop;
 }
 
-int gpu_open(char *what, unsigned size)
+static int metal_open(char *what, unsigned size)
 {
     if (!open_runtime()) {
         snprintf(what, size, "no Objective-C");
@@ -162,7 +162,7 @@ static void run(id encoder, id with, id to, const unsigned *params, int width, i
     SEND2(void, encoder, "dispatchThreadgroups:threadsPerThreadgroup:", groups, group);
 }
 
-const unsigned *gpu_draw(const GpuFrame *g)
+static const unsigned *metal_draw(const GpuFrame *g)
 {
     unsigned params[GPU_PARAMS];
     memcpy(params, g->params, sizeof params);
@@ -190,15 +190,17 @@ const unsigned *gpu_draw(const GpuFrame *g)
 
 #else /* Linux, where the Mac's program is tried under GNUstep */
 
-int gpu_open(char *what, unsigned size)
+static int metal_open(char *what, unsigned size)
 {
     snprintf(what, size, "no Metal here");
     return 0;
 }
 
-const unsigned *gpu_draw(const GpuFrame *g)
+static const unsigned *metal_draw(const GpuFrame *g)
 {
     return 0;
 }
 
 #endif
+
+const GpuEngine gpu_system = {"Metal", metal_open, metal_draw};

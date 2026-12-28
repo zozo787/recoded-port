@@ -20,6 +20,11 @@ one, and shares code with
 - [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB):
   `src/windows/pads.txt`, the list of known controllers, comes from it, altered. zlib
   licence; the notice is in the file and in the Windows package.
+- [MoltenVK](https://github.com/KhronosGroup/MoltenVK), by The Brenwill Workshop and
+  Khronos: Vulkan on a Mac, as they build it, in the Mac application. Apache License 2.0;
+  its text is in the application. It contains
+  [cereal](https://github.com/USCiLab/cereal):
+  [licenses/cereal-BSD-3.txt](licenses/cereal-BSD-3.txt).
 - [WABT](https://github.com/WebAssembly/wabt): the runtime of its `wasm2c` is
   compiled into the programs. Apache License 2.0:
   [licenses/wabt-Apache-2.0.txt](licenses/wabt-Apache-2.0.txt).

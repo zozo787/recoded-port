@@ -2,7 +2,7 @@
  * A 3D frame for the graphics chip: raster_shader.h draws it, there. This is
  * the processor's part, included by raster_native.c after raster.c, whose list
  * of textures it uses: it says what each pixel has to look at. Metal is in
- * mac/gpu_metal.c, Direct3D in windows/gpu_direct3d.c.
+ * mac/gpu_metal.c, Direct3D in windows/gpu_direct3d.c, Vulkan in gpu_vulkan.c.
  *
  * All is in numbers of 32 bits. PARAM: 0 width, 1 height, 2 colours of 8 bits a
  * channel, 3 slanted lines without steps, 4 DISP3DCNT, 5 the opacity that is
@@ -21,7 +21,7 @@
 
 #define TILE_SIDE 16 /* pixels */
 
-_Static_assert(GPU_HEADS == MAX_POLYS * 12 && GPU_POINTS == MAX_POLYS * MAX_POLY_VERTS * 12 && GPU_TEXELS == TEXELS, "gpu.h is not up to date");
+_Static_assert(GPU_HEADS == MAX_POLYS * 12 && GPU_POINTS == MAX_POLYS * MAX_POLY_VERTS * 12 && GPU_TEXELS == TEXELS && GPU_TEXTURES == SHEETS, "gpu.h is not up to date");
 static unsigned heads[GPU_HEADS], points[GPU_POINTS], tile_lists[GPU_TILES];
 static unsigned char console_memory[GPU_MEMORY];
 static GpuTexture new_textures[SHEETS];
@@ -116,6 +116,13 @@ static int touches(const unsigned *head, int tx, int ty)
             return 0;
     }
     return 1;
+}
+
+/* Another engine draws from now on: it has none of the textures. */
+static void gpu_forget(void)
+{
+    for (int i = 0; i < SHEETS; i++)
+        sheets[i].made = 0;
 }
 
 /* The frame begun, for the chip; 0 when it is too much for it. */
