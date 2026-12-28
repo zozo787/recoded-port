@@ -4,7 +4,16 @@ Each release takes its text from here: the part under its number. One line for e
 
 ## 0.33
 
-- Automatic updates, on Mac and Windows: when it opens, the launcher asks GitHub for the last release, installs it if it is newer, and opens again. The save and the settings stay, and a box under the View tab turns it off
+What is new since 0.29:
+
+- **Automatic updates**, on Mac and Windows: when it opens, the launcher installs the last release if it is newer, and opens again. The save and the settings stay, and a box under the View tab turns it off
+- **Import and Export of the save**: go on with the one of a cartridge or an emulator, or keep a copy of yours
+- **The launcher shows what your save holds**: place, level, time, munny, difficulty, and whether the story is finished
+- The save and the ROM are checked: the launcher says whether they are intact
+- Figures in 3D set to one side are in their place: Sora in the main menu, the shopkeepers, and the enemies of the reports
+- "Original Settings…" puts everything back as it was at first
+
+If you have 0.29, download this version by hand, one last time: the next ones install themselves.
 
 Known issues: those of 0.29. Keep a copy of your save.
 

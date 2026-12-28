@@ -123,7 +123,13 @@ int update_put(const char *package, const char *place)
         return 0;
     update_tidy(place);
     mkdir(disk, 0700);
-    if (RUN("/usr/bin/hdiutil", "attach", "-noverify", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", disk, package)) {
+    int open = 0;
+    for (int i = 0; i < 4 && !open; i++) { /* macOS is sometimes too busy for a moment here too */
+        if (i)
+            sleep(2);
+        open = RUN("/usr/bin/hdiutil", "attach", "-noverify", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", disk, package);
+    }
+    if (open) {
         done = find_app(disk, app, sizeof app) && RUN("/usr/bin/ditto", app, fresh) && !stat(program, &is) && is.st_mode & S_IXUSR;
         for (int i = 0; i < 10 && !RUN("/usr/bin/hdiutil", "detach", i < 5 ? "-quiet" : "-force", disk); i++)
             sleep(1); /* it is sometimes "busy" for a moment */
