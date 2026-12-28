@@ -502,9 +502,10 @@ static const struct {
     {DO_STRETCH, &stretch_flat, "In 16:9, Stretch Menus and Dialogues"},
     {DO_CORNER, &lower_in_corner, "Upper in 16:9: Lower Screen in its Corner"},
     {DO_HIDDEN, &lower_hidden, "Upper in 16:9: Hide the Lower Screen"},
+    {DO_RATE, &show_rate, "Show the FPS"},
     {DO_FULL, &full_view, "Full Screen"},
     {DO_SOUND, &sound_on, "Sound On"}};
-enum { SWITCHES = sizeof switches / sizeof switches[0], PICTURE_SWITCHES = 9 };
+enum { SWITCHES = sizeof switches / sizeof switches[0], PICTURE_SWITCHES = 10 };
 static const int details[3] = {1, 2, 4}, sizes[4] = {2, 3, 4, 6};
 
 static const struct {
@@ -718,7 +719,7 @@ static void make_first_pages(int first)
         switch_boxes[i] = ui_box(in, i < 3 ? 18 : 345, i < 3 ? 80 + i * 28 : 42 + (i - 3) * 28, i < 3 ? 310 : 320,
                                  app_title(switches[i].command), switches[i].command);
     switch_boxes[PICTURE_SWITCHES] = ui_box(in, 18, 252, 310, app_title(DO_FULL), DO_FULL);
-    ui_label(in, 345, 218, 320, 20, say("Greyed: no effect with the current choices."), PLAIN);
+    ui_label(in, 345, 246, 320, 20, say("Greyed: no effect with the current choices."), PLAIN);
 
     ui_label(in, 18, 300, 300, 20, say("Language"), STRONG);
     language_menu = ui_menu(in, 18, 326, 290, DO_LANGUAGE);

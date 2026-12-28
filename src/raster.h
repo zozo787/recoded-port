@@ -24,6 +24,10 @@
 #define KH_WIDE 128
 #define KH_SIDE 43
 #define KH_WIDTH (256 + 2 * KH_SIDE)
+/* Added to a picture for the window, to count them: the 3D is seen in it; it is
+   another moment of the 3D than the picture before. */
+#define KH_SEEN 256
+#define KH_MOVED 512
 #define KH_SCALE 15 /* the scale alone */
 
 typedef struct {

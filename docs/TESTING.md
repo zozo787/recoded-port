@@ -95,6 +95,7 @@ They need no ROM. Every build runs them first, and stops when one fails;
 | `controls_test.c` | The keys, the mouse's and the controllers' buttons, and the file that keeps the choices. |
 | `picture_test.c` | Where the two screens go in every arrangement of the options and several shapes of window, how they are drawn, and the files of the options and of the sound, damaged ones too. |
 | `raster_test.c` | The 3D renderer: simple frames whose picture is known, then random ones, which must be the same drawn 8 pixels at a time by several threads and pixel by pixel. |
+| `between_test.c` | The pictures drawn between two of the game's at 60 FPS: the camera is where the game would have put it, however fast it turns. |
 | `console_test.c` | Decompression, checksums, division, roots, sorting and copies, against known results. |
 | `pads_test.c` | Every controller of `pads.txt`, the guess for the others, Sony's and Nintendo's reports. |
 | `words_test.py` | The application's texts: all there in the five languages. |

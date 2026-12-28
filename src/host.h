@@ -141,6 +141,7 @@ int kh_gx_crisp(void);
 int kh_gx_width(void);
 int kh_gx_scenic(void);
 kh_u32 kh_gx_frames(void);
+kh_u32 kh_gx_moments(void); /* those shown: with KH_SMOOTH, the ones between two frames too */
 void kh_gx_dump(const char *path);
 void kh_video_frame(kh_u32 frame);
 void kh_input_frame(kh_u32 frame);

@@ -734,6 +734,60 @@ static inline Ints all_pass(const Rules *u, Floats depth, Floats stored)
     return u->depth_equal ? (depth <= stored + 0x200) & (depth >= stored - 0x200) : depth < stored;
 }
 
+/* As weigh(). */
+static inline Words weigh_all(Words c, Words a, Words d, Words b)
+{
+    if (frame.fine)
+        return (((c & 0xFF00FF) * a + (d & 0xFF00FF) * b) >> 5 & 0xFF00FF) | (((c & 0xFF00) * a + (d & 0xFF00) * b) >> 5 & 0xFF00);
+    Words out = {0};
+    for (int sh = 0; sh < 15; sh += 5)
+        out |= ((c >> sh & 31) * a + (d >> sh & 31) * b) >> 5 << sh;
+    return out;
+}
+
+static inline Ints lanes_of(kh_u32 bits)
+{
+    static const Ints each = {1, 2, 4, 8, 16, 32, 64, 128};
+    return ((Ints){0} + (int)bits & each) != 0;
+}
+
+static inline Ints bytes_at(const kh_u8 *from)
+{
+    Bytes b;
+    __builtin_memcpy(&b, from, sizeof b);
+    return __builtin_convertvector(b, Ints);
+}
+
+static inline void bytes_to(kh_u8 *to, Ints v)
+{
+    Bytes b = __builtin_convertvector(v, Bytes);
+    __builtin_memcpy(to, &b, sizeof b);
+}
+
+/* As blend() where translucent, as put() where solid; the others stay. */
+static void lay_all(const Row *l, const Rules *u, Ints color, Ints alpha, Floats depth, kh_u32 translucent, kh_u32 solid)
+{
+    Ints puts = lanes_of(solid), trans = bytes_at(l->trans), blends = lanes_of(translucent) & (trans != u->id + 1), was_color;
+    Ints old = bytes_at(l->alpha), any = puts | blends;
+    Floats was_depth;
+    __builtin_memcpy(&was_color, l->color, sizeof was_color);
+    if (u->blending && translucent) {
+        Ints over = blends & (old != 0);
+        color = choose(over, (Ints)weigh_all((Words)color, (Words)alpha + 1, (Words)was_color, 31 - (Words)alpha), color);
+        alpha = choose(over & (old > alpha), old, alpha);
+    }
+    color = choose(any, color, was_color);
+    __builtin_memcpy(l->color, &color, sizeof color);
+    bytes_to(l->alpha, choose(any, alpha, old));
+    bytes_to(l->trans, choose(puts, (Ints){0}, choose(blends, (Ints){0} + (u->id + 1), trans)));
+    Ints deep = u->update_depth ? any : puts;
+    __builtin_memcpy(&was_depth, l->depth, sizeof was_depth);
+    depth = choose_f(deep, depth, was_depth);
+    __builtin_memcpy(l->depth, &depth, sizeof depth);
+    if (solid)
+        bytes_to(l->id, choose(puts, (Ints){0} + u->id, bytes_at(l->id)));
+}
+
 static void draw_pixels(const Span *a, int from, int to)
 {
     const Polygon *p = a->p;
@@ -846,6 +900,19 @@ static void draw_pixels(const Span *a, int from, int to)
             __builtin_memset(on->top.trans + x, 0, 8);
             __builtin_memset(on->cover + x, 31, 8);
             continue;
+        }
+        if (x + 8 <= width) { /* else the next line would be written to, which may be another thread's */
+            Ints covers = bytes_at(on->cover + x), drawn = (alpha > 0) & (covered >= 16);
+            if (u->alpha_test)
+                drawn &= alpha > u->alpha_ref;
+            kh_u32 translucent = first & bits_of(drawn & (alpha < 31) & (covers == 31));
+            if (translucent | solid) {
+                Row here = {on->top.color + x, on->top.alpha + x, on->top.depth + x, on->top.id + x, on->top.trans + x};
+                lay_all(&here, u, color, alpha, depth, translucent, solid);
+                if (solid)
+                    bytes_to(on->cover + x, choose(lanes_of(solid), (Ints){0} + 31, covers));
+                seen &= ~(translucent | solid);
+            }
         }
         for (kh_u32 left = seen; left; left &= left - 1) {
             int k = __builtin_ctz(left), opaque = alpha[k];

@@ -5,8 +5,8 @@
  * the memory it is drawn from stays still.
  *
  * The other threads ask for little urgency: a Mac then gives them its frugal
- * cores, which do the same work for a fraction of the heat. When the game has
- * to wait long for them, too often, they ask for as much as the game.
+ * cores, which do the same work for a fraction of the heat. When two pictures
+ * running take long, they ask for as much as the game, until it is calm again.
  */
 #include "runtime_native.h"
 
@@ -32,7 +32,7 @@ static unsigned char *memory;
 
 #define GROUPS 24 /* of 8 DS lines */
 #define MOST 5    /* threads: the game's and four more, as many as a Mac has frugal cores */
-#define LONG 6e-3 /* seconds: a wait that may cost a picture */
+#define LONG 6e-3 /* seconds to draw: a little more, with the rest of the game, and pictures are missed */
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t begun = PTHREAD_COND_INITIALIZER, done = PTHREAD_COND_INITIALIZER;
@@ -54,16 +54,28 @@ static void take_groups(void)
     }
 }
 
-/* After the game's own part: how long it waited for the others'. */
-static void note_wait(double seconds)
+/* Whether the helpers are to hurry, from what the last picture took. They begin
+   at the second long one: a fight does not wait. They stop when the frugal
+   cores, about three times slower, would do for five seconds running; if that
+   soon proves wrong, the next time they wait longer. */
+static int pace(int hurry, double took)
 {
-    static int frames, late;
-    late += seconds > LONG;
-    if (++frames == 600) { /* ten seconds */
-        if (late > 12)
-            hurried = 1;
-        frames = late = 0;
+    enum { REST = 300, MOST_REST = 3600 }; /* pictures */
+    static int strain, calm, rest = REST;
+    if (hurry) {
+        calm = took < LONG / 3 ? calm + 1 : 0;
+        if (calm < rest)
+            return 1;
+        calm = strain = 0;
+        return 0;
     }
+    calm++; /* pictures since then */
+    strain = took > LONG ? strain + 4 : strain > 0 ? strain - 1 : 0;
+    if (strain < 7)
+        return 0;
+    rest = calm >= 2 * REST ? REST : rest < MOST_REST ? rest * 2 : rest;
+    calm = 0;
+    return 1;
 }
 
 static void *help(void *unused)
@@ -82,8 +94,9 @@ static void *help(void *unused)
         seen = turn;
         pthread_mutex_unlock(&lock);
 #if defined(__APPLE__)
-        if (hurried && asked != 0x21 && urgency)
-            urgency(asked = 0x21, 0); /* as the game's own thread */
+        unsigned now = hurried ? 0x21 /* as the game's own thread */ : 0x11;
+        if (now != asked && urgency)
+            urgency(asked = now, 0);
 #endif
         take_groups();
         pthread_mutex_lock(&lock);
@@ -124,6 +137,8 @@ void raster_draw(unsigned char *ram, unsigned at)
         started = 1;
         start_helpers();
     }
+    struct timespec from, to;
+    clock_gettime(CLOCK_MONOTONIC, &from);
     kh_raster_begin((const Raster *)(ram + at));
     drawn_groups = 0;
     next_group = 0; /* from here on, whoever is free may begin, even one late from the last frame */
@@ -135,13 +150,11 @@ void raster_draw(unsigned char *ram, unsigned at)
     }
     take_groups();
     if (helpers) {
-        struct timespec from, to;
-        clock_gettime(CLOCK_MONOTONIC, &from);
         pthread_mutex_lock(&lock);
         while (drawn_groups < GROUPS)
             pthread_cond_wait(&done, &lock);
         pthread_mutex_unlock(&lock);
         clock_gettime(CLOCK_MONOTONIC, &to);
-        note_wait((double)(to.tv_sec - from.tv_sec) + (double)(to.tv_nsec - from.tv_nsec) / 1e9);
+        hurried = pace(hurried, (double)(to.tv_sec - from.tv_sec) + (double)(to.tv_nsec - from.tv_nsec) / 1e9);
     }
 }

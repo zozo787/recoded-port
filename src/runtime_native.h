@@ -23,6 +23,7 @@ unsigned front_input(void);
 /* How much larger than the DS to draw the 3D, 0 when nobody said; FRONT_FINE is
    added for colours of 8 bits a channel (KH_FINE of raster.h). */
 enum { FRONT_FINE = 16, FRONT_CRISP = 32, FRONT_SMOOTH = 64, FRONT_WIDE = 128 }; /* the last ones: KH_CRISP, KH_SMOOTH, KH_WIDE */
+enum { FRONT_SEEN = 256, FRONT_MOVED = 512 }; /* KH_SEEN, KH_MOVED */
 enum { FRONT_WIDTH = 342 }; /* KH_WIDTH: the upper picture's, in pixels of the DS, where FRONT_WIDE is added */
 int front_scale(void);
 /* 256 (or FRONT_WIDTH) x 192 times each one's scale: BGR555, or 0x00BBGGRR of 32 bits where FRONT_FINE is added */
@@ -35,6 +36,7 @@ void front_tap(unsigned key); /* one short press, for a notch of the mouse's whe
 void front_pen(int down, int x, int y);    /* on the lower screen, 0-255 and 0-191 */
 void front_set_scale(int scale);
 int front_rate(void); /* pictures a second */
+int front_shown(void); /* moments of the game the window had in the last second: 30 or 60 in 3D; 0 at first */
 int front_load(void); /* the processor's work in the last second, 100 for one core */
 #define FRONT_ROOM (FRONT_WIDTH * 4 * 192 * 4)
 /* The last pictures, 0x00RRGGBB, and those of the time before: they stay as they

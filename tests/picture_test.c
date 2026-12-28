@@ -13,6 +13,8 @@ static int asked_scale;
 void front_set_scale(int scale) { asked_scale = scale; }
 void front_set_volume(double v) { volume = v; }
 void front_pen(int down, int x, int y) { (void)down, (void)x, (void)y; }
+static int shown;
+int front_shown(void) { return shown; }
 FILE *khn_fopen(const char *path, const char *mode) { return fopen(path, mode); }
 
 static int near_to(double a, double b) { return a - b < 0.01 && b - a < 0.01; }
@@ -109,6 +111,34 @@ static void drawing(const char *path)
     small[1][100] = 5;
     look_at_pictures(two, scales, widths);
     T(!lower_empty);
+    /* The FPS: in the corner only, whole, and only when asked for. */
+    static unsigned plain[FRONT_ROOM];
+    static const double sizes[][2] = {{256, 192}, {512, 384}, {1024, 576}, {1920, 1080}, {0, 0}};
+    for (int wide = 256; wide <= FRONT_WIDTH; wide += FRONT_WIDTH - 256)
+        for (int i = 0; i < 5; i++)
+            for (int rate = 0; rate < 1200; rate += rate < 12 ? 1 : 97) {
+                size_t out = (size_t)wide * SHARP, count = out * 192 * SHARP;
+                int scale = wide > 256 ? 2 : 1; /* the DS's own size is never wide */
+                places[0].w = sizes[i][0], places[0].h = sizes[i][1];
+                shown = rate, show_rate = 0;
+                draw_screen(small[0], scale, wide, plain, 0);
+                show_rate = 1;
+                draw_screen(small[0], scale, wide, big, 0);
+                int inside = 1, bright = 0;
+                for (size_t k = 0; k < count; k++)
+                    if (big[k] != plain[k]) {
+                        inside &= k / out < 60 && k % out < 260;
+                        bright += (big[k] & 255) > 200;
+                    }
+                T(inside && (bright > 50) == (rate > 0));
+            }
+    shown = 60;
+    is_new(small[0], small[0], 1, 256, 0);
+    T(!is_new(small[0], small[0], 1, 256, 0));
+    shown = 59;
+    T(is_new(small[0], small[0], 1, 256, 0));
+    show_rate = 0;
+    T(is_new(small[0], small[0], 1, 256, 0) && !is_new(small[0], small[0], 1, 256, 0));
     /* The window's picture as a file. */
     char head[32] = "";
     Rect window = {0, 0, 320, 200};
@@ -127,20 +157,20 @@ static void drawing(const char *path)
 static void choices(const char *path)
 {
     int *const flags[] = {&fine_colors, &crisp_lines, &smooth_moves, &wide_view, &lower_in_corner, &lower_hidden, &wide_lower,
-                          &stretch_flat, &side_by_side, &full_view};
+                          &stretch_flat, &side_by_side, &full_view, &show_rate};
     static const int details[] = {1, 2, 4};
     for (int n = 0; n < 300; n++) {
-        int kept[10], detail = chosen_detail = details[any(3)];
+        int kept[11], detail = chosen_detail = details[any(3)];
         long size = chosen_size = 2 + any(5);
-        for (int i = 0; i < 10; i++)
+        for (int i = 0; i < 11; i++)
             kept[i] = *flags[i] = any(2);
         write_detail(path);
         chosen_detail = 0, chosen_size = 0;
-        for (int i = 0; i < 10; i++)
+        for (int i = 0; i < 11; i++)
             *flags[i] = !kept[i];
         read_detail(path);
         int same = chosen_detail == detail && chosen_size == size;
-        for (int i = 0; i < 10; i++)
+        for (int i = 0; i < 11; i++)
             same &= *flags[i] == kept[i];
         T(same);
         set_detail();
@@ -155,12 +185,15 @@ static void choices(const char *path)
             write_text(path, texts[i]);
         read_detail(path);
         T(chosen_detail == 2 && chosen_size == 4);
-        for (int k = 0; k < 10; k++)
+        for (int k = 0; k < 11; k++)
             T(*flags[k] == 0 || *flags[k] == 1);
     }
     write_text(path, "4 0 1");
     read_detail(path);
-    T(chosen_detail == 4 && !fine_colors && crisp_lines && smooth_moves && !wide_view && lower_in_corner && stretch_flat && !full_view);
+    T(chosen_detail == 4 && !fine_colors && crisp_lines && smooth_moves && !wide_view && lower_in_corner && stretch_flat && !full_view && !show_rate);
+    write_text(path, "2 1 1 1 0 1 0 0 1 0 4 1"); /* 0.33 had no FPS to show */
+    read_detail(path);
+    T(full_view && !show_rate);
 
     for (int on = 0; on < 2; on++)
         for (int level = 1; level <= 100; level++) {

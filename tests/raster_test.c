@@ -179,8 +179,46 @@ static void random_frame(void)
     T(most <= 31);
 }
 
+/* When a Mac's quick cores are asked for, by what the pictures take. */
+static int after(int hurry, int pictures, double took)
+{
+    while (pictures--)
+        hurry = pace(hurry, took);
+    return hurry;
+}
+
+static void paces(void)
+{
+    int hurry = after(0, 1000, 0.004);
+    T(!hurry);
+    for (int i = 0; i < 50; i++) /* one long picture now and then is nothing */
+        hurry = after(after(hurry, 1, 0.02), 10, 0.004);
+    T(!hurry);
+    hurry = after(hurry, 2, 0.009); /* a fight begins */
+    T(hurry);
+    hurry = after(hurry, 5000, 0.004); /* the quick ones are needed: the others would take 12 ms */
+    T(hurry);
+    T(after(hurry, 299, 0.001) == 1);
+    hurry = after(1, 1, 0.001);
+    T(!hurry);
+    /* On the edge it does not swing: it stays longer each time. */
+    int turns = 0;
+    for (int i = 0; i < 36000; i++) {
+        int next = pace(hurry, hurry ? 0.0015 : 0.007);
+        turns += next != hurry;
+        hurry = next;
+    }
+    T(turns < 30);
+    /* Once it is calm for long, soon back to the frugal ones. */
+    hurry = after(after(hurry, 3600, 0.001), 1000, 0.002);
+    T(!hurry);
+    hurry = after(after(after(hurry, 2, 0.01), 300, 0.001), 1, 0.001);
+    T(!hurry);
+}
+
 int main(void)
 {
+    paces();
     ram = calloc(1, SIZE), kept = malloc(SIZE);
     f = (Raster *)(ram + FRAME), shapes = (Polygon *)(ram + LIST);
     putenv("KH_3D_THREADS=4");

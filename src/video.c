@@ -1033,6 +1033,10 @@ void kh_video_frame(kh_u32 frame)
         kh_video_draw();
         const void *main = scales[0] > 1 ? (const void *)large : screen[0], *sub = screen[1];
         int scale = scales[0] + (scales[0] > 1 && fine ? KH_FINE : 0) + (scales[0] > 1 && large_width > W ? KH_WIDE : 0);
+        static kh_u32 moments;
+        if ((rd32(0x04000000) & 0x108) == 0x108) /* BG0, and it is the 3D */
+            scale += KH_SEEN + (kh_gx_moments() != moments ? KH_MOVED : 0);
+        moments = kh_gx_moments();
         if (top_engine())
             kh_window_picture(sub, 1, main, scale);
         else

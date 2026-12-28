@@ -2,6 +2,14 @@
 
 Each release takes its text from here: the part under its number. One line for each paragraph: GitHub would keep the line ends.
 
+## 0.34
+
+- With 60 FPS, blocks no longer jump into the picture for a moment when the camera turns fast
+- On a Mac, fewer pictures are missed in fights at × 2 and × 4: the quick cores of the processor help as soon as they are needed, and rest when it is calm
+- "Show the FPS", under the View tab and in the View menu: how many pictures a second are really shown, in a corner of the upper screen
+
+Known issues: those of 0.29. Keep a copy of your save.
+
 ## 0.33
 
 What is new since 0.29:

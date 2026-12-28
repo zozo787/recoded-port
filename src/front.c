@@ -31,6 +31,8 @@ int front_open(void)
 static struct {
     unsigned colors[2][FRONT_ROOM];
     int scales[2], widths[2];
+    int still; /* its 3D is that of the picture before */
+    double at; /* when it was made, in seconds */
 } store[4];
 static int filled = 0, complete = 1, taken_now = 2, taken_before = 3;
 static int fresh;
@@ -51,6 +53,30 @@ void front_set_scale(int scale)
 int front_rate(void)
 {
     return picture_rate;
+}
+
+/* What the player sees, unlike front_rate: a picture whose 3D has not moved is no
+   new one, nor is one the window had no time for. Where nothing moves at all, or
+   without 3D, every picture counts. */
+static _Atomic int shown_rate;
+
+int front_shown(void)
+{
+    return shown_rate;
+}
+
+static void count_shown(int still, double now)
+{
+    static double since;
+    static int all, moved;
+    double took = now - since;
+    all++;
+    moved += !still;
+    if (took < 1)
+        return;
+    shown_rate = took < 3 ? (int)((moved ? moved : all) / took + 0.5) : 0; /* longer: the first one, or the computer was asleep */
+    since = now;
+    all = moved = 0;
 }
 
 int front_load(void)
@@ -106,7 +132,12 @@ void front_picture(const void *top, int top_scale, const void *bottom, int botto
     count_picture();
     convert(top, top_scale, filled, 0);
     convert(bottom, bottom_scale, filled, 1);
+    int still = ((top_scale | bottom_scale) & (FRONT_SEEN | FRONT_MOVED)) == FRONT_SEEN;
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    store[filled].at = t.tv_sec + t.tv_nsec / 1e9;
     pthread_mutex_lock(&lock);
+    store[filled].still = still && (!fresh || store[complete].still); /* the window may not have had the one before */
     int was = complete;
     complete = filled;
     filled = was;
@@ -126,6 +157,8 @@ int front_take(unsigned *now[2], unsigned *before[2], int scales[2], int widths[
     }
     fresh = 0;
     pthread_mutex_unlock(&lock);
+    if (is)
+        count_shown(store[taken_now].still, store[taken_now].at);
     for (int s = 0; s < 2; s++) {
         now[s] = store[taken_now].colors[s];
         before[s] = store[taken_before].colors[s];

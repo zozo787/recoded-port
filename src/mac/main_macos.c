@@ -1458,6 +1458,7 @@ void sys_words(void)
     entry(menu, DO_CORNER, "");
     entry(menu, DO_HIDDEN, "b");
     line(menu);
+    entry(menu, DO_RATE, "");
     /* The system's own command: it would add another one to the menu. */
     id full = SEND3(id, menu, "addItemWithTitle:action:keyEquivalent:", string(app_title(DO_FULL)), selector("toggleFullScreen:"), string("f"));
     SEND1(void, full, "setKeyEquivalentModifierMask:", 1ul << 20 | 1ul << 18); /* control and command */

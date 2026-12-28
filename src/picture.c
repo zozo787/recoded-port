@@ -30,6 +30,7 @@ int chosen_detail = 2, fine_colors = 1, crisp_lines = 1, smooth_moves = 1, wide_
 int wide_lower, stretch_flat = 1;
 int full_view;                          /* the window fills the monitor */
 int lower_in_corner = 1, lower_hidden; /* where the lower screen is beside a wide one */
+int show_rate;                         /* the FPS, in a corner of the upper screen */
 long chosen_size = 4;                  /* the window's, in halves of the DS's */
 int upper_width = 256;                 /* the upper picture's now: the game has flat ones too */
 int lower_empty;                       /* nothing on the lower screen, as in the films and dialogues */
@@ -238,6 +239,53 @@ static void draw_border(unsigned *out)
         }
 }
 
+/* The FPS in the upper screen's corner: small letters of 5 x 7 points on a dark
+   plate. A point of theirs is that many pixels of the picture: fewer in a large
+   window, where the text would be larger than needed. */
+static int rate_point(void)
+{
+    return places[0].h >= 900 ? 2 : places[0].h >= 550 ? 3 : 4;
+}
+
+static void draw_rate(unsigned *out, int wide)
+{
+    static const unsigned char letters[13][7] = { /* a line of points each, from the left: 16 8 4 2 1 */
+        {14, 17, 19, 21, 25, 17, 14}, {4, 12, 4, 4, 4, 4, 14}, {14, 17, 1, 2, 4, 8, 31}, {31, 2, 4, 2, 1, 17, 14},
+        {2, 6, 10, 18, 31, 2, 2}, {31, 16, 30, 1, 1, 17, 14}, {6, 8, 16, 30, 17, 17, 14}, {31, 1, 2, 4, 8, 8, 8},
+        {14, 17, 17, 14, 17, 17, 14}, {14, 17, 17, 15, 1, 2, 12},
+        {31, 16, 16, 30, 16, 16, 16}, {30, 17, 17, 30, 16, 16, 16}, {15, 16, 16, 14, 1, 1, 30}}; /* 0 to 9, F, P, S */
+    int rate = front_shown(), text[8], count = 0;
+    if (rate <= 0)
+        return;
+    rate = rate > 999 ? 999 : rate;
+    if (rate > 99)
+        text[count++] = rate / 100;
+    if (rate > 9)
+        text[count++] = rate / 10 % 10;
+    text[count++] = rate % 10;
+    text[count++] = -1;
+    for (int i = 10; i < 13; i++)
+        text[count++] = i;
+    int point = rate_point(), edge = 8, points = 2 + 6 * count + 1;
+    /* A flat picture may be stretched in the window: not these letters. */
+    double stretched = places[0].h > 0 && places[0].w > 0 ? places[0].w * 192 / (places[0].h * wide) : 1;
+    int w = (int)(points * point / stretched + 0.5), h = 11 * point;
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            int lit = 0, row = y / point - 2;
+            for (int k = 0; k < 4 && row >= 0 && row < 7; k++) { /* four looks across a pixel, for even edges */
+                int at = (int)((x + (k + 0.5) / 4) * stretched / point) - 2, which = at >= 0 ? at / 6 : count;
+                lit += which < count && text[which] >= 0 && at % 6 < 5 && letters[text[which]][row] >> (4 - at % 6) & 1;
+            }
+            unsigned *p = &out[(edge + y) * wide * SHARP + edge + x], made = 0;
+            for (int k = 0; k < 24; k += 8) {
+                unsigned c = (*p >> k & 255) * 2 / 5;
+                made |= (c + (240 - c) * (unsigned)lit / 4) << k;
+            }
+            *p = made;
+        }
+}
+
 void draw_screen(const unsigned *in, int scale, int wide, unsigned *out, int screen)
 {
     enlarge(in, scale, wide, out, screen);
@@ -245,6 +293,8 @@ void draw_screen(const unsigned *in, int scale, int wide, unsigned *out, int scr
         draw_pointer(out);
         if (cornered)
             draw_border(out);
+    } else if (show_rate) {
+        draw_rate(out, wide);
     }
 }
 
@@ -280,9 +330,11 @@ void write_view(const char *path, Rect b, unsigned *const picture[2], const int 
    the same, the lower one above all, and to make and send one costs. */
 int is_new(const unsigned *in, const unsigned *last, int scale, int wide, int screen)
 {
-    static struct { int scale, wide, crisp, border, pointer, x, y, size, down; } before[2];
+    static struct { int scale, wide, crisp, border, pointer, x, y, size, down, rate; } before[2];
     __typeof__(before[0]) now = {scale, wide, crisp_lines && chosen_detail > 1, screen && cornered,
-                                 0, 0, 0, 0, 0};
+                                 0, 0, 0, 0, 0, 0};
+    if (!screen && show_rate)
+        now.rate = front_shown(), now.size = (int)places[0].w * 4096 + (int)places[0].h;
     if (screen && pointer_time > 0)
         now.pointer = pointer_time < POINTER_FADES ? pointer_time : POINTER_FADES, now.x = (int)(pointer_x * 8), now.y = (int)(pointer_y * 8),
         now.size = (int)places[1].w * 4096 + (int)places[1].h, now.down = pointer_down;
@@ -343,8 +395,8 @@ void write_detail(const char *path)
 {
     FILE *f = khn_fopen(path, "w");
     if (f) {
-        fprintf(f, "%d %d %d %d %d %d %d %d %d %d %ld %d\n", chosen_detail, fine_colors, crisp_lines, smooth_moves, wide_view,
-                lower_in_corner, lower_hidden, wide_lower, stretch_flat, side_by_side, chosen_size, full_view);
+        fprintf(f, "%d %d %d %d %d %d %d %d %d %d %ld %d %d\n", chosen_detail, fine_colors, crisp_lines, smooth_moves, wide_view,
+                lower_in_corner, lower_hidden, wide_lower, stretch_flat, side_by_side, chosen_size, full_view, show_rate);
         fclose(f);
     }
 }
@@ -352,12 +404,12 @@ void write_detail(const char *path)
 void read_detail(const char *path)
 {
     /* A note of an older version has the first ones only. */
-    int detail = 0, fine = 1, crisp = 1, moves = 1, wide = 0, corner = 1, hidden = 0, lower = 0, stretch = 1, side = 0, full = 0;
+    int detail = 0, fine = 1, crisp = 1, moves = 1, wide = 0, corner = 1, hidden = 0, lower = 0, stretch = 1, side = 0, full = 0, rate = 0;
     long size = 4;
     FILE *f = khn_fopen(path, "r");
     if (f) {
-        if (fscanf(f, "%d %d %d %d %d %d %d %d %d %d %ld %d", &detail, &fine, &crisp, &moves, &wide, &corner, &hidden, &lower, &stretch,
-                   &side, &size, &full) < 1)
+        if (fscanf(f, "%d %d %d %d %d %d %d %d %d %d %ld %d %d", &detail, &fine, &crisp, &moves, &wide, &corner, &hidden, &lower, &stretch,
+                   &side, &size, &full, &rate) < 1)
             detail = 0;
         fclose(f);
     }
@@ -372,6 +424,7 @@ void read_detail(const char *path)
     stretch_flat = stretch != 0;
     side_by_side = side != 0;
     full_view = full != 0;
+    show_rate = rate != 0;
     chosen_size = size >= 2 && size <= 6 ? size : 4;
 }
 

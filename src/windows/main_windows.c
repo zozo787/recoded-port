@@ -563,7 +563,7 @@ void sys_words(void)
                {DO_SIZE + 3, "Ctrl+2", 0}, {DO_SIZE + 4, "Ctrl+3", 0}, {DO_SIZE + 6, "Ctrl+4", 0}, {0, 0, 0},
                {DO_DETAIL + 1, "", 0}, {DO_DETAIL + 2, "", 0}, {DO_DETAIL + 4, "", 0}, {DO_FINE, "", 0}, {DO_CRISP, "", 0},
                {DO_SMOOTH, "", 0}, {0, 0, 0}, {DO_WIDE, "Ctrl+E", 0}, {DO_LOWER, "", 0}, {DO_STRETCH, "", 0},
-               {DO_CORNER, "", 0}, {DO_HIDDEN, "Ctrl+B", 0}, {0, 0, 0}, {DO_FULL, "F11", 0},
+               {DO_CORNER, "", 0}, {DO_HIDDEN, "Ctrl+B", 0}, {0, 0, 0}, {DO_RATE, "", 0}, {DO_FULL, "F11", 0},
                {0, 0, "Sound"}, {DO_SOUND, "Ctrl+U", 0}, {DO_VOLUME, "", 0}, {DO_LOUDER, "Ctrl++", 0}, {DO_SOFTER, "Ctrl+-", 0},
                {0, 0, "Help"}, {DO_LATEST, "", 0}, {DO_STATE, "Ctrl+D", 0}};
     HMENU menu = 0, old = bar;

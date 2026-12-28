@@ -76,6 +76,7 @@ static int wide;   /* likewise KH_WIDE */
 static int store_wide[4]; /* the lists' */
 static int store_scenic[4]; /* whether they have anything seen in perspective */
 static float store_view[4][16]; /* from the game's world to where it is seen, by the camera of each */
+static float store_camera[4][16], store_lens[4][16]; /* the two parts of it: where the camera is, and its perspective */
 static float store_eye[4];      /* the depth that the camera's own place has there */
 static int store_viewed[4];     /* whether that is known */
 static int flat; /* the shape being placed is not seen in perspective: part of the display */
@@ -174,6 +175,13 @@ static int wanted_scale(void)
     int more = scale & (KH_FINE | KH_CRISP | KH_SMOOTH | KH_WIDE);
     scale &= KH_SCALE;
     return scale >= 4 ? 4 + more : scale >= 2 ? 2 + more : 1;
+}
+
+static kh_u32 moments;
+
+kh_u32 kh_gx_moments(void)
+{
+    return moments;
 }
 
 kh_u32 kh_gx_frames(void)
@@ -371,6 +379,8 @@ static void note_view(int store)
             for (int k = 0; k < 3; k++)
                 v += (float)c[3 * i + k] / 4096 * (float)proj.m[4 * k + j];
             store_view[store][4 * i + j] = v / 4096;
+            store_camera[store][4 * i + j] = j < 3 ? (float)c[3 * i + j] / 4096 : i == 3;
+            store_lens[store][4 * i + j] = (float)proj.m[4 * i + j] / 4096;
         }
     store_eye[store] = (float)proj.m[14] / 4096;
     store_viewed[store] = 1;
@@ -1321,6 +1331,41 @@ static int from_view_to_view(const float *from, const float *to, float out[16])
     return 1;
 }
 
+/* What takes a place seen by the second camera to where one halfway sees it. It
+   has made half of the turn and half of the way: brought back behind Sora, it
+   goes around as the game's does. The middle of the two pictures would not do:
+   at 50 degrees a frame, that is seen from a tenth further away, through what
+   is behind the camera. */
+static int to_halfway(int before, int after, float out[16])
+{
+    static const float one[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    float way[16], half[16], sum[16], lens[16], rest[16];
+    if (!from_view_to_view(store_camera[before], store_camera[after], way))
+        return 0;
+    /* The turn, as a quaternion: with 1 added to its first number, half of it. */
+    float turn = 1 + way[0] + way[5] + way[10];
+    if (turn < 0.1f)
+        return 0;
+    float w = root(turn) / 2;
+    float x = (way[6] - way[9]) / (4 * w), y = (way[8] - way[2]) / (4 * w), z = (way[1] - way[4]) / (4 * w);
+    w += 1;
+    float size = 2 / (w * w + x * x + y * y + z * z);
+    kh_memcpy(half, one, sizeof half);
+    half[0] = 1 - size * (y * y + z * z), half[1] = size * (x * y + w * z), half[2] = size * (x * z - w * y);
+    half[4] = size * (x * y - w * z), half[5] = 1 - size * (x * x + z * z), half[6] = size * (y * z + w * x);
+    half[8] = size * (x * z + w * y), half[9] = size * (y * z - w * x), half[10] = 1 - size * (x * x + y * y);
+    /* The way that, made twice with this turn between, is the whole. */
+    for (int i = 0; i < 16; i++) {
+        sum[i] = half[i] + (i % 5 == 0 && i < 15 ? 1 : 0);
+        lens[i] = (store_lens[before][i] + store_lens[after][i]) / 2;
+    }
+    if (!from_view_to_view(sum, one, rest))
+        return 0;
+    for (int j = 0; j < 3; j++)
+        half[12 + j] = way[12] * rest[j] + way[13] * rest[4 + j] + way[14] * rest[8 + j];
+    return from_view_to_view(half, lens, rest) && from_view_to_view(store_lens[after], rest, out);
+}
+
 /* Whether the camera has jumped rather than moved: it looks elsewhere, by more
    than 60 degrees (35 if it was still: brought back behind Sora it takes three
    frames to turn that fast), or its place is another, by more than five blocks.
@@ -1355,10 +1400,9 @@ static int has_jumped(int before, int after, const float onward[16])
     return along < (still ? 0.82f : 0.5f) || far > 7.5f || leaps;
 }
 
-static void see_from(Shape *p, const float m[16])
+static void see_from(Vertex *v, int count, const float m[16])
 {
-    for (int i = 0; i < p->count; i++) {
-        Vertex *v = &p->v[i];
+    for (; count--; v++) {
         float x = v->x, y = v->y, z = v->z, w = v->w;
         v->x = x * m[0] + y * m[4] + z * m[8] + w * m[12];
         v->y = x * m[1] + y * m[5] + z * m[9] + w * m[13];
@@ -1414,10 +1458,10 @@ static int make_between(int before, int after)
     static Shape moved[MAX_SHAPES];
     const Shape *first = shape_store[before], *a = first, *b = shape_store[after]; /* a: the first as the new camera sees it */
     int an = shape_counts[before], bn = shape_counts[after];
-    float onward[16], back[16];
+    float onward[16], halfway[16];
     int turns = store_viewed[before] && store_viewed[after]
                 && from_view_to_view(store_view[before], store_view[after], onward)
-                && from_view_to_view(store_view[after], store_view[before], back);
+                && to_halfway(before, after, halfway);
     if (turns && has_jumped(before, after, onward)) {
         smooth_cuts++;
         return 0;
@@ -1426,7 +1470,7 @@ static int make_between(int before, int after)
         kh_memcpy(moved, first, (kh_u32)an * sizeof moved[0]);
         for (int i = 0; i < an; i++)
             if (!moved[i].flat)
-                see_from(&moved[i], onward);
+                see_from(moved[i].v, moved[i].count, onward);
         a = moved;
     }
     kh_memset(used, 0, sizeof used);
@@ -1506,25 +1550,14 @@ static int make_between(int before, int after)
         kh_memcpy(v, b[j].v, sizeof v);
         poly_attr = b[j].attr;
         int whirl = turns && whirls[j];
-        if ((!pair[j] || whirl) && turns && !b[j].flat) {
-            static Shape was;
-            was = b[j];
-            for (int i = 0; whirl && i < b[j].count; i++) {
-                was.v[i].x -= whirl_way[j][0];
-                was.v[i].y -= whirl_way[j][1];
-                was.v[i].z -= whirl_way[j][2];
-                was.v[i].w -= whirl_way[j][2];
-            }
-            see_from(&was, back);
-            for (int i = 0; i < b[j].count; i++) {
-                v[i].x = (v[i].x + was.v[i].x) / 2;
-                v[i].y = (v[i].y + was.v[i].y) / 2;
-                v[i].z = (v[i].z + was.v[i].z) / 2;
-                v[i].w = (v[i].w + was.v[i].w) / 2;
-            }
+        for (int i = 0; whirl && i < b[j].count; i++) {
+            v[i].x -= whirl_way[j][0] / 2;
+            v[i].y -= whirl_way[j][1] / 2;
+            v[i].z -= whirl_way[j][2] / 2;
+            v[i].w -= whirl_way[j][2] / 2;
         }
         if (pair[j] && !whirl) {
-            const Shape *o = &first[pair[j] - 1];
+            const Shape *o = &a[pair[j] - 1];
             int same = !((o->texparam ^ b[j].texparam) & 0x3FFFFFFF);
             for (int i = 0; same && i < b[j].count; i++) { /* a texture that slides, not one that changes */
                 float ds = v[i].s - o->v[i].s, dt = v[i].t - o->v[i].t;
@@ -1548,6 +1581,8 @@ static int make_between(int before, int after)
             if (old && new)
                 poly_attr = (poly_attr & ~(31u << 16)) | (old + new + 1) / 2 << 16;
         }
+        if (turns && !b[j].flat)
+            see_from(v, b[j].count, halfway);
         tex_param = b[j].texparam;
         pal_base = b[j].palbase;
         swap_param = b[j].swap;
@@ -1602,6 +1637,7 @@ void kh_gx_refresh(void)
         return;
     }
     waited = 0;
+    moments += next_list || halfway; /* else the same one is drawn again */
     if (next_list) {
         Polygon *before = drawn_list;
         int made = smooth && before && since > 1

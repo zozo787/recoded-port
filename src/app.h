@@ -13,14 +13,14 @@
 
 #include <stddef.h>
 
-#define KH_VERSION "0.33"
+#define KH_VERSION "0.34"
 #define TITLE "Kingdom Hearts Re:coded"
 
 /* --- Commands: of the menus and of the settings' window ----------------------- */
 
 enum {
     DO_SETTINGS = 100, DO_KEYS, DO_VOLUME, DO_LAUNCHER, DO_QUIT, DO_ROM, DO_FOLDER, DO_EXPORT, DO_LATEST, DO_FULL, DO_SOUND, DO_LOUDER, DO_SOFTER, DO_STATE,
-    DO_SIDE, DO_FINE, DO_CRISP, DO_SMOOTH, DO_WIDE, DO_LOWER, DO_STRETCH, DO_CORNER, DO_HIDDEN,
+    DO_SIDE, DO_FINE, DO_CRISP, DO_SMOOTH, DO_WIDE, DO_LOWER, DO_STRETCH, DO_CORNER, DO_HIDDEN, DO_RATE,
     DO_DETAIL = 130, /* + 1, 2 or 4 */
     DO_SIZE = 140,   /* + the size in halves */
     /* the window's only; those with a value give it to app_do */
