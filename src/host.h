@@ -8,6 +8,7 @@ typedef unsigned char kh_u8;
 typedef unsigned short kh_u16;
 typedef unsigned int kh_u32;
 typedef unsigned long long kh_u64;
+typedef __UINTPTR_TYPE__ kh_address; /* on Windows a long is shorter than a pointer */
 typedef signed char kh_s8;
 typedef short kh_s16;
 typedef int kh_s32;
@@ -19,10 +20,10 @@ typedef long long kh_s64;
 /* Where the shell sees the I/O page without stops (see io.c). */
 #define KH_IO_ALIAS 0x04400000u
 extern kh_u8 *kh_io_alias;
-static inline unsigned long kh_host_addr(unsigned long a)
+static inline kh_address kh_host_addr(kh_address a)
 {
     if (a - KH_IO_PAGE < 0x1000u && kh_io_alias)
-        return (unsigned long)kh_io_alias + (a - KH_IO_PAGE);
+        return (kh_address)kh_io_alias + (a - KH_IO_PAGE);
     return KH_HW(a);
 }
 
@@ -38,12 +39,12 @@ static inline void *kh_ptr(kh_u32 a)
 {
     if (a - 0x02000000u < 0x06000000u)
         return (void *)kh_host_addr(a);
-    return (void *)(unsigned long)a;
+    return (void *)(kh_address)a;
 }
 static inline kh_u32 kh_ds_address(const void *p)
 {
-    unsigned long off = (unsigned long)p - (unsigned long)kh_ds_space;
-    return off < KH_DS_SIZE ? (kh_u32)(off + 0x02000000u) : (kh_u32)(unsigned long)p;
+    kh_address off = (kh_address)p - (kh_address)kh_ds_space;
+    return off < KH_DS_SIZE ? (kh_u32)(off + 0x02000000u) : (kh_u32)(kh_address)p;
 }
 
 /* platform_*.c: the only file that talks to the operating system. */

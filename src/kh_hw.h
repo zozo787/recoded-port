@@ -30,11 +30,11 @@ extern unsigned char kh_ds_space[];
 }
 #endif
 
-#define KH_HW_IS_MAIN(a) ((unsigned long)(a) - KH_DS_BASE < 0x01000000UL && \
-                          (unsigned long)(a) - KH_DS_DTCM >= KH_DS_DTCM_SIZE)
-#define KH_HW_OFFSET(a) (KH_HW_IS_MAIN(a) ? ((unsigned long)(a) & KH_DS_MAIN_MASK) \
-                                          : (unsigned long)(a) - KH_DS_BASE)
-#define KH_HW(a) ((unsigned long)kh_ds_space + KH_HW_OFFSET(a))
+#define KH_HW_IS_MAIN(a) ((__UINTPTR_TYPE__)(a) - KH_DS_BASE < 0x01000000UL && \
+                          (__UINTPTR_TYPE__)(a) - KH_DS_DTCM >= KH_DS_DTCM_SIZE)
+#define KH_HW_OFFSET(a) (KH_HW_IS_MAIN(a) ? ((__UINTPTR_TYPE__)(a) & KH_DS_MAIN_MASK) \
+                                          : (__UINTPTR_TYPE__)(a) - KH_DS_BASE)
+#define KH_HW(a) ((__UINTPTR_TYPE__)kh_ds_space + KH_HW_OFFSET(a))
 
 #if defined(__wasm__)
 /* The game finds variable arguments right after the last named one, as they
