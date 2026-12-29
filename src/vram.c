@@ -71,6 +71,41 @@ const kh_u8 *kh_vram_bank(int bank)
     return storage + bank_offset[bank];
 }
 
+/* Whether memory is still as in its copy, which is brought up to date. Both are
+   aligned to 8 bytes, as is the size. */
+int kh_kept(void *copy, const void *from, kh_u32 size)
+{
+    kh_u64 *kept = copy;
+    const kh_u64 *now = from;
+    int same = 1;
+    for (kh_u32 i = 0; i < size / 8; i += 32) {
+        kh_u64 other = 0;
+        for (kh_u32 k = i; k < i + 32 && k < size / 8; k++)
+            other |= kept[k] ^ now[k];
+        if (!other)
+            continue;
+        same = 0;
+        for (kh_u32 k = i; k < i + 32 && k < size / 8; k++)
+            kept[k] = now[k];
+    }
+    return same;
+}
+
+/* The same for a part of VRAM; where there is no bank it reads as zero, which
+   takes no look. The copy is all zero at first. */
+int kh_vram_kept(kh_u32 address, kh_u32 size, kh_u8 *copy)
+{
+    static kh_u8 looked_at[VRAM_SIZE / PIECE];
+    int same = 1;
+    for (kh_u32 at = 0; at < size; at += PIECE) {
+        kh_u32 piece = (address - VRAM + at) / PIECE;
+        if (owner[piece] || looked_at[piece])
+            same &= kh_kept(copy + at, (const void *)KH_HW(address + at), PIECE);
+        looked_at[piece] = owner[piece];
+    }
+    return same;
+}
+
 const kh_u8 *kh_vram_slot(int kind, int slot)
 {
     if (slot < 0 || slot >= 8 || !slot_bank[kind][slot])

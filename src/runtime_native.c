@@ -318,16 +318,21 @@ static _Atomic u64 last_write; /* to a file: the save */
 
 void w2c_khn_sleep_ns(struct w2c_khn *h, u64 ns);
 
-u64 w2c_khn_now_ns(struct w2c_khn *h)
+static u64 now_ns(void)
 {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     return (u64)t.tv_sec * 1000000000u + (u64)t.tv_nsec;
 }
 
+u64 w2c_khn_now_ns(struct w2c_khn *h)
+{
+    return front_clock(now_ns());
+}
+
 int khn_writing(void)
 {
-    return last_write && w2c_khn_now_ns(0) - last_write < 700000000u;
+    return last_write && now_ns() - last_write < 700000000u;
 }
 
 void khn_wait_for_save(void)
@@ -460,7 +465,7 @@ u32 w2c_khn_read_at(struct w2c_khn *h, u32 fd, u64 at, u32 p, u32 n)
 
 u32 w2c_khn_write_at(struct w2c_khn *h, u32 fd, u64 at, u32 p, u32 n)
 {
-    last_write = w2c_khn_now_ns(h);
+    last_write = now_ns();
     while (n) {
         ssize_t r = pwrite((int)fd, ram + p, n, (off_t)at);
         if (r < 0 && errno == EINTR)
@@ -515,6 +520,7 @@ void w2c_khn_window_picture(struct w2c_khn *h, u32 top, u32 top_scale, u32 botto
     front_picture(ram + top, (int)top_scale, ram + bottom, (int)bottom_scale);
 }
 void w2c_khn_raster(struct w2c_khn *h, u32 frame) { raster_draw(ram, frame); }
+u32 w2c_khn_raster_ahead(struct w2c_khn *h, u32 frame) { return (u32)raster_ahead(ram, frame); }
 void w2c_khn_window_sound(struct w2c_khn *h, u32 samples, u32 frames)
 {
     front_sound((const s16 *)(ram + samples), frames);

@@ -2,6 +2,18 @@
 
 Each release takes its text from here: the part under its number. One line for each paragraph: GitHub would keep the line ends.
 
+## 0.37
+
+- At × 4, fewer pictures are missed: the graphics chip begins each one while the game goes on, instead of making it wait, with Metal, Direct3D 11 and Vulkan
+- Smoother with 60 FPS: the game follows the display's own rhythm, so that no picture is shown twice nor skipped. This is for displays of 60 pictures a second or a multiple, on a Mac from macOS 14
+- Less work for the processor: the menus, the texts and the lower screen are drawn again only when something in them changes
+- The last line of the 3D, at the very bottom of the upper screen, was empty and flickered: it is drawn
+- Help > Diagnosis says how the game and the display go together
+
+If you have 0.33 or later, the launcher installs this version by itself.
+
+Known issues: those of 0.29. Keep a copy of your save.
+
 ## 0.36
 
 What is new since 0.33:

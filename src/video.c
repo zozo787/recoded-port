@@ -505,9 +505,12 @@ static int all_opaque(const kh_u8 *alpha, int count) /* a multiple of 4 */
     return 1;
 }
 
-/* aside: how far the 3D layer is scrolled, as BG0HOFS says. */
-static void mix_large(const Mixer *m, int scale, int crisp, int aside)
+/* aside: how far the 3D layer is scrolled, as BG0HOFS says. same: the spots are
+   those of the last time. */
+static void mix_large(const Mixer *m, int scale, int crisp, int aside, int same)
 {
+    static kh_u16 all_cuts[H][KH_WIDTH];
+    static kh_u8 all_easy[H][KH_WIDTH + 1]; /* how many from here on, 16 at most, show the 3D alone where it is opaque */
     static kh_u32 colors[KH_WIDTH * KH_MAX_SCALE];
     static kh_u8 alphas[KH_WIDTH * KH_MAX_SCALE];
     const kh_u32 *fine3d = aside ? colors : kh_gx_color();
@@ -521,16 +524,18 @@ static void mix_large(const Mixer *m, int scale, int crisp, int aside)
                 if (y < 2 || y >= H + 2 || x < 2 || x >= width + 2)
                     fronts[y][x] = fronts[y < 2 ? 2 : y >= H + 2 ? H + 1 : y][x < 2 ? 2 : x >= width + 2 ? width + 1 : x];
     for (int y = 0; y < H; y++) {
-        kh_u16 cuts[KH_WIDTH] = {0};
+        kh_u16 *cuts = all_cuts[y];
+        kh_u8 *easy = all_easy[y];
+        if (!same)
+            kh_memset(cuts, 0, sizeof all_cuts[0]);
         for (int x = 0; crisp && x < width; x++) {
             const kh_u32 *f = &fronts[y + 2][x + 2];
             if ((f[0] != f[1] || f[0] != f[-1]) && (f[0] != f[ROOM_X] || f[0] != f[-ROOM_X]))
                 for (int i = 0; i < 4; i++)
                     cuts[x] |= (kh_u16)(kh_cut(front_at, 0, x, y, i & 1 ? 1 : -1, i & 2 ? 1 : -1) << i * 4);
         }
-        kh_u8 easy[KH_WIDTH + 1]; /* how many from here on, 16 at most, show the 3D alone where it is opaque */
         easy[width] = 0;
-        for (int x = width - 1; x >= 0; x--)
+        for (int x = width - 1; x >= 0 && !same; x--)
             easy[x] = !spots[y][x].plain || cuts[x] ? 0 : easy[x + 1] < 16 ? easy[x + 1] + 1 : 16;
         for (int i = 0; i < scale; i++) {
             kh_u32 at = (kh_u32)((y * scale + i) * width * scale);
@@ -678,6 +683,40 @@ static void spread(const Mixer *m, kh_u16 backdrop)
 
 static int top_engine(void);
 
+/* Whether all that an engine's 2D layers are made of is as it was the last time:
+   it is, most of the time, on the lower screen and in front of the 3D, and to
+   look is much quicker than to draw them again. shape: how they are to be. */
+static kh_u64 kept_shape[2]; /* 0: what was drawn since is something else */
+
+static int unchanged(int which, kh_u32 dispcnt, kh_u32 shape)
+{
+    static struct {
+        kh_u64 io[14], pal[128], oam[128];
+        kh_u8 ext[5][0x2000];
+    } kept[2];
+    static kh_u8 bg[2][0x80000] __attribute__((aligned(8))), obj[2][0x40000] __attribute__((aligned(8)));
+    static const kh_u32 bg_size[2] = {0x80000, 0x20000}, obj_size[2] = {0x40000, 0x20000};
+    const Engine *e = &engines[which];
+    kh_u64 io[14], now = (kh_u64)shape << 32 | 1; /* never 0 */
+    kh_memcpy(io, mem8(e->io), sizeof io);
+    io[0] = dispcnt; /* without DISPSTAT and VCOUNT, which run */
+    for (int slot = 0; slot < 5; slot++) {
+        const kh_u8 *ext = !(dispcnt >> (slot < 4 ? 30 : 31) & 1) ? 0
+                           : slot < 4 ? kh_vram_palette_slot(which ? KH_BG_EXT_SUB : KH_BG_EXT_MAIN, slot) : kh_vram_palette_slot(KH_OBJ_EXT, which);
+        now |= (kh_u64)(ext != 0) << (slot + 1);
+        if (ext && !kh_kept(kept[which].ext[slot], ext, sizeof kept[0].ext[0]))
+            now |= 1u << 16; /* for this once */
+    }
+    int same = kept_shape[which] == now;
+    kept_shape[which] = now & ~(kh_u64)(1u << 16);
+    same &= kh_kept(kept[which].io, io, sizeof io);
+    same &= kh_kept(kept[which].pal, mem8(e->pal), sizeof kept[0].pal);
+    same &= kh_kept(kept[which].oam, mem8(e->oam), sizeof kept[0].oam);
+    same &= kh_vram_kept(e->bg_vram, bg_size[which], bg[which]);
+    same &= kh_vram_kept(e->obj_vram, obj_size[which], obj[which]);
+    return same;
+}
+
 static void draw_engine(int which)
 {
     const Engine *e = &engines[which];
@@ -687,6 +726,8 @@ static void draw_engine(int which)
     int display = (dispcnt >> 16) & 3;
     if (!e->main && display > 1)
         display = 1;
+    if (display != 1)
+        kept_shape[which] = 0;
     if (display == 0) {
         for (int y = 0; y < H; y++)
             for (int x = 0; x < W; x++)
@@ -737,7 +778,15 @@ static void draw_engine(int which)
             if ((cnt[bg] & 3) == p && (dispcnt >> (8 + bg) & 1))
                 order[shown++] = bg;
     const Mixer m = {bldcnt, effect, eva, evb, evy, is3d, deep};
-    for (int y = 0; y < H; y++) {
+    /* Where nothing is seen in perspective, as in the dialogues, there is no more
+       to show than on the DS; and the lower screen is never wide. */
+    int narrow = side && (top_engine() || !kh_gx_scenic());
+    if (is3d && scale == 1)
+        kept_shape[which] = 0;
+    int same = is3d && scale == 1 ? 0 : unchanged(which, dispcnt, (kh_u32)(scale | deep << 4 | crisp << 5 | is3d << 6 | narrow << 7 | side << 8));
+    if (same && !is3d)
+        return;
+    for (int y = 0; y < H && !same; y++) {
         for (int bg = 0; bg < 4; bg++) {
             int on = (dispcnt >> (8 + bg)) & 1;
             if (on && !(bg == 0 && e->main && (dispcnt & 8)))
@@ -806,19 +855,16 @@ static void draw_engine(int which)
             spots[y][x + side] = spot;
         }
     }
-    /* Where nothing is seen in perspective, as in the dialogues, there is no more
-       to show than on the DS; and the lower screen is never wide. */
-    int narrow = side && (top_engine() || !kh_gx_scenic());
-    if (side && !narrow)
+    if (side && !narrow && !same)
         spread(&m, backdrop);
-    if (crisp)
+    if (crisp && !same)
         for (int y = 0; y < H; y++)
             for (int x = 0; x < large_width; x++) {
                 const Spot *p = &spots[y][x];
                 fronts[y + 2][x + 2] = !p->before ? 0 : (deep ? p->cols[0] : fine_color(p->cols[0])) | (p->semi ? 2u : 1u) << 24;
             }
     if (scale > 1)
-        mix_large(&m, scale, crisp, aside);
+        mix_large(&m, scale, crisp && !same, aside, same);
     if (narrow) {
         int row = W * scale, whole = large_width * scale, skip = side * scale;
         for (int y = 0; y < H * scale; y++)

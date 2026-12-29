@@ -27,6 +27,7 @@ KHN(window_open) int khn_window_open(void);
 KHN(window_picture) void khn_window_picture(const void *top, int top_scale, const void *bottom, int bottom_scale);
 KHN(window_scale) int khn_window_scale(void);
 KHN(raster) void khn_raster(const Raster *frame);
+KHN(raster_ahead) int khn_raster_ahead(const Raster *frame);
 KHN(window_input) kh_u32 khn_window_input(void);
 KHN(window_sound) void khn_window_sound(const kh_s16 *samples, kh_u32 frames);
 
@@ -113,6 +114,7 @@ void kh_window_picture(const void *top, int top_scale, const void *bottom, int b
 }
 int kh_window_scale(void) { return khn_window_scale(); }
 void kh_raster(const Raster *frame) { khn_raster(frame); } /* raster_native.c */
+int kh_raster_ahead(const Raster *frame) { return khn_raster_ahead(frame); }
 kh_u32 kh_window_input(void) { return khn_window_input(); }
 void kh_window_sound(const kh_s16 *samples, kh_u32 frames) { khn_window_sound(samples, frames); }
 

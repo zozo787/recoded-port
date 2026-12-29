@@ -208,7 +208,7 @@ static int choose_drawer(int by_chip, double took)
 static int who_draws(void)
 {
     int asked = wanted;
-    if (frame.scale == 1 || asked == DRAW_PROCESSOR)
+    if (frame.scale < 2 || asked == DRAW_PROCESSOR)
         return HERE;
     int engine = asked == DRAW_VULKAN && engines[VULKAN].state != CHIP_NONE ? VULKAN : SYSTEM;
     if (engines[engine].state == CHIP_UNKNOWN)
@@ -218,8 +218,15 @@ static int who_draws(void)
     return engine;
 }
 
-/* 1 when the chip has drawn the frame begun. */
-static int draw_on_chip(int engine)
+static void has_failed(int engine)
+{
+    engines[engine].state = CHIP_NONE;
+    snprintf(engines[engine].what, sizeof engines[engine].what, "it has failed");
+    fprintf(stderr, "kh_eu: %s has failed\n", engines[engine].is->name);
+}
+
+/* Gives the frame begun to the chip; 0 when it does not take it. */
+static int begin_on_chip(int engine)
 {
     static int before, last = SYSTEM;
     GpuFrame g;
@@ -231,15 +238,72 @@ static int draw_on_chip(int engine)
             fprintf(stderr, "kh_eu: a frame is too much for the graphics chip\n");
         return 0;
     }
-    const unsigned *picture = engines[engine].is->draw(&g);
-    if (!picture) {
-        engines[engine].state = CHIP_NONE;
-        snprintf(engines[engine].what, sizeof engines[engine].what, "it has failed");
-        fprintf(stderr, "kh_eu: %s has failed\n", engines[engine].is->name);
+    if (!engines[engine].is->begin(&g)) {
+        has_failed(engine);
         return 0;
     }
-    gpu_take(picture);
     return 1;
+}
+
+/* Waits for it; 0 when the chip has failed. */
+static int end_on_chip(int engine, int kept)
+{
+    const unsigned *picture = engines[engine].is->end();
+    if (!picture)
+        has_failed(engine);
+    else if (kept)
+        gpu_take(picture);
+    return picture != 0;
+}
+
+/* A frame the chip has begun before it is asked for (raster.h). When those are
+   not the ones asked for next, as when a texture moves all the time, they are
+   work for nothing: none for a while. */
+static Raster ahead;           /* number 0: none */
+static int ahead_engine;
+static double ahead_took;      /* to begin it */
+static int luck = 8;           /* 0-8 */
+static unsigned aheads, by_chip_all; /* used, and all the chip's: raster_say */
+
+static double seconds(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
+}
+
+int raster_ahead(unsigned char *ram, unsigned at)
+{
+    int engine = who_draws();
+    if (!at || engine == HERE)
+        return engine != HERE && luck > 0;
+    double from = seconds();
+    memory = ram;
+    if (ahead.number)
+        end_on_chip(ahead_engine, 0);
+    ahead.number = 0;
+    kh_raster_begin((const Raster *)(ram + at));
+    engine = who_draws(); /* at its size */
+    if (engine != HERE && begin_on_chip(engine)) {
+        ahead = frame;
+        ahead_engine = engine;
+    }
+    ahead_took = seconds() - from;
+    return 1;
+}
+
+/* Whether the frame asked for is that one: then it is taken. */
+static int take_ahead(const Raster *asked)
+{
+    if (!ahead.number)
+        return 0;
+    int same = !memcmp(asked, &ahead, sizeof ahead) && who_draws() == ahead_engine;
+    ahead.number = 0;
+    int went = end_on_chip(ahead_engine, same) && same;
+    luck = !went ? luck - 4 : luck < 8 ? luck + 1 : 8;
+    luck = luck < 0 ? -60 : luck;
+    aheads += went;
+    return went;
 }
 
 /* For each, a mean of its last pictures at this size: to compare them. */
@@ -276,6 +340,8 @@ int raster_say(char *text, int size)
         else if (state == CHIP_READY || state == CHIP_NONE)
             n += i < ENGINES ? snprintf(text + n, size - n, "- %s: %s\n", name, what) : 0;
     }
+    if (aheads && n < size)
+        n += snprintf(text + n, size - n, "- begun ahead: %u%%\n", (unsigned)(aheads * 100ull / by_chip_all));
     return n < size ? n : size - 1;
 }
 
@@ -307,16 +373,20 @@ void raster_draw(unsigned char *ram, unsigned at)
         started = 1;
         start_helpers();
     }
-    struct timespec from, to;
-    clock_gettime(CLOCK_MONOTONIC, &from);
-    kh_raster_begin((const Raster *)(ram + at));
-    int engine = who_draws();
-    if (engine == HERE || !draw_on_chip(engine)) {
-        draw_here();
-        engine = HERE;
+    double from = seconds() - ahead_took;
+    ahead_took = 0;
+    luck += luck <= 0;
+    int engine = ahead_engine;
+    if (!take_ahead((const Raster *)(ram + at))) {
+        kh_raster_begin((const Raster *)(ram + at));
+        engine = who_draws();
+        if (engine == HERE || !begin_on_chip(engine) || !end_on_chip(engine, 1)) {
+            draw_here();
+            engine = HERE;
+        }
     }
-    clock_gettime(CLOCK_MONOTONIC, &to);
-    double took = (double)(to.tv_sec - from.tv_sec) + (double)(to.tv_nsec - from.tv_nsec) / 1e9;
+    by_chip_all += engine != HERE;
+    double took = seconds() - from;
     if (frame.scale > 1)
         note_time(engine, took);
     if (engine == HERE && helpers)

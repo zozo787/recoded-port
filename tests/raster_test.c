@@ -219,6 +219,49 @@ static void random_frame(void)
     T(most <= 31);
 }
 
+/* A frame begun before it is asked for: the same picture, unless what is asked
+   for is another. The memory of its textures may change once it has begun. */
+static void begun_ahead(void)
+{
+    int pixels = 192 * f->scale * f->width * f->scale, bytes = pixels * (f->fine ? 4 : 2);
+    unsigned used = aheads;
+    f->number = 7, f->loads = 3;
+    draw(2);
+    memcpy(kept, ram + COLOR, bytes), memcpy(kept + SIZE / 2, ram + ALPHA, pixels);
+    memset(ram + ALPHA, 0x55, SIZE - ALPHA);
+    T(aheads == used); /* none was begun */
+    T(raster_ahead(ram, 0) && raster_ahead(ram, FRAME));
+    ram[TEXTURES] ^= 255; /* too late to show */
+    raster_draw(ram, FRAME);
+    ram[TEXTURES] ^= 255;
+    T(aheads == used + 1);
+    T(!memcmp(kept, ram + COLOR, bytes) && !memcmp(kept + SIZE / 2, ram + ALPHA, pixels));
+    raster_draw(ram, FRAME); /* it serves once */
+    T(aheads == used + 1);
+    T(raster_ahead(ram, FRAME) && raster_ahead(ram, FRAME)); /* begun twice: the second one */
+    raster_draw(ram, FRAME);
+    T(aheads == used + 2);
+    for (int i = 0; i < 4; i++) {
+        T(raster_ahead(ram, FRAME));
+        kh_u32 count = f->count;
+        if (i == 0)
+            f->number++; /* another list, */
+        if (i == 1)
+            f->loads++; /* or textures the game has changed, */
+        if (i == 2)
+            f->count = 0, f->clear = 0x3F1F0000 | GREEN; /* or nothing but the background */
+        if (i == 3)
+            raster_use(DRAW_PROCESSOR);
+        raster_draw(ram, FRAME);
+        T(aheads == used + 2);
+        if (i == 2)
+            T(color_at(0, 0) == GREEN && color_at(255, 191) == GREEN);
+        f->count = (int)count;
+    }
+    T(!raster_ahead(ram, 0));
+    luck = 8;
+}
+
 /* When a Mac's quick cores are asked for, by what the pictures take. */
 static int after(int hurry, int pictures, double took)
 {
@@ -298,6 +341,20 @@ int main(void)
         ram[PALETTES + i] = (unsigned char)any(256);
     for (int i = 0; i < 150; i++)
         random_frame();
+    for (int scale = 2; scale <= 4; scale += 2) {
+        do
+            random_frame();
+        while (f->scale != scale);
+        begun_ahead();
+    }
+    /* Always for nothing: no more for a while, then again. */
+    int tries = 0;
+    for (int i = 0; i < 1000; i++) {
+        draw(2);
+        if (raster_ahead(ram, 0))
+            tries++, raster_ahead(ram, FRAME), f->number++;
+    }
+    T(tries > 10 && tries < 60);
     char text[1000];
     raster_say(text, sizeof text);
     printf("%s%.3f pixels in a thousand are others at most\n", text, most_other);

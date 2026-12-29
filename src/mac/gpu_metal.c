@@ -162,7 +162,9 @@ static void run(id encoder, id with, id to, const unsigned *params, int width, i
     SEND2(void, encoder, "dispatchThreadgroups:threadsPerThreadgroup:", groups, group);
 }
 
-static const unsigned *metal_draw(const GpuFrame *g)
+static id at_work; /* the commands of the frame begun */
+
+static int metal_begin(const GpuFrame *g)
 {
     unsigned params[GPU_PARAMS];
     memcpy(params, g->params, sizeof params);
@@ -182,9 +184,17 @@ static const unsigned *metal_draw(const GpuFrame *g)
     run(encoder, draw, picture, params, g->width, g->height);
     SEND0(void, encoder, "endEncoding");
     SEND0(void, commands, "commit");
-    SEND0(void, commands, "waitUntilCompleted");
-    unsigned long state = SEND0(unsigned long, commands, "status");
+    at_work = SEND0(id, commands, "retain");
     pool_pop(pool);
+    return at_work != 0;
+}
+
+static const unsigned *metal_end(void)
+{
+    SEND0(void, at_work, "waitUntilCompleted");
+    unsigned long state = SEND0(unsigned long, at_work, "status");
+    SEND0(void, at_work, "release");
+    at_work = 0;
     return state == 4 /* completed */ ? inside(picture) : 0;
 }
 
@@ -196,11 +206,16 @@ static int metal_open(char *what, unsigned size)
     return 0;
 }
 
-static const unsigned *metal_draw(const GpuFrame *g)
+static int metal_begin(const GpuFrame *g)
+{
+    return 0;
+}
+
+static const unsigned *metal_end(void)
 {
     return 0;
 }
 
 #endif
 
-const GpuEngine gpu_system = {"Metal", metal_open, metal_draw};
+const GpuEngine gpu_system = {"Metal", metal_open, metal_begin, metal_end};

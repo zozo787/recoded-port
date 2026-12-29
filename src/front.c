@@ -5,6 +5,7 @@
  */
 #include "runtime_native.h"
 
+#include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -22,6 +23,109 @@ void front_start(void)
 int front_open(void)
 {
     return started;
+}
+
+/* --- The display's beat ------------------------------------------------------- */
+
+/* The DS's display makes 59.83 pictures a second and the computer's 60, or 120:
+   left alone, one is regularly shown twice, and around that moment some are
+   missed, for the time it takes to draw them varies. So the game's clock follows
+   the display's, a little faster or slower, and a picture is ready in the middle
+   between two beats. The sound follows by itself (front_listen). Where the
+   display is nothing like it (75, 144 a second), each goes its own way. */
+#define DS_PICTURE 0.0167148 /* seconds: 263 lines of 2130 cycles, of 33513982 a second */
+#define MOST_OFF 0.012       /* between the two clocks */
+#define TURN 6.283185307179586
+
+static pthread_mutex_t beat_lock = PTHREAD_MUTEX_INITIALIZER;
+static double beat_at, beat_long; /* the last beat a picture is taken at, and from one to the next: 0 when they do not go together */
+static double beat_display;       /* the display's own beat, in seconds */
+static double phase_x, phase_y;   /* a mean of when pictures come in it, as a place on a circle */
+static double phase_late;         /* how far that is from the middle */
+static _Atomic double clock_rate = 1;     /* of the game's clock */
+static _Atomic unsigned twice, lost; /* pictures kept for two beats, and never shown, since they go together */
+
+static double seconds_now(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
+}
+
+/* The display begins a refresh, one of so many seconds. Returns whether a new
+   picture is to be taken for it: at 120 a second, every other time. */
+int front_beat(double now, double period)
+{
+    pthread_mutex_lock(&beat_lock);
+    double times = period > 0 ? floor(DS_PICTURE / period + 0.5) : 0, every = times * period;
+    int take = 1;
+    beat_display = period;
+    if (times < 1 || fabs(DS_PICTURE / every - 1) > MOST_OFF) {
+        beat_long = 0;
+        clock_rate = 1;
+    } else if (beat_long != every || now - beat_at > 5 * every || now < beat_at) {
+        beat_long = every;
+        beat_at = now;
+        clock_rate = DS_PICTURE / every;
+    } else if (now - beat_at < every - period / 2) {
+        take = 0;
+    } else { /* the message of a beat may come a little late */
+        double early = fmod(now - beat_at + every / 2, every) - every / 2;
+        beat_at = now - early + early * 0.1;
+    }
+    pthread_mutex_unlock(&beat_lock);
+    return take;
+}
+
+/* The window has not heard of the display for a while. */
+void front_no_beat(void)
+{
+    pthread_mutex_lock(&beat_lock);
+    beat_long = beat_display = 0;
+    clock_rate = 1;
+    pthread_mutex_unlock(&beat_lock);
+}
+
+/* A picture is ready: the clock goes faster when they come late. */
+static void keep_pace(double now)
+{
+    pthread_mutex_lock(&beat_lock);
+    if (beat_long > 0) {
+        double place = (now - beat_at) / beat_long * TURN;
+        phase_x += (cos(place) - phase_x) * 0.05;
+        phase_y += (sin(place) - phase_y) * 0.05;
+        double late = atan2(-phase_y, -phase_x) / TURN; /* from the middle: -0.5 to 0.5 */
+        if (fabs(late) > 0.35 && late * phase_late < 0) /* on the beat itself: not one way, then the other */
+            late = phase_late;
+        phase_late = late;
+        clock_rate = DS_PICTURE / beat_long * (1 + late * 0.016);
+    }
+    pthread_mutex_unlock(&beat_lock);
+}
+
+/* The game's clock, from the computer's: both in nanoseconds. */
+unsigned long long front_clock(unsigned long long now)
+{
+    static unsigned long long last, made;
+    static double part;
+    if (!last)
+        made = last = now;
+    part += (double)(now - last) * clock_rate;
+    last = now;
+    made += (unsigned long long)part;
+    part -= floor(part);
+    return made;
+}
+
+void front_beat_state(char *out, unsigned size)
+{
+    pthread_mutex_lock(&beat_lock);
+    if (beat_display > 0)
+        snprintf(out, size, "display: %.1f a second, %s; %u pictures shown twice, %u not shown", 1 / beat_display,
+                 beat_long > 0 ? "together" : "on its own", twice, lost);
+    else
+        snprintf(out, size, "display: not heard");
+    pthread_mutex_unlock(&beat_lock);
 }
 
 /* --- Pictures --------------------------------------------------------------- */
@@ -133,10 +237,10 @@ void front_picture(const void *top, int top_scale, const void *bottom, int botto
     convert(top, top_scale, filled, 0);
     convert(bottom, bottom_scale, filled, 1);
     int still = ((top_scale | bottom_scale) & (FRONT_SEEN | FRONT_MOVED)) == FRONT_SEEN;
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    store[filled].at = t.tv_sec + t.tv_nsec / 1e9;
+    store[filled].at = seconds_now();
+    keep_pace(store[filled].at);
     pthread_mutex_lock(&lock);
+    lost += fresh && beat_long > 0;
     store[filled].still = still && (!fresh || store[complete].still); /* the window may not have had the one before */
     int was = complete;
     complete = filled;
@@ -155,6 +259,7 @@ int front_take(unsigned *now[2], unsigned *before[2], int scales[2], int widths[
         taken_now = complete;
         complete = was;
     }
+    twice += !is && beat_long > 0;
     fresh = 0;
     pthread_mutex_unlock(&lock);
     if (is)

@@ -29,9 +29,11 @@ typedef struct {
     const char *name;
     /* 1 when there is a chip that can; what says which one, or why not. */
     int (*open)(char *what, unsigned size);
-    /* The frame's pixels, colour and opacity << 24, until the next one; 0 if the
-       chip has failed: it is not asked again. */
-    const unsigned *(*draw)(const GpuFrame *frame);
+    /* Begins a frame, which is the chip's until `end`: its pixels, colour and
+       opacity << 24, until the next one. 0 if the chip has failed: it is not
+       asked again. */
+    int (*begin)(const GpuFrame *frame);
+    const unsigned *(*end)(void);
 } GpuEngine;
 extern const GpuEngine gpu_system; /* mac/gpu_metal.c, windows/gpu_direct3d.c */
 extern const GpuEngine gpu_vulkan; /* gpu_vulkan.c */

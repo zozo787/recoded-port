@@ -7,16 +7,26 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Linked below 4 GB (-no-pie): what is static has a 32-bit address. */
 #include "../src/gx3d.c"
+#if defined(KH_NOT_DRAWN) /* the frames asked for are only looked at */
+static Raster drawn_now, begun_ahead;
+void kh_raster(const Raster *r) { drawn_now = *r; }
+int kh_raster_ahead(const Raster *r)
+{
+    begun_ahead = r ? *r : begun_ahead;
+    return 1;
+}
+#else /* linked below 4 GB (-no-pie): what is static has a 32-bit address */
 #include "../src/raster.c"
+int kh_raster_ahead(const Raster *r) { (void)r; return 0; }
+#endif
 
 kh_u8 kh_ds_space[KH_DS_SIZE] __attribute__((aligned(4096)));
 kh_u8 *kh_io_alias = kh_ds_space + 0x02400000;
 static kh_u8 images[4][0x20000], palettes[8][0x4000];
 
-const kh_u8 *kh_vram_slot(int kind, int slot) { return kind == KH_TEX_IMAGE ? images[slot] : 0; }
-const kh_u8 *kh_vram_palette_slot(int kind, int slot) { return kind == KH_TEX_PALETTE ? palettes[slot] : 0; }
+const kh_u8 *kh_vram_slot(int kind, int slot) { return kind == KH_TEX_IMAGE ? images[slot] : kind == KH_TEX_PALETTE ? palettes[slot] : 0; }
+const kh_u8 *kh_vram_palette_slot(int kind, int slot) { return kh_vram_slot(kind, slot); }
 int kh_trace(const char *what) { return !strcmp(what, "gxfx"); }
 kh_u32 kh_frame_count(void) { return 0; }
 void *kh_memcpy(void *d, const void *s, kh_u32 n) { return memcpy(d, s, n); }

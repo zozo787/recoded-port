@@ -61,6 +61,7 @@ typedef struct {
     kh_u16 clear_depth, control;    /* CLEAR_DEPTH, DISP3DCNT */
     kh_u16 alpha_ref;
     kh_u16 toon[32];
+    kh_u32 number, loads;           /* which list of the game it is, and which textures: to know a frame again */
 } Raster;
 
 /* 0x00BBGGRR of BGR555. */
@@ -83,5 +84,8 @@ static inline int kh_spread(int from, int to)
 }
 
 void kh_raster(const Raster *frame);
+/* Begins a frame that kh_raster is to be asked for next, if the graphics chip
+   draws: it works while the game does. Without one, says whether that is of use. */
+int kh_raster_ahead(const Raster *frame);
 
 #endif

@@ -468,7 +468,7 @@ static void place(const Vertex *in, int n)
         ScreenVertex *s = &p->v[i];
         float iw = 1.0f / w;
         s->x = (v->x * iw + 1) * vw / 2 + vx;
-        s->y = 191 - ((v->y * iw + 1) * vh / 2 + vy);
+        s->y = 192 - ((v->y * iw + 1) * vh / 2 + vy); /* the viewport counts its lines from the bottom one */
         if (p->wbuffer)
             s->depth = w * 4096;
         else
@@ -1045,12 +1045,14 @@ void kh_gx_dump(const char *path)
     kh_file_close(fd);
 }
 
-/* Draw the last list the game sent, with the textures as they are now. */
-static void draw_list(Polygon *list, int count, int store)
+static kh_u32 lists; /* counts those the game sent and those made between two */
+
+/* What there is to draw of a list, with the textures as they are now. */
+static const Raster *frame_of(Polygon *list, int count, int store, kh_u32 number, kh_u32 param)
 {
     static Raster r;
-    drawing = 1;
-    loads_drawn = kh_vram_texture_loads();
+    r.number = number;
+    r.loads = kh_vram_texture_loads();
     for (int i = 0; i < 4; i++)
         r.textures[i] = (kh_u32)(tex_slot[i] = kh_vram_slot(KH_TEX_IMAGE, i));
     for (int i = 0; i < 8; i++)
@@ -1072,7 +1074,7 @@ static void draw_list(Polygon *list, int count, int store)
     for (int i = 0; i < count; i++)
         if (list[i].translucent)
             order[k++] = (kh_u16)i;
-    if (!(drawn_param & 1)) {
+    if (!(param & 1)) {
         for (int i = first_translucent + 1; i < k; i++) {
             kh_u16 v = order[i];
             int j = i - 1;
@@ -1101,9 +1103,26 @@ static void draw_list(Polygon *list, int count, int store)
     r.order = (kh_u32)order;
     r.color = (kh_u32)color_out[!shown];
     r.alpha = (kh_u32)alpha_out[!shown];
-    kh_raster(&r);
+    return &r;
+}
+
+static void draw_list(Polygon *list, int count, int store, kh_u32 number)
+{
+    drawing = 1;
+    loads_drawn = kh_vram_texture_loads();
+    kh_raster(frame_of(list, count, store, number, drawn_param));
     __asm__ volatile("" ::: "memory");
     shown = !shown;
+    drawing = 0;
+}
+
+/* The same, for the next picture: the graphics chip begins it. If the game
+   changes a texture meanwhile, it is drawn anew. */
+static void draw_ahead(Polygon *list, int count, int store, kh_u32 number, kh_u32 param)
+{
+    drawing = 1;
+    if (kh_raster_ahead(0))
+        kh_raster_ahead(frame_of(list, count, store, number, param));
     drawing = 0;
 }
 
@@ -1600,7 +1619,18 @@ static int make_between(int before, int after)
     return 1;
 }
 
-/* The display's VBlank: the frame the game has sent becomes the one to show. */
+static int halfway, since; /* what is shown is between two frames; refreshes since the game's last one */
+static Polygon *early_list; /* next_list, when what goes before it is made already; */
+static int early_made;      /* 0: nothing does */
+
+/* The picture between the frame shown and the next one. */
+static int make_middle(void)
+{
+    return smooth && drawn_list && make_between((int)(drawn_list - poly_store[0]) / MAX_POLYS, (int)(next_list - poly_store[0]) / MAX_POLYS);
+}
+
+/* The display's VBlank: the frame the game has sent becomes the one to show. The
+   graphics chip has until the refresh, 71 lines later, to begin its work. */
 void kh_gx_vblank(void)
 {
     if (!sent_list)
@@ -1609,6 +1639,16 @@ void kh_gx_vblank(void)
     next_param = sent_param;
     next_list = sent_list;
     sent_list = 0;
+    early_list = 0;
+    if (drawing || halfway || !since || !kh_raster_ahead(0))
+        return;
+    int store = (int)(next_list - poly_store[0]) / MAX_POLYS;
+    early_made = make_middle();
+    early_list = next_list;
+    if (early_made)
+        draw_ahead(between, between_count, store, lists + 1, next_param);
+    else
+        draw_ahead(next_list, next_count, store, lists + 2, next_param);
 }
 
 /*
@@ -1621,7 +1661,7 @@ void kh_gx_vblank(void)
  */
 void kh_gx_refresh(void)
 {
-    static int waited, halfway, since;
+    static int waited;
     int early = 0;
     since++;
     if (drawing || (!next_list && !halfway && (!drawn_count || (loads_drawn == kh_vram_texture_loads() && scale_out[shown] == wanted_scale()))))
@@ -1639,24 +1679,26 @@ void kh_gx_refresh(void)
     waited = 0;
     moments += next_list || halfway; /* else the same one is drawn again */
     if (next_list) {
-        Polygon *before = drawn_list;
-        int made = smooth && before && since > 1
-                   && make_between((int)(before - poly_store[0]) / MAX_POLYS, (int)(next_list - poly_store[0]) / MAX_POLYS);
+        int made = early_list == next_list ? early_made : since > 1 && make_middle();
+        early_list = 0;
         since = 0;
         drawn_count = next_count;
         drawn_param = next_param;
         drawn_list = next_list;
         next_list = 0;
+        lists += 2;
         halfway = made;
         if (kh_trace("smooth") && smooth && frames_drawn % 60 == 0)
             kh_log("[smooth] frame %u: %u made, %u cuts, %u of %u shapes found\n", kh_frame_count(), smooth_made, smooth_cuts, smooth_pairs, smooth_shapes);
         if (made) {
-            draw_list(between, between_count, (int)(drawn_list - poly_store[0]) / MAX_POLYS);
+            int store = (int)(drawn_list - poly_store[0]) / MAX_POLYS;
+            draw_list(between, between_count, store, lists - 1);
+            draw_ahead(drawn_list, drawn_count, store, lists, drawn_param);
             return;
         }
     }
     halfway = 0;
-    draw_list(drawn_list, drawn_count, (int)(drawn_list - poly_store[0]) / MAX_POLYS);
+    draw_list(drawn_list, drawn_count, (int)(drawn_list - poly_store[0]) / MAX_POLYS, lists);
 }
 
 static void render(void)

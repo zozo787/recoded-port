@@ -262,7 +262,7 @@ static void run(VkHandle with, VkHandle set, const unsigned *params, int width, 
     vkCmdDispatch(commands, (uint32_t)(width + 7) / 8, (uint32_t)(height + 7) / 8, 1);
 }
 
-static const unsigned *vulkan_draw(const GpuFrame *g)
+static int vulkan_begin(const GpuFrame *g)
 {
     unsigned params[GPU_PARAMS];
     uint32_t runs = 0;
@@ -293,9 +293,13 @@ static const unsigned *vulkan_draw(const GpuFrame *g)
         then(VK_STAGE_TRANSFER, VK_ACCESS_TRANSFER_WRITE, VK_STAGE_HOST, VK_ACCESS_HOST_READ);
     }
     VkSubmitInfo s = {.sType = VK_SUBMIT_INFO, .commandCount = 1, .commands = &commands};
+    return !vkEndCommandBuffer(commands) && !vkResetFences(device, 1, &fence) && !vkQueueSubmit(queue, 1, &s, fence);
+}
+
+static const unsigned *vulkan_end(void)
+{
     VkMappedMemoryRange whole = {.sType = VK_MAPPED_MEMORY_RANGE, .memory = back.memory, .size = VK_ALL};
-    if (vkEndCommandBuffer(commands) || vkResetFences(device, 1, &fence) || vkQueueSubmit(queue, 1, &s, fence)
-        || vkWaitForFences(device, 1, &fence, 1, 10000000000ull) || (!back.coherent && vkInvalidateMappedMemoryRanges(device, 1, &whole)))
+    if (vkWaitForFences(device, 1, &fence, 1, 10000000000ull) || (!back.coherent && vkInvalidateMappedMemoryRanges(device, 1, &whole)))
         return 0;
     return back.here;
 }
@@ -305,4 +309,4 @@ static const unsigned *vulkan_draw(const GpuFrame *g)
 #else
 #define NAME "Vulkan"
 #endif
-const GpuEngine gpu_vulkan = {NAME, vulkan_open, vulkan_draw};
+const GpuEngine gpu_vulkan = {NAME, vulkan_open, vulkan_begin, vulkan_end};

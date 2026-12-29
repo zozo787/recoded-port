@@ -15,6 +15,7 @@ void khn_finish(int code);          /* the front end's last word before the prog
 
 /* raster_native.c */
 void raster_draw(unsigned char *ram, unsigned frame); /* a 3D frame (raster.h) */
+int raster_ahead(unsigned char *ram, unsigned frame); /* kh_raster_ahead */
 /* What draws the frames larger than the DS's: this processor, as at first, or
    the graphics chip, by Metal or Direct3D 11 (the system's own way) or by Vulkan. */
 enum { DRAW_PROCESSOR, DRAW_AUTOMATIC, DRAW_SYSTEM, DRAW_VULKAN };
@@ -51,5 +52,9 @@ int front_take(unsigned *now[2], unsigned *before[2], int scales[2], int widths[
 void front_listen(short *out, unsigned frames, double rate); /* stereo, from the sound thread */
 void front_set_volume(double volume); /* 0 none, 1 as the game makes it */
 void front_sound_state(char *out, unsigned size); /* a line for reports */
+int front_beat(double now, double period); /* the display begins a refresh: 1 when it is one to take a picture for */
+void front_no_beat(void);
+void front_beat_state(char *out, unsigned size); /* a line for reports */
+unsigned long long front_clock(unsigned long long now); /* nanoseconds: the game's, which follows the display */
 
 #endif

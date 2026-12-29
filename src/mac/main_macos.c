@@ -861,15 +861,61 @@ static void say_end(void)
     leave(1);
 }
 
+/* The three ways the window waits: also while a menu is open or it changes size. */
+static id run_mode(int i)
+{
+    static const char *const modes[] = {"NSDefaultRunLoopMode", "NSEventTrackingRunLoopMode", "NSModalPanelRunLoopMode"};
+    return *(id *)must(0, modes[i]);
+}
+
+/* Pictures are shown at the display's own beat, where it can be heard: since
+   macOS 14. It stops while the window is not seen, or the display sleeps. */
+static id display_link;
+static double last_beat;
+
+static double now_seconds(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
+}
+
+static void on_beat(id self, SEL name, id link)
+{
+    last_beat = now_seconds();
+    if (front_beat(last_beat, SEND0(double, link, "duration")))
+        show();
+}
+
+static void listen_to_display(id self)
+{
+    static int tried;
+    if (tried || !view || !understands(view, "displayLinkWithTarget:selector:"))
+        return;
+    tried = 1;
+    display_link = SEND2(id, view, "displayLinkWithTarget:selector:", self, selector("beat:"));
+    if (!display_link)
+        return;
+    SEND0(id, display_link, "retain");
+    for (int i = 0; i < 3; i++)
+        SEND2(void, display_link, "addToRunLoop:forMode:", SEND0(id, get_class("NSRunLoop"), "currentRunLoop"), run_mode(i));
+}
+
 static void on_tick(id self, SEL name, id timer)
 {
     static int ticks;
     app_tick();
     if (!app_playing)
         return;
-    show();
+    listen_to_display(self);
+    if (!last_beat || now_seconds() - last_beat > 0.1) {
+        if (last_beat)
+            front_no_beat();
+        last_beat = 0;
+        show();
+    }
     if (++ticks % 1200 == 0 && ticks <= 12000) { /* the first ten times, every ten seconds */
-        char text[900];
+        char text[2000];
         state_of_things(text, sizeof text);
         fprintf(stderr, "kh_eu: %s\n", text);
     }
@@ -1504,10 +1550,8 @@ static void on_launch(id self, SEL name, id note)
         app_open_settings(PAGE_PICTURE);
     id timer = SEND5(id, get_class("NSTimer"), "timerWithTimeInterval:target:selector:userInfo:repeats:", 1.0 / 120, self,
                      selector("tick:"), (id)0, YES);
-    /* Also while a menu is open or the window changes size. */
-    static const char *const modes[] = {"NSDefaultRunLoopMode", "NSEventTrackingRunLoopMode", "NSModalPanelRunLoopMode"};
     for (int i = 0; i < 3; i++)
-        SEND2(void, SEND0(id, get_class("NSRunLoop"), "currentRunLoop"), "addTimer:forMode:", timer, *(id *)must(0, modes[i]));
+        SEND2(void, SEND0(id, get_class("NSRunLoop"), "currentRunLoop"), "addTimer:forMode:", timer, run_mode(i));
     if (*dropped)
         app_offer_rom(dropped, 0);
 }
@@ -1532,6 +1576,7 @@ int main(int count, char **words)
     add_to(cls, "windowDidExitFullScreen:", (void *)on_not_full, "v@:@");
     add_to(cls, "tabView:didSelectTabViewItem:", (void *)on_tab, "v@:@@");
     add_to(cls, "tick:", (void *)on_tick, "v@:@");
+    add_to(cls, "beat:", (void *)on_beat, "v@:@");
     add_to(cls, "do:", (void *)on_do, "v@:@");
     use_class(cls);
     delegate = NEW("RecodedDelegate");

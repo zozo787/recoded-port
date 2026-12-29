@@ -21,6 +21,7 @@
 #include <commdlg.h>
 #include <d2d1.h>
 #include <dbt.h>
+#include <dwmapi.h>
 #include <mmsystem.h>
 #include <shellapi.h>
 
@@ -208,6 +209,7 @@ static void start_thread(void *(*code)(void *), size_t stack)
 /* --- The screens ------------------------------------------------------------ */
 
 #define TICK (WM_APP + 1)
+#define BEAT (WM_APP + 4)
 #define DROP (WM_APP + 2)
 #define PICKED (WM_APP + 3)
 static int dirty = 1;     /* the window must be drawn again whatever the game does */
@@ -758,6 +760,50 @@ static void say_end(void)
     leave(1);
 }
 
+/* Pictures are shown at the display's own beat, which Windows gives through
+   what puts the windows together (dwmapi.dll). */
+static double last_beat;
+static _Atomic int beat_waits;
+
+static double now_seconds(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
+}
+
+static void on_beat(void)
+{
+    static HRESULT(WINAPI * timing)(HWND, DWM_TIMING_INFO *);
+    DWM_TIMING_INFO info = {.cbSize = sizeof info};
+    if (!timing)
+        timing = (void *)GetProcAddress(GetModuleHandleW(L"dwmapi.dll"), "DwmGetCompositionTimingInfo");
+    if (!timing || FAILED(timing(0, &info)) || !info.rateRefresh.uiNumerator)
+        return;
+    last_beat = now_seconds();
+    if (front_beat(last_beat, (double)info.rateRefresh.uiDenominator / info.rateRefresh.uiNumerator))
+        show();
+}
+
+static void *listen_to_display(void *unused)
+{
+    HMODULE library = LoadLibraryW(L"dwmapi.dll");
+    HRESULT(WINAPI * wait)(void) = library ? (void *)GetProcAddress(library, "DwmFlush") : 0;
+    int useless = 0; /* times that it has not waited: without a display, or under Wine */
+    while (wait && useless < 20) {
+        double before = now_seconds();
+        HRESULT r = wait();
+        useless = FAILED(r) || now_seconds() - before < 0.0005 ? useless + 1 : 0;
+        if (useless)
+            Sleep(8);
+        else if (!beat_waits) {
+            beat_waits = 1;
+            PostMessageW(window, BEAT, 0, 0);
+        }
+    }
+    return 0;
+}
+
 static void on_tick(void)
 {
     static int ticks;
@@ -765,10 +811,20 @@ static void on_tick(void)
     app_tick();
     if (!app_playing)
         return;
-    show();
+    if (!ticks) {
+        pthread_t thread;
+        if (!pthread_create(&thread, 0, listen_to_display, 0))
+            pthread_detach(thread);
+    }
+    if (!last_beat || now_seconds() - last_beat > 0.1) {
+        if (last_beat)
+            front_no_beat();
+        last_beat = 0;
+        show();
+    }
     watch_full_screen();
     if (++ticks % 1200 == 0 && ticks <= 12000) { /* the first ten times, every ten seconds */
-        char text[1400];
+        char text[2200];
         state_of_things(text, sizeof text);
         fprintf(stderr, "kh_eu: %s\n", text);
     }
@@ -840,6 +896,10 @@ static LRESULT CALLBACK on_message(HWND w, UINT message, WPARAM a, LPARAM b)
     case TICK:
         on_tick();
         tick_waits = 0;
+        return 0;
+    case BEAT:
+        on_beat();
+        beat_waits = 0;
         return 0;
     case WM_KEYDOWN:
     case WM_SYSKEYDOWN: {

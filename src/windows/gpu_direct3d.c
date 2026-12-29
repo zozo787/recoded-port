@@ -130,9 +130,10 @@ static void run(ID3D11ComputeShader *with, const List *to, const unsigned *param
     ID3D11DeviceContext_Dispatch(context, (unsigned)(width + 7) / 8, (unsigned)(height + 7) / 8, 1);
 }
 
-static const unsigned *direct3d_draw(const GpuFrame *g)
+static int mapped; /* the last picture */
+
+static int direct3d_begin(const GpuFrame *g)
 {
-    static int mapped;
     unsigned params[GPU_PARAMS];
     if (mapped)
         ID3D11DeviceContext_Unmap(context, (ID3D11Resource *)back, 0);
@@ -150,6 +151,12 @@ static const unsigned *direct3d_draw(const GpuFrame *g)
     run(draw, &picture, params, g->width, g->height);
     D3D11_BOX part = {0, 0, 0, (unsigned)(g->width * g->height) * 4, 1, 1};
     ID3D11DeviceContext_CopySubresourceRegion(context, (ID3D11Resource *)back, 0, 0, 0, 0, (ID3D11Resource *)picture.buffer, 0, &part);
+    ID3D11DeviceContext_Flush(context); /* it begins now, not when it is waited for */
+    return 1;
+}
+
+static const unsigned *direct3d_end(void)
+{
     D3D11_MAPPED_SUBRESOURCE from;
     if (FAILED(ID3D11DeviceContext_Map(context, (ID3D11Resource *)back, 0, D3D11_MAP_READ, 0, &from))) /* waits for the chip */
         return 0;
@@ -157,4 +164,4 @@ static const unsigned *direct3d_draw(const GpuFrame *g)
     return from.pData;
 }
 
-const GpuEngine gpu_system = {"Direct3D 11", direct3d_open, direct3d_draw};
+const GpuEngine gpu_system = {"Direct3D 11", direct3d_open, direct3d_begin, direct3d_end};

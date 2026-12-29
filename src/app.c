@@ -1142,14 +1142,15 @@ int app_say_state(char *text, size_t size)
 {
     static unsigned char save[SAVE_SIZE];
     static const char *const saves[] = {"none", "good", "one copy damaged", "damaged"};
-    char sound[160], detail[60] = "", drawing[800];
+    char sound[160], beat[120], detail[60] = "", drawing[800];
     int more = chosen_detail > 1;
     front_sound_state(sound, sizeof sound);
+    front_beat_state(beat, sizeof beat);
     raster_say(drawing, sizeof drawing);
     snprintf(detail, sizeof detail, "%s%s%s%s", more && fine_colors ? " 24-bit" : "", more && crisp_lines ? " smoothing" : "",
              more && smooth_moves ? " 60fps" : "", is_wide() ? " wide" : "");
-    return snprintf(text, size, "3D x %d%s, %d pictures/s, processor %d%%\n%srom: %s; save: %s\nsound: %s; volume %d%s\nlower screen %.0f,%.0f %.0fx%.0f\nkeys: %03x\n",
-                    chosen_detail, detail, front_rate(), front_load(), drawing, rom_is() == ROM_ORIGINAL ? "original" : rom_is() == ROM_OTHER ? "not like the original" : "not read whole",
+    return snprintf(text, size, "3D x %d%s, %d pictures/s, processor %d%%\n%s\n%srom: %s; save: %s\nsound: %s; volume %d%s\nlower screen %.0f,%.0f %.0fx%.0f\nkeys: %03x\n",
+                    chosen_detail, detail, front_rate(), front_load(), beat, drawing, rom_is() == ROM_ORIGINAL ? "original" : rom_is() == ROM_OTHER ? "not like the original" : "not read whole",
                     khn_writing() ? "being written" : saves[own_save(save)], sound, sound_level, sound_on ? "" : " (off)", places[1].x, places[1].y,
                     places[1].w, places[1].h, held_now);
 }

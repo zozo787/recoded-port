@@ -2,6 +2,7 @@
    camera there is where the game would have put it halfway, however fast it
    turns, and what is in between is halfway too. */
 #include <math.h>
+#define KH_NOT_DRAWN
 #include "../tools/gx_alone.h"
 #include "check.h"
 
@@ -84,6 +85,48 @@ static void turn(float by, float walk)
     T(worst < 2); /* pixels */
 }
 
+/* What fills the viewport fills the display, from its first line to its last;
+   as large a viewport as the game's own is 192 lines from 0 to 191. */
+static void whole_height(void)
+{
+    static const float at[4][2] = {{-1, 1}, {-1, -1}, {1, -1}, {1, 1}};
+    Vertex v[4] = {{0}};
+    for (int i = 0; i < 4; i++)
+        v[i].x = at[i][0], v[i].y = at[i][1], v[i].w = 1;
+    polys = poly_store[0], poly_count = vert_count = 0;
+    place(v, 4);
+    T(poly_count == 1 && fabsf(polys[0].ymin) < 0.001f && fabsf(polys[0].ymax - 192) < 0.001f);
+    viewport[1] = 96; /* the upper half */
+    place(v, 4);
+    T(poly_count == 2 && fabsf(polys[1].ymin) < 0.001f && fabsf(polys[1].ymax - 96) < 0.001f);
+    viewport[1] = 0;
+}
+
+/* With the picture between two frames, the next one is begun: it is then the
+   one asked for. */
+static void next_begun(void)
+{
+    kh_u32 number = 0;
+    for (int i = 0; i < 6; i++) {
+        look(0.3f + 0.01f * (float)i, 4, 0, 0);
+        game_frame(i % 3, 1);
+        sent_count = poly_count, sent_list = polys;
+        begun_ahead.number = 0;
+        kh_gx_vblank();
+        T(!i || begun_ahead.number > number);
+        Raster middle = begun_ahead;
+        kh_gx_refresh();
+        T(drawn_now.count > 10);
+        T(!i || !memcmp(&drawn_now, &middle, sizeof middle)); /* the one in between too */
+        if (i) {
+            T(begun_ahead.number == drawn_now.number + 1 && begun_ahead.number > number);
+            number = begun_ahead.number;
+        }
+        kh_gx_refresh();
+        T(!i || !memcmp(&drawn_now, &begun_ahead, sizeof drawn_now));
+    }
+}
+
 int main(void)
 {
     static const int lens[16] = {6144, 0, 0, 0, 0, 8192, 0, 0, 0, 0, -4137, -4096, 0, 0, -823, 0};
@@ -94,7 +137,9 @@ int main(void)
     smooth = 1;
     poly_attr = 31u << 16 | 3u << 6;
     viewport[2] = 255, viewport[3] = 191;
+    whole_height();
     for (float by = 0; by < 0.56f; by += 0.05f)
         turn(by, 0), turn(-by, 0), turn(by, 0.05f), turn(-by, -0.05f);
+    next_begun();
     return result();
 }

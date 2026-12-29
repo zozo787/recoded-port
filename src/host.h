@@ -120,6 +120,8 @@ void kh_vram_init(void);
 void kh_vram_remap(void);
 kh_u32 kh_vram_texture_loads(void);
 const kh_u8 *kh_vram_bank(int bank);
+int kh_vram_kept(kh_u32 address, kh_u32 size, kh_u8 *copy);
+int kh_kept(void *copy, const void *from, kh_u32 size);
 const kh_u8 *kh_vram_slot(int kind, int slot);
 const kh_u8 *kh_vram_palette_slot(int kind, int slot);
 enum { KH_TEX_IMAGE, KH_TEX_PALETTE, KH_BG_EXT_MAIN, KH_BG_EXT_SUB, KH_OBJ_EXT };

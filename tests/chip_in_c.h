@@ -55,9 +55,14 @@ static int c_open(char *what, unsigned size)
     return 1;
 }
 
-static const unsigned *c_draw(const GpuFrame *g)
+/* It draws at once; what it has drawn is asked for once. */
+static unsigned picture[192 * KH_MAX_SCALE * KH_WIDTH * KH_MAX_SCALE];
+static int busy;
+
+static int c_begin(const GpuFrame *g)
 {
-    static unsigned picture[192 * KH_MAX_SCALE * KH_WIDTH * KH_MAX_SCALE];
+    T(!busy);
+    busy = 1;
     given = g;
     in_memory = (const unsigned *)g->memory;
     memcpy(chip_params, g->params, sizeof chip_params);
@@ -74,19 +79,26 @@ static const unsigned *c_draw(const GpuFrame *g)
     for (int y = 0; y < g->height; y++)
         for (int x = 0; x < g->width; x++)
             picture[y * g->width + x] = draw_at(x, y);
+    return 1;
+}
+
+static const unsigned *c_end(void)
+{
+    T(busy);
+    busy = 0;
     return picture;
 }
 
-static const unsigned *first_draw(const GpuFrame *g)
+static int first_begin(const GpuFrame *g)
 {
     chip_texels = all_texels[0], chip_cuts = all_cuts[0];
-    return c_draw(g);
+    return c_begin(g);
 }
 
-static const unsigned *second_draw(const GpuFrame *g)
+static int second_begin(const GpuFrame *g)
 {
     chip_texels = all_texels[1], chip_cuts = all_cuts[1];
-    return c_draw(g);
+    return c_begin(g);
 }
 
-const GpuEngine gpu_system = {"C", c_open, first_draw}, gpu_vulkan = {"C again", c_open, second_draw};
+const GpuEngine gpu_system = {"C", c_open, first_begin, c_end}, gpu_vulkan = {"C again", c_open, second_begin, c_end};
