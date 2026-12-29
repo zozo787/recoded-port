@@ -60,7 +60,7 @@ opens the system's frameworks when it starts.
 | `raster_hlsl.h`, `vulkan_program.h` | What goes round `raster_shader.h` for Direct3D and Vulkan, and the program compiled for Vulkan. After a change in the first or in `raster_shader.h`: `python3 tools/shader_spirv.py`, or a test says that it is missing. |
 | `front.c` | Pictures, keys and sound between the game's thread and the window's; how many pictures a second were really shown, for "Show the FPS". The window tells it when the display begins a refresh: where that is 60 a second or a multiple, the game's clock follows the display's (0.3 % faster than the DS's 59.83), so that each refresh has its new picture; elsewhere each goes its own way. |
 | `main_headless.c` | No window: scripts and screenshots, as the 32-bit build. `KH_WINDOW=1` adds the work a window asks for, to time it. |
-| `controls.c` | Which key of the keyboard, of the mouse and of a controller is which of the console's; the file that keeps the choice. |
+| `controls.c` | Which key of the keyboard, of the mouse and of a controller is which of the console's, and the lines of the settings that keep the choice. |
 | `words.c` | What the application says, in the cartridge's five languages. A text is `say("…")` in English everywhere else; a new one needs its line here. |
 | `picture.c` | Where the two screens go, how they are enlarged, the controller's pointer, the choices about picture and sound. |
 | `files.c`, `files.h` | The player's files: whether the ROM is the cartridge as it was sold (read whole on a thread of its own), which file is a save of the game and whether the game can read all of it (its own SHA-1, on each of its two games' two copies), and a save written so that the old one stays if it fails. |

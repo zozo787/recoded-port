@@ -24,8 +24,9 @@ This makes `build/Recoded-mac.dmg`, with one application for both processors, or
    time. Go to System Settings > Privacy & Security and choose "Open Anyway".
 2. In the launcher, choose your own ROM of the European game, then Play.
 
-The save and the settings are in `~/Library/Application Support/Recoded`, and
-what the program says is in `~/Library/Logs/Recoded.log`.
+The save (`recoded.sav`) and the settings (`settings.txt`) are in
+`~/Library/Application Support/Recoded`. The log, to join to a report, is
+`~/Library/Logs/Recoded.log`.
 
 ## Files
 

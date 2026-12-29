@@ -116,7 +116,16 @@ Play: the port starts from a copy of it.
 ### Where are my save and my settings?
 
 In `~/Library/Application Support/Recoded` on a Mac, in `%APPDATA%\Recoded` on
-Windows. "Folder of the Save", in the File menu, opens it.
+Windows. "Folder of the Save", in the File menu, opens it. The save is `recoded.sav`; from
+version 0.37 all the settings are in `settings.txt`, which can be read and changed by hand.
+
+### Something goes wrong: what should I send?
+
+The log file, `Recoded.log`: `~/Library/Logs/Recoded.log` on a Mac, in `%APPDATA%\Recoded` on
+Windows. From version 0.37 it tells, with the time, what the computer is, the settings,
+how the game ran and where in it you were, but not where your ROM is. It stays on your
+computer: nothing sends it but you. Say about when the problem was; for something seen on
+the screen, a short video helps.
 
 ### How do updates work? Does it use the Internet?
 
@@ -147,10 +156,10 @@ Linux can build both applications, but there is none for Linux itself.
   optional floors of every world without finishing them all.
 - Few Windows PCs and controllers have been tried so far.
 
-A full play-through with the side quests is still to come. If something goes wrong,
-Help > Diagnosis and the log file ([Mac](src/mac/README.md#play),
-[Windows](src/windows/README.md#play)) say what the program was doing. What has been
-played, and how it is tested: [Testing](docs/TESTING.md).
+A full play-through with the side quests is still to come. If something goes wrong, the
+log file and Help > Diagnosis say what the program was doing:
+[what to send](#something-goes-wrong-what-should-i-send). What has been played, and how it
+is tested: [Testing](docs/TESTING.md).
 
 ## Contributing
 

@@ -22,7 +22,8 @@ French and English, and the licences.
    it, choose "More info", then "Run anyway".
 2. In the launcher, choose your own ROM of the European game, then Play.
 
-The save, the settings and `Recoded.log` are in `%APPDATA%\Recoded`.
+The save (`recoded.sav`), the settings (`settings.txt`) and the log to join to a
+report (`Recoded.log`) are in `%APPDATA%\Recoded`.
 
 ## Files
 
