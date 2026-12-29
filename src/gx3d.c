@@ -411,6 +411,8 @@ static void submit(const Vertex *in, int n)
     place(in, n);
 }
 
+static kh_u32 refused, unseen; /* polygons without room, frames that came too early for the display: tell() */
+
 static void place(const Vertex *in, int n)
 {
     if (kh_trace("gxv")) {
@@ -420,8 +422,10 @@ static void place(const Vertex *in, int n)
                    (int)(in[i].w * 4096));
         kh_log("\n");
     }
-    if (poly_count >= MAX_POLYS || vert_count + n > MAX_VERTS)
+    if (poly_count >= MAX_POLYS || vert_count + n > MAX_VERTS) {
+        refused++;
         return;
+    }
     /* Far plane: a polygon that crosses it is hidden unless attr bit 12. */
     int beyond = 0, outside[6] = {0};
     for (int i = 0; i < n; i++) {
@@ -1701,6 +1705,26 @@ void kh_gx_refresh(void)
     draw_list(drawn_list, drawn_count, (int)(drawn_list - poly_store[0]) / MAX_POLYS, lists);
 }
 
+/* For the journal: the frame just built. */
+static void tell(int count, int vertices)
+{
+    static Told is;
+    const kh_s32 *camera = (const kh_s32 *)NNS_G3dGlb_cameraMtx;
+    is.frame = kh_frame_count();
+    is.polygons = (kh_u32)count;
+    is.vertices = (kh_u32)vertices;
+    is.refused = refused;
+    is.unseen = unseen;
+    is.made = smooth_made;
+    is.cuts = smooth_cuts;
+    is.shapes = smooth_shapes;
+    is.pairs = smooth_pairs;
+    for (int i = 0; i < 3; i++)
+        is.sight[i] = camera[i * 3 + 2];
+    kh_trace_place(&is);
+    kh_told(&is);
+}
+
 static void render(void)
 {
     /* Close the frame being built and hand it over. The display runs from the
@@ -1708,6 +1732,8 @@ static void render(void)
        the store built next is none of those the display may still read. */
     int count = poly_count;
     kh_tick(); /* a VBlank that is already past does not take this frame */
+    unseen += sent_list != 0;
+    tell(count, vert_count);
     if (sent_list && kh_trace("gx"))
         kh_log("[gx] frame %u: never shown\n", frames_drawn);
     sent_list = 0;

@@ -229,51 +229,52 @@ void controls_reset_only(int pad)
     }
 }
 
-int controls_save(const char *path)
+void controls_say(char *out, size_t size)
 {
-    FILE *f = khn_fopen(path, "w");
-    if (!f)
-        return 0;
+    size_t n = 0;
+    *out = 0;
+#define SAY(...) (n += n < size ? (size_t)snprintf(out + n, size - n, __VA_ARGS__) : 0)
     for (int which = 0; which < CONTROLS; which++) {
-        fputs(controls_names[which], f);
+        SAY("%s", controls_names[which]);
         for (int i = 0; i < CODES; i++)
             if (key_owner[i] == which)
-                fprintf(f, " %d", i);
+                SAY(" %d", i);
         for (int i = 0; i < PAD_BUTTONS; i++)
             if (button_owner[i] == which)
-                fprintf(f, " %s", controls_pad[i]);
+                SAY(" %s", controls_pad[i]);
         for (int i = 0; i < MOUSE_INPUTS; i++)
             if (mouse_owner[i] == which)
-                fprintf(f, " %s", mouse_names[i]);
-        fputc('\n', f);
+                SAY(" %s", mouse_names[i]);
+        SAY("\n");
     }
-    fputs("TOUCH", f);
+    SAY("TOUCH");
     for (int i = 0; i < PAD_BUTTONS; i++)
         if (button_owner[i] == CONTROLS_TOUCH)
-            fprintf(f, " %s", controls_pad[i]);
-    fputc('\n', f);
+            SAY(" %s", controls_pad[i]);
+    SAY("\n");
     for (int i = 0; i < 2; i++)
-        fprintf(f, "%s %s\n", stick_names[i], stick_uses[controls_stick[i]]);
-    fputs("cross\n", f); /* its directions are in the lines above */
+        SAY("%s %s\n", stick_names[i], stick_uses[controls_stick[i]]);
+    SAY("cross\n"); /* its directions are in the lines above */
     if (controls_mouse_alone)
-        fputs("mouseAlone\n", f);
-    return !fclose(f);
+        SAY("mouseAlone\n");
+#undef SAY
 }
 
-/* All or nothing: a file that does not give every console key at least one key
+/* All or nothing: a text that does not give every console key at least one key
    of its own leaves the keys as delivered. */
-void controls_load(const char *path)
+void controls_read(const char *text)
 {
     signed char keys[CODES], buttons[PAD_BUTTONS], mouse[MOUSE_INPUTS];
     int found[CONTROLS] = {0}, alone = 0, touch = 0, cross = 0, sticks[2] = {controls_stick[0], controls_stick[1]};
     char line[400];
-    FILE *f = khn_fopen(path, "r");
-    if (!f)
-        return;
     memset(keys, -1, sizeof keys);
     memset(buttons, -1, sizeof buttons);
     memset(mouse, -1, sizeof mouse);
-    while (fgets(line, sizeof line, f)) {
+    while (*text) {
+        size_t length = strcspn(text, "\n"), kept = length < sizeof line ? length : sizeof line - 1;
+        memcpy(line, text, kept);
+        line[kept] = 0;
+        text += length + (text[length] != 0);
         char *word = strtok(line, " \t\r\n");
         int which = 0;
         while (word && which < CONTROLS && strcmp(word, controls_names[which]))
@@ -311,7 +312,6 @@ void controls_load(const char *path)
             }
         }
     }
-    fclose(f);
     for (int i = 0; i < CODES; i++)
         if (keys[i] >= 0)
             found[(int)keys[i]]++;

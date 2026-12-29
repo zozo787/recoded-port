@@ -384,7 +384,7 @@ void move_pointer(PadState pad, unsigned keys)
     pointer_down = down;
 }
 
-/* --- The player's choices, in small text files ------------------------------- */
+/* --- The player's choices (settings.h) --------------------------------------- */
 
 void set_detail(void)
 {
@@ -393,42 +393,58 @@ void set_detail(void)
     raster_use(chosen_engine);
 }
 
-void write_detail(const char *path)
+static const char *const engine_names[] = {[DRAW_PROCESSOR] = "processor", [DRAW_AUTOMATIC] = "automatic", [DRAW_SYSTEM] = "system", [DRAW_VULKAN] = "vulkan"};
+static const struct {
+    const char *name;
+    int *value, usual;
+} picture_switches[] = {
+    {"24-bit-colours", &fine_colors, 1},   {"smoothing", &crisp_lines, 1},   {"60-fps", &smooth_moves, 1},     {"upper-16:9", &wide_view, 0},
+    {"lower-in-corner", &lower_in_corner, 1}, {"lower-hidden", &lower_hidden, 0}, {"lower-16:9", &wide_lower, 0}, {"stretch", &stretch_flat, 1},
+    {"side-by-side", &side_by_side, 0},    {"full-screen", &full_view, 0},   {"show-fps", &show_rate, 0}};
+enum { PICTURE_CHOICES = sizeof picture_switches / sizeof picture_switches[0] };
+
+void write_detail(char out[SETTINGS_PART])
 {
-    FILE *f = khn_fopen(path, "w");
-    if (f) {
-        fprintf(f, "%d %d %d %d %d %d %d %d %d %d %ld %d %d %d\n", chosen_detail, fine_colors, crisp_lines, smooth_moves, wide_view,
-                lower_in_corner, lower_hidden, wide_lower, stretch_flat, side_by_side, chosen_size, full_view, show_rate, chosen_engine);
-        fclose(f);
-    }
+    int n = snprintf(out, SETTINGS_PART, "resolution %d\nengine %s\nwindow-size %d%%\n", chosen_detail, engine_names[chosen_engine], (int)chosen_size * 50);
+    for (int i = 0; i < PICTURE_CHOICES; i++)
+        n += snprintf(out + n, SETTINGS_PART - (size_t)n, "%s %s\n", picture_switches[i].name, *picture_switches[i].value ? "on" : "off");
 }
 
-void read_detail(const char *path)
+/* The numbers of 3d.txt, before 0.37; an older one has the first ones only. */
+static void read_old_detail(const char *text)
 {
-    /* A note of an older version has the first ones only. */
-    int detail = 0, fine = 1, crisp = 1, moves = 1, wide = 0, corner = 1, hidden = 0, lower = 0, stretch = 1, side = 0, full = 0, rate = 0, engine = DRAW_AUTOMATIC;
+    int detail = 0, engine = DRAW_AUTOMATIC;
     long size = 4;
-    FILE *f = khn_fopen(path, "r");
-    if (f) {
-        if (fscanf(f, "%d %d %d %d %d %d %d %d %d %d %ld %d %d %d", &detail, &fine, &crisp, &moves, &wide, &corner, &hidden, &lower, &stretch,
-                   &side, &size, &full, &rate, &engine) < 1)
-            detail = 0;
-        fclose(f);
+    sscanf(text, "%d %d %d %d %d %d %d %d %d %d %ld %d %d %d", &detail, &fine_colors, &crisp_lines, &smooth_moves, &wide_view, &lower_in_corner, &lower_hidden,
+           &wide_lower, &stretch_flat, &side_by_side, &size, &full_view, &show_rate, &engine);
+    for (int i = 0; i < PICTURE_CHOICES; i++)
+        *picture_switches[i].value = *picture_switches[i].value != 0;
+    chosen_detail = detail;
+    chosen_size = size;
+    chosen_engine = engine;
+}
+
+void read_detail(const char *text)
+{
+    char word[40];
+    for (int i = 0; i < PICTURE_CHOICES; i++)
+        *picture_switches[i].value = picture_switches[i].usual;
+    chosen_engine = DRAW_AUTOMATIC;
+    if (*text >= '0' && *text <= '9' && !strstr(text, "resolution")) {
+        read_old_detail(text);
+    } else {
+        for (int i = 0; i < PICTURE_CHOICES; i++)
+            if (settings_line(text, picture_switches[i].name, word, sizeof word) && (!strcmp(word, "on") || !strcmp(word, "off")))
+                *picture_switches[i].value = word[1] == 'n';
+        for (int i = DRAW_PROCESSOR; settings_line(text, "engine", word, sizeof word) && i <= DRAW_VULKAN; i++)
+            if (!strcmp(word, engine_names[i]))
+                chosen_engine = i;
+        chosen_detail = settings_number(text, "resolution", 2);
+        chosen_size = settings_number(text, "window-size", 200) / 50;
     }
-    chosen_detail = detail == 1 || detail == 4 ? detail : 2;
-    fine_colors = fine != 0;
-    crisp_lines = crisp != 0;
-    smooth_moves = moves != 0;
-    wide_view = wide != 0;
-    lower_in_corner = corner != 0;
-    lower_hidden = hidden != 0;
-    wide_lower = lower != 0;
-    stretch_flat = stretch != 0;
-    side_by_side = side != 0;
-    full_view = full != 0;
-    show_rate = rate != 0;
-    chosen_engine = engine >= DRAW_PROCESSOR && engine <= DRAW_VULKAN ? engine : DRAW_AUTOMATIC;
-    chosen_size = size >= 2 && size <= 6 ? size : 4;
+    chosen_detail = chosen_detail == 1 || chosen_detail == 4 ? chosen_detail : 2;
+    chosen_engine = chosen_engine >= DRAW_PROCESSOR && chosen_engine <= DRAW_VULKAN ? chosen_engine : DRAW_AUTOMATIC;
+    chosen_size = chosen_size >= 2 && chosen_size <= 6 ? chosen_size : 4;
 }
 
 int sound_on = 1, sound_level = 100;
@@ -439,24 +455,24 @@ void set_volume(void)
     front_set_volume(sound_on ? part * part : 0); /* so that the ear hears an even slope */
 }
 
-void write_sound(const char *path)
+void write_sound(char out[SETTINGS_PART])
 {
-    FILE *f = khn_fopen(path, "w");
-    if (f) {
-        fprintf(f, "%d %d\n", sound_on, sound_level);
-        fclose(f);
-    }
+    snprintf(out, SETTINGS_PART, "sound %s\nvolume %d\n", sound_on ? "on" : "off", sound_level);
 }
 
-void read_sound(const char *path)
+void read_sound(const char *text)
 {
     int on = 1, level = 100;
-    FILE *f = khn_fopen(path, "r");
-    if (f) {
-        if (fscanf(f, "%d %d", &on, &level) != 2 || level < 1 || level > 100)
-            on = 1, level = 100;
-        fclose(f);
+    char word[8];
+    if (*text >= '0' && *text <= '9') { /* sound.txt, before 0.37 */
+        if (sscanf(text, "%d %d", &on, &level) != 2)
+            level = 0;
+    } else {
+        on = !settings_line(text, "sound", word, sizeof word) || strcmp(word, "off");
+        level = settings_number(text, "volume", 100);
     }
+    if (level < 1 || level > 100)
+        on = 1, level = 100;
     sound_on = on != 0;
     sound_level = level;
 }

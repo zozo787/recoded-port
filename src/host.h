@@ -3,6 +3,7 @@
 #define KH_HOST_HOST_H
 
 #include "kh_hw.h"
+#include "told.h"
 
 typedef unsigned char kh_u8;
 typedef unsigned short kh_u16;
@@ -65,6 +66,7 @@ int kh_stream_write(int fd, const void *src, kh_u32 size);
 int kh_spawn_writer(const char *command);
 /* A window, when the program has one (common): the pictures it shows,
    what the player holds, the sound it plays. */
+void kh_told(const Told *is); /* once for each frame the game sends to be drawn */
 int kh_window_open(void);
 /* Each 256x192 times its own scale both ways (see kh_gx_scale), in BGR555; in
    0x00BBGGRR, of 32 bits, where KH_FINE (raster.h) is added to the scale. */
@@ -82,6 +84,7 @@ kh_u32 kh_restart_parameter(void); /* what the game left for itself then, 0 the 
 int kh_trace(const char *what);
 void kh_trace_reset(void);
 void kh_trace_frame(kh_u32 frame);
+void kh_trace_place(Told *is);
 int kh_placeholder(const char *name);
 void *kh_memcpy(void *dst, const void *src, kh_u32 n);
 void *kh_memset(void *dst, int c, kh_u32 n);

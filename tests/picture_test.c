@@ -17,16 +17,10 @@ void front_set_volume(double v) { volume = v; }
 void front_pen(int down, int x, int y) { (void)down, (void)x, (void)y; }
 static int shown;
 int front_shown(void) { return shown; }
+int khn_put_in_place(const char *from, const char *to) { return to ? !rename(from, to) : remove(from), 0; }
 FILE *khn_fopen(const char *path, const char *mode) { return fopen(path, mode); }
 
 static int near_to(double a, double b) { return a - b < 0.01 && b - a < 0.01; }
-
-static void write_text(const char *path, const char *text)
-{
-    FILE *f = fopen(path, "w");
-    fputs(text, f);
-    fclose(f);
-}
 
 static void places_in(double w, double h)
 {
@@ -156,8 +150,9 @@ static void drawing(const char *path)
     }
 }
 
-static void choices(const char *path)
+static void choices(void)
 {
+    char part[SETTINGS_PART];
     int *const flags[] = {&fine_colors, &crisp_lines, &smooth_moves, &wide_view, &lower_in_corner, &lower_hidden, &wide_lower,
                           &stretch_flat, &side_by_side, &full_view, &show_rate};
     static const int details[] = {1, 2, 4};
@@ -167,11 +162,11 @@ static void choices(const char *path)
         int engine = chosen_engine = any(4);
         for (int i = 0; i < 11; i++)
             kept[i] = *flags[i] = any(2);
-        write_detail(path);
+        write_detail(part);
         chosen_detail = 0, chosen_size = 0, chosen_engine = 9;
         for (int i = 0; i < 11; i++)
             *flags[i] = !kept[i];
-        read_detail(path);
+        read_detail(part);
         int same = chosen_detail == detail && chosen_engine == engine && chosen_size == size;
         for (int i = 0; i < 11; i++)
             same &= *flags[i] == kept[i];
@@ -180,49 +175,46 @@ static void choices(const char *path)
         T((asked_scale & 15) == detail && !(asked_scale & FRONT_FINE) == !kept[0] && !(asked_scale & FRONT_CRISP) == !kept[1]
           && asked_chip == engine && !(asked_scale & FRONT_SMOOTH) == !kept[2] && !(asked_scale & FRONT_WIDE) == !kept[3]);
     }
-    /* A file that is missing, empty, damaged or from an older version. */
-    static const char *const texts[] = {0, "", "\n", "x y z", "\xff\xfe\x01", "9 9 9", "-1", "99999999999999 1", "3 1 1 1 1 1 1 1 1 1 77 1"};
+    /* A part that is empty, damaged, or the file of an older version. */
+    static const char *const texts[] = {"resolution", "", "\n", "x y z", "\xff\xfe\x01", "9 9 9", "-1", "99999999999999 1", "3 1 1 1 1 1 1 1 1 1 77 1"};
     for (int i = 0; i < 9; i++) {
-        remove(path);
-        if (texts[i])
-            write_text(path, texts[i]);
-        read_detail(path);
+        read_detail(texts[i]);
         T(chosen_detail == 2 && chosen_size == 4);
         for (int k = 0; k < 11; k++)
             T(*flags[k] == 0 || *flags[k] == 1);
     }
-    write_text(path, "4 0 1");
-    read_detail(path);
+    read_detail("4 0 1");
     T(chosen_detail == 4 && !fine_colors && crisp_lines && smooth_moves && !wide_view && lower_in_corner && stretch_flat && !full_view && !show_rate && chosen_engine == DRAW_AUTOMATIC);
-    write_text(path, "2 1 1 1 0 1 0 0 1 0 4 1"); /* 0.33 had no FPS to show */
-    read_detail(path);
+    read_detail("2 1 1 1 0 1 0 0 1 0 4 1"); /* 0.33 had no FPS to show */
     T(full_view && !show_rate);
     for (int i = -1; i < 6; i++) { /* 0.35 had 0 and 1 only: the processor, or the chip */
         char text[60];
         snprintf(text, sizeof text, "4 1 1 1 0 1 0 0 1 0 4 0 1 %d", i);
-        write_text(path, text);
-        read_detail(path);
+        read_detail(text);
         T(chosen_engine == (i < 0 || i > 3 ? DRAW_AUTOMATIC : i));
     }
+
+    read_detail("smoothing off\nengine vulkan\nsomething else\nresolution 4\nshow-fps perhaps\nwindow-size 150%"); /* by hand, in any order */
+    T(chosen_detail == 4 && !crisp_lines && fine_colors && !show_rate && chosen_engine == DRAW_VULKAN && chosen_size == 3);
+    read_detail("resolution 3\nengine steam\nwindow-size 5000\n");
+    T(chosen_detail == 2 && chosen_engine == DRAW_AUTOMATIC && chosen_size == 4);
+    read_sound("volume 30");
+    T(sound_on && sound_level == 30);
 
     for (int on = 0; on < 2; on++)
         for (int level = 1; level <= 100; level++) {
             sound_on = on, sound_level = level;
-            write_sound(path);
+            write_sound(part);
             sound_on = !on, sound_level = 0;
-            read_sound(path);
+            read_sound(part);
             set_volume();
             T(sound_on == on && sound_level == level && (on ? volume > 0 && volume <= 1 : volume == 0));
         }
-    static const char *const sounds[] = {0, "", "1", "1 0", "1 101", "0 -5", "loud"};
-    for (int i = 0; i < 7; i++) {
-        remove(path);
-        if (sounds[i])
-            write_text(path, sounds[i]);
-        read_sound(path);
+    static const char *const sounds[] = {"sound", "", "volume", "1", "1 0", "1 101", "0 -5", "loud"};
+    for (int i = 0; i < 8; i++) {
+        read_sound(sounds[i]);
         T(sound_on == 1 && sound_level == 100);
     }
-    remove(path);
 }
 
 int main(int argc, char **argv)
@@ -231,6 +223,6 @@ int main(int argc, char **argv)
         return 2;
     every_arrangement();
     drawing(argv[1]);
-    choices(argv[1]);
+    choices();
     return result();
 }

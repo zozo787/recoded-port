@@ -84,6 +84,7 @@ void kh_fatal(const char *fmt, ...)
 }
 
 /* No window (common has one). */
+void kh_told(const Told *is) { (void)is; }
 int kh_window_open(void) { return 0; }
 void kh_window_picture(const void *top, int top_scale, const void *bottom, int bottom_scale)
 {

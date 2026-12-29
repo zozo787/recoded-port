@@ -4,6 +4,7 @@
 #define KHN_PICTURE_H
 
 #include "controls.h"
+#include "settings.h"
 
 typedef struct {
     double x, y;
@@ -32,12 +33,12 @@ void write_view(const char *path, Rect window, unsigned *const picture[2], const
 void move_pointer(PadState pad, unsigned keys);
 
 void set_detail(void); /* says the choices to the game */
-void read_detail(const char *path);
-void write_detail(const char *path);
+void read_detail(const char *text); /* the part of the settings; "": as they are at first */
+void write_detail(char out[SETTINGS_PART]);
 
 extern int sound_on, sound_level; /* in hundredths */
 void set_volume(void);
-void read_sound(const char *path);
-void write_sound(const char *path);
+void read_sound(const char *text);
+void write_sound(char out[SETTINGS_PART]);
 
 #endif

@@ -131,8 +131,8 @@ set_source_files_properties(${game_files} PROPERTIES GENERATED TRUE)
 
 if(RECODED_SYSTEM)
     set(out "${BUILD}/native/${RECODED_SYSTEM}")
-    set(shared_sources ${game_sources} "${WABT}/wasm-rt-impl.c" src/runtime_native.c src/front.c src/raster_native.c src/gpu_vulkan.c
-                       src/controls.c src/words.c src/picture.c src/files.c src/saved_game.c)
+    set(shared_sources ${game_sources} "${WABT}/wasm-rt-impl.c" src/runtime_native.c src/front.c src/journal.c src/raster_native.c src/gpu_vulkan.c
+                       src/controls.c src/words.c src/picture.c src/files.c src/saved_game.c src/settings.c)
     set(main src/mac/main_macos.c src/mac/update_macos.c) # Linux too: it runs there under GNUstep, to try it
     if(NOT RECODED_SYSTEM MATCHES "^windows")
         list(APPEND shared_sources src/mac/gpu_metal.c)
@@ -260,16 +260,16 @@ function(add_part name flags) # name, flags, sources beside its own, then ARGS a
 endfunction()
 set(src "${CMAKE_SOURCE_DIR}/src")
 set(notes "${CMAKE_CURRENT_BINARY_DIR}/tests")
-add_part(controls "" "${src}/controls.c" "${src}/words.c" ARGS "${notes}/controls.txt")
-add_part(picture "" "${src}/controls.c" "${src}/words.c" ARGS "${notes}/picture.txt")
-add_part(raster "")
+add_part(controls "" "${src}/controls.c" "${src}/words.c")
+add_part(picture "" "${src}/controls.c" "${src}/words.c" "${src}/settings.c" "${src}/files.c" ARGS "${notes}/picture.txt")
+add_part(raster "" "${src}/journal.c")
 if(CMAKE_HOST_WIN32)
     set(engines "${src}/windows/gpu_direct3d.c" "${src}/gpu_vulkan.c")
 else()
     set(engines "${src}/mac/gpu_metal.c" "${src}/gpu_vulkan.c")
 endif()
-add_part(gpu "" ${engines}) # on Linux: skipped
-add_part(vulkan "" ${engines}) # where there is Vulkan
+add_part(gpu "" "${src}/journal.c" ${engines}) # on Linux: skipped
+add_part(vulkan "" "${src}/journal.c" ${engines}) # where there is Vulkan
 if(CMAKE_HOST_WIN32)
     set_tests_properties(gpu PROPERTIES ENVIRONMENT KH_GPU=warp) # every Windows has it
 elseif(CMAKE_HOST_APPLE)
@@ -278,7 +278,9 @@ endif()
 set_tests_properties(gpu vulkan PROPERTIES LABELS "parts;chip" SKIP_RETURN_CODE 77)
 add_test(NAME vulkan_program COMMAND ${PYTHON} "${CMAKE_SOURCE_DIR}/tools/shader_spirv.py" --check)
 set_tests_properties(vulkan_program PROPERTIES LABELS parts)
-add_part(front "")
+add_part(front "" "${src}/journal.c")
+add_part(journal "")
+add_part(settings "" "${src}/settings.c" "${src}/files.c" ARGS "${notes}/settings")
 add_part(between -DKH_HOST=1)
 add_part(console -fno-builtin)
 add_part(pads "" "${src}/controls.c" "${src}/words.c" ARGS "${src}/windows/pads.txt")

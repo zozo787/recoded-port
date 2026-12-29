@@ -25,6 +25,7 @@
 #include <sys/mman.h>
 #endif
 
+#include "journal.h"
 #include "khn_layout.h"
 #include "khn_reset.h"
 #include "runtime_native.h"
@@ -65,7 +66,8 @@ void khn_io_store(w2c_game *g, u32 off, int size, u64 value)
 static void report(const char *what)
 {
     void *at[62]; /* the most Windows gives at once */
-    fprintf(stderr, "\nkh_eu: %s\n", what);
+    journal_note("the game has stopped: %s", what);
+    journal_last_words();
     w2c_game_kh_crash_context(&khn_game);
 #if defined(_WIN32)
     int n = CaptureStackBackTrace(0, 62, at, 0);
@@ -450,6 +452,7 @@ void w2c_khn_close(struct w2c_khn *h, u32 fd)
 
 u32 w2c_khn_read_at(struct w2c_khn *h, u32 fd, u64 at, u32 p, u32 n)
 {
+    double from = journal_now();
     while (n) {
         ssize_t r = pread((int)fd, ram + p, n, (off_t)at);
         if (r < 0 && errno == EINTR)
@@ -460,6 +463,7 @@ u32 w2c_khn_read_at(struct w2c_khn *h, u32 fd, u64 at, u32 p, u32 n)
         p += (u32)r;
         n -= (u32)r;
     }
+    journal_spent(SPENT_READING, journal_now() - from);
     return 0;
 }
 
@@ -494,6 +498,7 @@ u32 w2c_khn_truncate(struct w2c_khn *h, u32 fd, u32 n) { return ftruncate((int)f
 u64 w2c_khn_wall_seconds(struct w2c_khn *h) { return (u64)time(0); }
 void w2c_khn_sleep_ns(struct w2c_khn *h, u64 ns)
 {
+    double from = journal_now();
 #if defined(_WIN32)
     /* A Sleep() lasts up to 15 ms more than asked. */
     static HANDLE timer;
@@ -508,10 +513,13 @@ void w2c_khn_sleep_ns(struct w2c_khn *h, u64 ns)
     struct timespec t = {(time_t)(ns / 1000000000u), (long)(ns % 1000000000u)};
     nanosleep(&t, 0);
 #endif
+    if (h) /* the game: the window waits too, for a save */
+        journal_spent(SPENT_WAITING, journal_now() - from);
 }
 
 /* --- The window (front.c) ---------------------------------------------------- */
 
+void w2c_khn_told(struct w2c_khn *h, u32 at) { journal_told((const Told *)(ram + at)); }
 u32 w2c_khn_window_open(struct w2c_khn *h) { return (u32)front_open(); }
 u32 w2c_khn_window_input(struct w2c_khn *h) { return front_input(); }
 u32 w2c_khn_window_scale(struct w2c_khn *h) { return (u32)front_scale(); }

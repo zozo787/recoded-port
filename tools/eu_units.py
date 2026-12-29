@@ -19,8 +19,8 @@ EU = GAME / "eu"
 SHARED = ROOT / "src"  # the port's files for every system; those of one are in mac/ and windows/
 # The files of the native program, around the converted game. The others stand
 # for the console and are compiled with the game.
-NATIVE_FILES = {"app.c", "controls.c", "files.c", "front.c", "gpu_vulkan.c", "main_headless.c", "picture.c", "platform_wasm.c",
-                "raster_native.c", "runtime_native.c", "saved_game.c", "update.c", "words.c"}
+NATIVE_FILES = {"app.c", "controls.c", "files.c", "front.c", "gpu_vulkan.c", "journal.c", "main_headless.c", "picture.c", "platform_wasm.c",
+                "raster_native.c", "runtime_native.c", "saved_game.c", "settings.c", "update.c", "words.c"}
 SHARED_INCLUDE = re.compile(r'#include "(src/[^"]+\.(?:c|cpp|cp|cc))"')
 
 

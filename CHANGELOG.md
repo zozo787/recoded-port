@@ -8,7 +8,8 @@ Each release takes its text from here: the part under its number. One line for e
 - Smoother with 60 FPS: the game follows the display's own rhythm, so that no picture is shown twice nor skipped. This is for displays of 60 pictures a second or a multiple, on a Mac from macOS 14
 - Less work for the processor: the menus, the texts and the lower screen are drawn again only when something in them changes
 - The last line of the 3D, at the very bottom of the upper screen, was empty and flickered: it is drawn
-- Help > Diagnosis says how the game and the display go together
+- The log file now tells all that is useful to find a problem from afar: the computer and its system, the settings, every ten seconds what the pictures, the processor, the sound, the memory and the heat were, where in the game it was, and at once each late picture, each piece of the scene that went and came back, each controller, save or change of setting. It goes on from one start to the next, and nothing is sent: it stays on your computer
+- The settings are in a single file, `settings.txt`, that can be read and changed. Those you have are taken from the seven files of before, which are then removed
 
 If you have 0.33 or later, the launcher installs this version by itself.
 

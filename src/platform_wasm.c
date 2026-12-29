@@ -23,6 +23,7 @@ KHN(truncate) int khn_truncate(int fd, kh_u32 n);
 KHN(now_ns) kh_u64 khn_now_ns(void);
 KHN(wall_seconds) kh_s64 khn_wall_seconds(void);
 KHN(sleep_ns) void khn_sleep_ns(kh_u64 ns);
+KHN(told) void khn_told(const Told *is);
 KHN(window_open) int khn_window_open(void);
 KHN(window_picture) void khn_window_picture(const void *top, int top_scale, const void *bottom, int bottom_scale);
 KHN(window_scale) int khn_window_scale(void);
@@ -107,6 +108,7 @@ int kh_file_truncate(int fd, kh_u32 n) { return khn_truncate(fd, n); }
 int kh_stream_write(int fd, const void *p, kh_u32 n) { (void)fd; (void)p; (void)n; return -1; }
 int kh_spawn_writer(const char *command) { (void)command; return -1; }
 
+void kh_told(const Told *is) { khn_told(is); } /* journal.c */
 int kh_window_open(void) { return khn_window_open(); }
 void kh_window_picture(const void *top, int top_scale, const void *bottom, int bottom_scale)
 {

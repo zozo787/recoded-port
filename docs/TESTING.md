@@ -101,6 +101,8 @@ They need no ROM. Every build runs them first, and stops when one fails;
 | `vulkan_test.c` | The same by Vulkan: on a Mac by MoltenVK, elsewhere if the computer has it; skipped otherwise. On Ubuntu, `mesa-vulkan-drivers` is enough. The build shows which chip has drawn. |
 | `between_test.c` | The pictures drawn between two of the game's at 60 FPS: the camera is where the game would have put it, however fast it turns. |
 | `front_test.c` | The game's clock and the display's: with displays of 60 to 240 refreshes a second, no picture shown twice nor missed, though some take longer to draw. The time is simulated. |
+| `journal_test.c` | What the journal notes of a made-up game: late pictures, pieces that go and come back, a game that stops; and nothing of an ordinary one. |
+| `settings_test.c` | The settings' file: each part comes back whatever the others are, the files of 0.36 are taken once and removed only when the new one is written, and any file can be read. |
 | `console_test.c` | Decompression, checksums, division, roots, sorting and copies, against known results. |
 | `pads_test.c` | Every controller of `pads.txt`, the guess for the others, Sony's and Nintendo's reports. |
 | `words_test.py` | The application's texts: all there in the five languages. |

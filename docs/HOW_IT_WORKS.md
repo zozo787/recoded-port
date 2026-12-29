@@ -64,7 +64,9 @@ opens the system's frameworks when it starts.
 | `words.c` | What the application says, in the cartridge's five languages. A text is `say("…")` in English everywhere else; a new one needs its line here. |
 | `picture.c` | Where the two screens go, how they are enlarged, the controller's pointer, the choices about picture and sound. |
 | `files.c`, `files.h` | The player's files: whether the ROM is the cartridge as it was sold (read whole on a thread of its own), which file is a save of the game and whether the game can read all of it (its own SHA-1, on each of its two games' two copies), and a save written so that the old one stays if it fails. |
+| `journal.c`, `journal.h`, `told.h` | The journal: what went on, counted and written in `Recoded.log`. The game's side tells of each frame it sends (`told.h`). |
 | `saved_game.c`, `saved_game.h` | What a save holds, for the launcher: place, level, time, munny, difficulty. The names of places and what the chips give are read in the player's ROM (`db/&.p2`, `db/db.p2`, `ui/smx_map.z`), as the game does. |
+| `settings.c`, `settings.h` | The player's choices, in one file with a part for each kind; it takes those of the files each kind had until 0.36. |
 | `update.c`, `update.h` | A new version: what GitHub answers about the last release, the package's SHA-256, and the reading of a zip. Each system's `update_*.c` fetches the package and puts it in the application's place. |
 | `app.c`, `app.h` | What the applications do, whatever the system: their commands and options, the player's files, the device that plays, and the settings' window. Before the game that window is the launcher (the ROM, the options, Play); during it, it opens again from the menu. |
 
@@ -88,33 +90,46 @@ options are set; `--play` goes straight to the game. An option added to `app.c`
 is in the launcher and the settings of both systems. "Back to the Launcher" in
 the menu starts the program again. The save is
 `~/Library/Application Support/Recoded/recoded.sav`, which starts as a copy of
-the `.sav` next to the ROM if there is one; `~/Library/Logs/Recoded.log` keeps
-what the game says. On Windows both are in `%APPDATA%\Recoded`, with the
-settings. The Controls tab sets the keys of the keyboard, the
+the `.sav` next to the ROM if there is one, with the settings beside it;
+`~/Library/Logs/Recoded.log` is the journal. On Windows all are in
+`%APPDATA%\Recoded`. The settings are one text file, `settings.txt`, with a part
+for each kind: `[game]` (the ROM's place, the language), `[updates]`,
+`[picture]`, `[sound]`, `[device]`, `[keys]`. It is read at the start and written
+again at each choice; what cannot be understood in it counts as it is at first. The Controls tab sets the keys of the keyboard, the
 buttons of the controller and what the mouse does besides the stylus: right
-click, wheel click, the wheel each way (`keys.txt`, beside the save). Keys go by
+click, wheel click, the wheel each way. Keys go by
 their place, one already taken is exchanged, and every key of the console always
 keeps one of the keyboard; a notch of the wheel is one short press. A box to
 tick takes off the keyboard what the mouse has; a menu at the top goes from the
 keyboard and mouse to the controllers connected. The device chosen there is the
-only one that plays (`device.txt`); while a chosen controller is not connected,
+only one that plays; while a chosen controller is not connected,
 the keyboard and mouse do. Each stick of a controller is the directions, a
 pointer on the lower screen, which a button of choice presses, or four more
 buttons; the four ways of its cross are buttons too. The Sound menu turns the
-sound off and sets its volume (`sound.txt`). `3d.txt` keeps the choices of the
-View menu, fourteen numbers: 3D resolution, 24-bit colours, texture and text smoothing, 60 FPS, upper
-screen in 16:9, lower screen in a corner, hidden, in 16:9, flat pictures
-stretched, side by side, size of the window, full screen, FPS shown, what draws the 3D (0 the processor, 1 automatic, 2 Metal or Direct3D 11, 3 Vulkan). The language, chosen
-in the launcher (`language.txt`), is the system's at first; it is both the
+sound off and sets its volume. The language, chosen
+in the launcher, is the system's at first; it is both the
 application's and the game's, which reads it when it starts. When the launcher opens, a
 thread asks GitHub for the last published release (a draft is not seen). A newer one is
 downloaded, compared with the SHA-256 that GitHub gives, and put in the application's place
 by changes of name, so that the old one stays if anything fails; the launcher then opens
-again, or the next start is the new one if the game was started meanwhile. `updates.txt`
-keeps whether this is on, and the last version put there: each is put there once. The game follows
+again, or the next start is the new one if the game was started meanwhile. The settings
+keep whether this is on, and the last version put there: each is put there once. The game follows
 the system's time zone; a pause of more than half a second (the computer asleep)
-is not caught up with. Help > Diagnosis shows the state of the sound, the stylus and the
-wheel, for reports.
+is not caught up with. Help > Diagnosis shows how things are now, for reports.
+
+The journal, `Recoded.log`, is what to join to a report. Each start begins with
+the date, the version, the computer and its system, and the settings (not where
+the ROM is). While the game runs, every ten seconds say: pictures made and shown
+a second, the longest time between two and how many came late; what each took (the
+3D, copying, reading the ROM); the polygons of the scene and those without room;
+the moments made between two frames; the display, the sound, the window, the heat
+or the power, the memory; the mission, the room and the player's place. At once,
+with the time: a picture more than 25 ms after the one before, with what took
+long; pieces of the scene that go and come back within twenty frames; no picture
+for two seconds; a new place, setting, controller, version; the save written; and
+where the program was if it stops by an error. "the end" is the last line of a
+start that ended well. Past 3 MB the file becomes `Recoded-before.log` and another
+begins. Nothing of it is sent anywhere.
 
 ## Where the game touches the hardware
 

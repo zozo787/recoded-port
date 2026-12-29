@@ -3,6 +3,7 @@
  * and the sound output of the native program (mac, windows): the pictures,
  * the player's keys and stylus, the sound.
  */
+#include "journal.h"
 #include "runtime_native.h"
 
 #include <math.h>
@@ -234,10 +235,13 @@ static void convert(const void *from, int scale, int which, int screen)
 void front_picture(const void *top, int top_scale, const void *bottom, int bottom_scale)
 {
     count_picture();
+    double from = seconds_now();
     convert(top, top_scale, filled, 0);
     convert(bottom, bottom_scale, filled, 1);
     int still = ((top_scale | bottom_scale) & (FRONT_SEEN | FRONT_MOVED)) == FRONT_SEEN;
     store[filled].at = seconds_now();
+    journal_spent(SPENT_COPYING, store[filled].at - from);
+    journal_picture(store[filled].at);
     keep_pace(store[filled].at);
     pthread_mutex_lock(&lock);
     lost += fresh && beat_long > 0;
@@ -263,7 +267,7 @@ int front_take(unsigned *now[2], unsigned *before[2], int scales[2], int widths[
     fresh = 0;
     pthread_mutex_unlock(&lock);
     if (is)
-        count_shown(store[taken_now].still, store[taken_now].at);
+        journal_shown(seconds_now()), count_shown(store[taken_now].still, store[taken_now].at);
     for (int s = 0; s < 2; s++) {
         now[s] = store[taken_now].colors[s];
         before[s] = store[taken_before].colors[s];

@@ -7,10 +7,8 @@
  * The window belongs to the main thread; the game runs on another one (front.c
  * passes things between them).
  *
- * Files: %APPDATA%\Recoded has the save (recoded.sav), the ROM's place
- * (rom.txt), the choices about the picture (3d.txt), the sound (sound.txt), the
- * keys (keys.txt), the device that plays (device.txt), whether new versions
- * install themselves (updates.txt), and what the game says (Recoded.log).
+ * Files: %APPDATA%\Recoded has the save (recoded.sav), the player's choices
+ * (settings.txt) and the journal (Recoded.log: ../journal.h).
  */
 #define UNICODE
 #define _UNICODE
@@ -23,6 +21,7 @@
 #include <dbt.h>
 #include <dwmapi.h>
 #include <mmsystem.h>
+#include <psapi.h>
 #include <shellapi.h>
 
 #include <locale.h>
@@ -117,7 +116,7 @@ static void find_places(void)
 
 static void open_log(void)
 {
-    if (_wfreopen(wide(app_log), L"w", stderr))
+    if (_wfreopen(wide(app_log), L"a", stderr))
         setvbuf(stderr, 0, _IONBF, 0);
 }
 
@@ -696,34 +695,55 @@ void sys_place(char *path, size_t size)
 }
 
 /* What to send when something is wrong. */
-static void state_of_things(char *text, size_t size)
+void sys_say_machine(char *text, size_t size)
 {
-    int at, pad = app_active_pad();
+    wchar_t chip[100] = L"";
+    DWORD length = sizeof chip;
     SYSTEM_INFO machine;
     GetSystemInfo(&machine);
+    MEMORYSTATUSEX memory = {.dwLength = sizeof memory};
+    GlobalMemoryStatusEx(&memory);
     OSVERSIONINFOW is = {.dwOSVersionInfoSize = sizeof is};
     LONG(WINAPI * version)(OSVERSIONINFOW *) = (void *)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion");
+    const char *wine = GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version") ? " (Wine)" : "";
     if (version)
         version(&is);
+    RegGetValueW(HKEY_LOCAL_MACHINE, L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", L"ProcessorNameString", RRF_RT_REG_SZ, 0, chip, &length);
+    char name[200] = "";
+    narrow(chip, name, sizeof name);
+    snprintf(text, size, "Windows %lu.%lu.%lu%s, %s, %lu processors, %.0f GB", is.dwMajorVersion, is.dwMinorVersion, is.dwBuildNumber, wine, name,
+             machine.dwNumberOfProcessors, (double)memory.ullTotalPhys / (1 << 30));
+}
+
+static double memory_used(void) /* in MB */
+{
+    PROCESS_MEMORY_COUNTERS_EX is = {.cb = sizeof is};
+    BOOL(WINAPI * ask)(HANDLE, void *, DWORD) = (void *)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "K32GetProcessMemoryInfo");
+    return ask && ask(GetCurrentProcess(), &is, sizeof is) ? (double)(is.PrivateUsage ? is.PrivateUsage : is.WorkingSetSize) / (1 << 20) : 0;
+}
+
+void sys_say_now(char *text, size_t size)
+{
+    int pad = app_active_pad(), at;
     RECT r;
     GetClientRect(window, &r);
-    at = snprintf(text, size, "version %s, Windows %lu.%lu.%lu, %ld x %ld at %u dpi, %s, %lu processors\n", KH_VERSION, is.dwMajorVersion, is.dwMinorVersion,
-                  is.dwBuildNumber, r.right, r.bottom, GetDpiForWindow(window), drawn_by, machine.dwNumberOfProcessors);
-    at += app_say_state(text + at, size - (size_t)at);
-    at += snprintf(text + at, size - (size_t)at, "sound output: %s\nstylus: %d presses, last at %ld,%ld\ncontrollers: %d", sound_state, presses,
-                   last_press.x, last_press.y, pads_count());
+    SYSTEM_POWER_STATUS power = {0};
+    GetSystemPowerStatus(&power);
+    MONITORINFOEXW display = {.cbSize = sizeof display};
+    DEVMODEW mode = {.dmSize = sizeof mode};
+    if (GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), (MONITORINFO *)&display))
+        EnumDisplaySettingsW(display.szDevice, ENUM_CURRENT_SETTINGS, &mode);
+    at = snprintf(text, size,
+                  "window: %ld x %ld%s%s%s on a display of %lu x %lu at %u dpi, %lu a second; %s\n"
+                  "power: %s%s; memory: %.0f MB\n"
+                  "sound output: %s\nstylus: %d presses, last at %ld,%ld\ncontrollers: %d",
+                  r.right, r.bottom, full_screen ? ", full screen" : "", GetForegroundWindow() == window ? "" : ", not in front", IsIconic(window) ? ", not seen" : "",
+                  mode.dmPelsWidth, mode.dmPelsHeight, GetDpiForWindow(window), mode.dmDisplayFrequency, drawn_by, power.ACLineStatus == 0 ? "battery" : "mains",
+                  power.SystemStatusFlag ? ", battery saver" : "", memory_used(), sound_state, presses, last_press.x, last_press.y, pads_count());
     for (int i = 0; i < pads_count() && (size_t)at + 200 < size; i++) {
         at += snprintf(text + at, size - (size_t)at, "\n%s", i == pad ? "* " : "- ");
         at += pads_say(i, text + at, (unsigned)(size - (size_t)at));
     }
-}
-
-void sys_state(void)
-{
-    char text[2200];
-    state_of_things(text, sizeof text);
-    fprintf(stderr, "kh_eu: %s\n", text);
-    sys_ask(say("Diagnosis"), text, "OK", 0);
 }
 
 /* The menu bar in full screen: it comes when the mouse is at the very top. */
@@ -811,7 +831,7 @@ static void on_tick(void)
     app_tick();
     if (!app_playing)
         return;
-    if (!ticks) {
+    if (!ticks++) {
         pthread_t thread;
         if (!pthread_create(&thread, 0, listen_to_display, 0))
             pthread_detach(thread);
@@ -823,11 +843,6 @@ static void on_tick(void)
         show();
     }
     watch_full_screen();
-    if (++ticks % 1200 == 0 && ticks <= 12000) { /* the first ten times, every ten seconds */
-        char text[2200];
-        state_of_things(text, sizeof text);
-        fprintf(stderr, "kh_eu: %s\n", text);
-    }
     if (GetForegroundWindow() != window || in_menu) { /* what is released there is not heard */
         keyboard = mouse = 0;
         app_play_nothing();

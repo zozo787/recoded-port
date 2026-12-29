@@ -12,11 +12,9 @@
  * The window belongs to the main thread, as macOS asks; the game runs on
  * another one (front.c passes things between them).
  *
- * Files: ~/Library/Application Support/Recoded has the save (recoded.sav), the
- * ROM's place (rom.txt), the choices about the picture (3d.txt), the sound
- * (sound.txt), the keys (keys.txt), the device that plays (device.txt) and whether
- * new versions install themselves (updates.txt); ~/Library/Logs/Recoded.log has
- * what the game says.
+ * Files: ~/Library/Application Support/Recoded has the save (recoded.sav) and
+ * the player's choices (settings.txt); ~/Library/Logs/Recoded.log is the journal
+ * (../journal.h).
  */
 #include "app.h"
 #include "runtime_native.h"
@@ -31,6 +29,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#if defined(__APPLE__)
+#include <mach/mach.h>
+#include <sys/sysctl.h>
+#endif
 #include <time.h>
 #include <unistd.h>
 
@@ -211,7 +213,7 @@ static void find_places(void)
     snprintf(log, sizeof log, "%s/Recoded.log", logs);
     app_name_files(support, "/", log);
     if (!isatty(2)) {
-        int fd = open(app_log, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0644);
+        int fd = open(app_log, O_WRONLY | O_CREAT | O_APPEND, 0644);
         if (fd >= 0) {
             dup2(fd, 2);
             close(fd);
@@ -802,21 +804,65 @@ void sys_place(char *path, size_t size)
     }
 }
 
-/* What to send when something is wrong. */
-static void state_of_things(char *text, size_t size)
+static int is_full(void)
 {
-    int at = snprintf(text, size, "version %s, %ld processors\n", KH_VERSION, sysconf(_SC_NPROCESSORS_ONLN) /* the frugal ones too */);
-    at += app_say_state(text + at, size - (size_t)at);
-    snprintf(text + at, size - (size_t)at, "sound output: %s\nstylus: %d presses, last at %.0f,%.0f\nwheel: %d events, %d steps, last %.1f\ncontrollers: %d",
-             sound_state, presses, last_press.x, last_press.y, wheel_events, wheel_steps, wheel_last, pads_count());
+    return (SEND0(unsigned long, window, "styleMask") & 1ul << 14) != 0;
 }
 
-void sys_state(void)
+/* --- For the reports ------------------------------------------------------------ */
+
+void sys_say_machine(char *text, size_t size)
 {
-    char text[2000];
-    state_of_things(text, sizeof text);
-    fprintf(stderr, "kh_eu: %s\n", text);
-    sys_ask(say("Diagnosis"), text, "OK", 0);
+    char model[60] = "", chip[80] = "", version[40] = "", build[40] = "";
+    unsigned long long memory = 0;
+#if defined(__APPLE__)
+    int quick = 0, translated = 0;
+#define KNOW(name, to) (sysctlbyname(name, &(to), &(size_t){sizeof(to)}, 0, 0))
+    KNOW("hw.model", model);
+    KNOW("machdep.cpu.brand_string", chip);
+    KNOW("kern.osproductversion", version);
+    KNOW("kern.osversion", build);
+    KNOW("hw.memsize", memory);
+    KNOW("hw.perflevel0.physicalcpu", quick);
+    KNOW("sysctl.proc_translated", translated);
+    snprintf(text, size, "macOS %s (%s), %s, %s, %ld processors (%d quick)%s, %.0f GB", version, build, model, chip, sysconf(_SC_NPROCESSORS_ONLN), quick,
+             translated ? ", by Rosetta" : "", (double)memory / (1 << 30));
+#else
+    snprintf(text, size, "not a Mac, %ld processors", sysconf(_SC_NPROCESSORS_ONLN));
+#endif
+}
+
+static double memory_used(void) /* in MB */
+{
+#if defined(__APPLE__)
+    task_vm_info_data_t is;
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    if (!task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&is, &count))
+        return (double)is.phys_footprint / (1 << 20);
+#endif
+    return 0;
+}
+
+void sys_say_now(char *text, size_t size)
+{
+    static const char *const heats[] = {"none", "fair", "serious", "critical"};
+    id process = SEND0(id, get_class("NSProcessInfo"), "processInfo"), screen = window ? SEND0(id, window, "screen") : 0;
+    long heat = understands(process, "thermalState") ? SEND0(long, process, "thermalState") : 0;
+    int frugal = understands(process, "isLowPowerModeEnabled") && SEND0(Bool, process, "isLowPowerModeEnabled");
+    Rect whole = {0}, seen = {0};
+    if (screen)
+        whole = RECT(screen, "frame");
+    if (view)
+        seen = RECT(view, "bounds");
+    snprintf(text, size,
+             "window: %.0f x %.0f%s%s%s on a display of %.0f x %.0f at %.1f, %ld a second at most\n"
+             "heat: %s%s; memory: %.0f MB\n"
+             "sound output: %s\nstylus: %d presses, last at %.0f,%.0f\nwheel: %d events, %d steps\ncontrollers: %d",
+             seen.w, seen.h, window && is_full() ? ", full screen" : "", window && SEND0(Bool, window, "isKeyWindow") ? "" : ", not in front",
+             understands(window, "occlusionState") && !(SEND0(unsigned long, window, "occlusionState") & 2) ? ", not seen" : "", whole.w, whole.h,
+             understands(screen, "backingScaleFactor") ? SEND0(double, screen, "backingScaleFactor") : 1.0,
+             understands(screen, "maximumFramesPerSecond") ? SEND0(long, screen, "maximumFramesPerSecond") : 0l, heats[heat & 3], frugal ? ", low power mode" : "",
+             memory_used(), sound_state, presses, last_press.x, last_press.y, wheel_events, wheel_steps, pads_count());
 }
 
 /* Whether a menu is open or the window is being resized. */
@@ -824,11 +870,6 @@ static int in_a_menu(void)
 {
     id mode = SEND0(id, SEND0(id, get_class("NSRunLoop"), "currentRunLoop"), "currentMode");
     return mode && SEND1(Bool, mode, "isEqualToString:", string("NSEventTrackingRunLoopMode"));
-}
-
-static int is_full(void)
-{
-    return (SEND0(unsigned long, window, "styleMask") & 1ul << 14) != 0;
 }
 
 /* A controller alone does not keep the screen on. */
@@ -903,7 +944,6 @@ static void listen_to_display(id self)
 
 static void on_tick(id self, SEL name, id timer)
 {
-    static int ticks;
     app_tick();
     if (!app_playing)
         return;
@@ -913,11 +953,6 @@ static void on_tick(id self, SEL name, id timer)
             front_no_beat();
         last_beat = 0;
         show();
-    }
-    if (++ticks % 1200 == 0 && ticks <= 12000) { /* the first ten times, every ten seconds */
-        char text[2000];
-        state_of_things(text, sizeof text);
-        fprintf(stderr, "kh_eu: %s\n", text);
     }
     if (in_a_menu()) /* what is released there is not heard */
         keyboard = mouse = 0;

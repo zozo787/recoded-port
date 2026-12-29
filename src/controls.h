@@ -3,6 +3,8 @@
 #ifndef KHN_CONTROLS_H
 #define KHN_CONTROLS_H
 
+#include <stddef.h>
+
 /* The console's keys, as the game's side takes them (front_hold). */
 enum { A = 1, B = 2, SELECT = 4, START = 8, RIGHT = 16, LEFT = 32, UP = 64, DOWN = 128, R = 256, L = 512, X = 1024, Y = 2048 };
 
@@ -62,7 +64,7 @@ const char *controls_mouse_name(int input);
 
 void controls_reset(void); /* as delivered; to be called first */
 void controls_reset_only(int pad); /* the controller, or the keyboard and the mouse */
-void controls_load(const char *path);
-int controls_save(const char *path); /* 0 when it could not */
+void controls_read(const char *text); /* the part of the settings */
+void controls_say(char *out, size_t size);
 
 #endif

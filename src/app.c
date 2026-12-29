@@ -5,6 +5,7 @@
 
 #include "files.h"
 #include "gpu.h"
+#include "journal.h"
 #include "runtime_native.h"
 #include "saved_game.h"
 #include "update.h"
@@ -14,28 +15,59 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 int app_playing;
 char app_folder[700], app_save[800], app_log[800], app_rom[800];
-static char rom_note[800], detail_note[800], keys_note[800], device_note[800], sound_note[800], language_note[800], update_note[800]; /* the player's choices */
+static char log_before[810]; /* the log that was full */
+static char rom_chosen[800]; /* app_rom, also when it is not there this time */
 
+#define THE_END "the end"
+static int old_choices, ended_badly, language_chosen; /* the settings were in several files; the last time did not end well; 0: the system's */
 static int settings_made; /* the window */
+static void begin_journal(void), keep_journal(void), say_what_went_on(void), show_state(void);
+
+/* A part of the settings (settings.h). */
+static int keep(const char *part, const char *lines)
+{
+    int kept = settings_keep(part, lines);
+    if (!kept)
+        journal_note("the settings cannot be written");
+    return kept;
+}
+
 static void show_settings(void), choose_control(int command, int value), chosen(void);
 
 /* --- Files ---------------------------------------------------------------------- */
 
 void app_name_files(const char *folder, const char *between, const char *log)
 {
-    static const struct {
-        char *to;
-        const char *name;
-    } all[] = {{app_save, "recoded.sav"}, {rom_note, "rom.txt"}, {detail_note, "3d.txt"}, {keys_note, "keys.txt"},
-               {device_note, "device.txt"}, {sound_note, "sound.txt"}, {language_note, "language.txt"},
-               {update_note, "updates.txt"}};
     snprintf(app_folder, sizeof app_folder, "%s", folder);
-    for (unsigned i = 0; i < sizeof all / sizeof all[0]; i++)
-        snprintf(all[i].to, 800, "%s%s%s", folder, between, all[i].name);
+    snprintf(app_save, sizeof app_save, "%s%srecoded.sav", folder, between);
     snprintf(app_log, sizeof app_log, "%s", log);
+    snprintf(log_before, sizeof log_before, "%.*s-before.log", (int)strlen(log) - 4, log);
+    old_choices = settings_open(folder, between);
+    /* The log goes on from one start to the next, up to a size. */
+    FILE *f = khn_fopen(app_log, "rb");
+    if (!f)
+        return;
+    char end[400];
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    fseek(f, size > 399 ? size - 399 : 0, SEEK_SET);
+    end[fread(end, 1, sizeof end - 1, f)] = 0;
+    fclose(f);
+    ended_badly = size > 0 && !strstr(end, THE_END);
+    if (size > 3 << 20)
+        khn_put_in_place(app_log, log_before);
+}
+
+/* What the player chose about the ROM and the language, together. */
+static void keep_game(void)
+{
+    char lines[SETTINGS_PART];
+    snprintf(lines, sizeof lines, "%s%s%slanguage %s\n", *rom_chosen ? "rom " : "", rom_chosen, *rom_chosen ? "\n" : "", language_chosen ? language_codes[language_chosen] : "system");
+    keep("game", lines);
 }
 
 int app_check_rom(const char *path)
@@ -95,11 +127,8 @@ int app_take_rom(const char *path)
     if (strlen(path) >= sizeof app_rom || app_check_rom(path))
         return 0;
     memmove(app_rom, path, strlen(path) + 1);
-    FILE *f = khn_fopen(rom_note, "wb");
-    if (f) {
-        fputs(app_rom, f);
-        fclose(f);
-    }
+    strcpy(rom_chosen, app_rom);
+    keep_game();
     start_reading_rom();
     show_settings();
     return 1;
@@ -258,26 +287,27 @@ int app_active_pad(void)
 
 static void read_device(void)
 {
-    FILE *f = khn_fopen(device_note, "rb");
-    if (f) {
-        if (fgets(chosen_pad, sizeof chosen_pad, f))
-            chosen_pad[strcspn(chosen_pad, "\r\n")] = 0;
-        fclose(f);
+    char lines[SETTINGS_PART];
+    settings_part("device", lines);
+    if (settings_line(lines, "name", chosen_pad, sizeof chosen_pad)) {
         const char *english = unsay(chosen_pad); /* until 0.28 it was noted in the player's language */
         if (english != chosen_pad)
             snprintf(chosen_pad, sizeof chosen_pad, "%s", english);
     }
 }
 
+static void keep_device(void)
+{
+    char line[120];
+    snprintf(line, sizeof line, "name %s\n", chosen_pad);
+    keep("device", line);
+}
+
 static void choose_device(int i) /* -1 the keyboard and mouse */
 {
     playing_pad = i < 0 ? -1 : pads_id(i);
     snprintf(chosen_pad, sizeof chosen_pad, "%s", i < 0 ? "" : pads_name(i));
-    FILE *f = khn_fopen(device_note, "wb");
-    if (f) {
-        fprintf(f, "%s\n", chosen_pad);
-        fclose(f);
-    }
+    keep_device();
 }
 
 static unsigned held_now;
@@ -318,15 +348,12 @@ static void take_language(int which)
 
 static void read_language(void)
 {
-    char code[8] = "";
+    char code[8] = "", lines[SETTINGS_PART];
     const char *given = getenv("KH_LANGUAGE");
     int which = given && *given > '0' && *given <= '0' + LANGUAGES ? *given - '0' : 0;
-    FILE *f = which ? 0 : khn_fopen(language_note, "rb");
-    if (f) {
-        if (fgets(code, sizeof code, f))
-            which = language_of(code);
-        fclose(f);
-    }
+    settings_part("game", lines);
+    language_chosen = settings_line(lines, "language", code, sizeof code) ? language_of(code) : 0;
+    which = which ? which : language_chosen;
     which = which ? which : sys_language();
     take_language(which ? which : ENGLISH);
 }
@@ -342,11 +369,8 @@ static void choose_language(int which)
         return;
     }
     take_language(which);
-    FILE *f = khn_fopen(language_note, "wb");
-    if (f) {
-        fprintf(f, "%s\n", language_codes[which]);
-        fclose(f);
-    }
+    language_chosen = which;
+    keep_game();
     if (app_playing) {
         sys_start_again(1);
         return;
@@ -372,19 +396,17 @@ static Update update;
 
 static int note_updates(void)
 {
-    FILE *f = khn_fopen(update_note, "wb");
-    int written = f && fprintf(f, "%s %s\n", updates_on ? "on" : "off", put_version) > 0;
-    return f && !fclose(f) && written;
+    char line[60];
+    snprintf(line, sizeof line, "install %s%s%s\n", updates_on ? "on" : "off", *put_version ? " " : "", put_version);
+    return keep("updates", line);
 }
 
 static void read_updates(void)
 {
-    char word[8] = "";
-    FILE *f = khn_fopen(update_note, "rb");
-    if (f) {
-        fscanf(f, "%7s %15s", word, put_version);
-        fclose(f);
-    }
+    char word[8] = "", is[40] = "", lines[SETTINGS_PART];
+    settings_part("updates", lines);
+    settings_line(lines, "install", is, sizeof is);
+    sscanf(is, "%7s %15s", word, put_version);
     updates_on = strcmp(word, "off") != 0;
     if (*put_version && !update_is_newer(put_version, KH_VERSION)) { /* it is there: an older one put back later may be replaced again */
         *put_version = 0;
@@ -414,7 +436,7 @@ static void *look_for_update(void *unused)
         return 0;
     int again = !strcmp(update.version, put_version);
     if (again)
-        fprintf(stderr, "kh_eu: version %s was put there already, but this is %s\n", update.version, KH_VERSION);
+        journal_note("version %s was put there already, but this is %s", update.version, KH_VERSION);
     if (!*place || again || !update_can_put(place)) {
         update_is = UPDATE_BY_HAND;
         return 0;
@@ -428,7 +450,7 @@ static void *look_for_update(void *unused)
         note_updates();
     }
     khn_put_in_place(path, 0);
-    fprintf(stderr, "kh_eu: version %s: %s\n", update.version, put ? "installed" : "not installed");
+    journal_note("version %s: %s", update.version, put ? "installed" : "not installed");
     update_is = put ? UPDATE_THERE : UPDATE_BY_HAND;
     return 0;
 }
@@ -447,36 +469,66 @@ static int sound_unwritten;
 
 static void note_sound(void)
 {
+    char lines[SETTINGS_PART];
+    write_sound(lines);
     if (sound_unwritten)
-        write_sound(sound_note);
+        keep("sound", lines);
     sound_unwritten = 0;
+}
+
+static void note_detail(void)
+{
+    char lines[SETTINGS_PART];
+    write_detail(lines);
+    keep("picture", lines);
+}
+
+static void note_keys(void)
+{
+    char lines[SETTINGS_PART];
+    controls_say(lines, sizeof lines);
+    keep("keys", lines);
 }
 
 void app_read_choices(void)
 {
+    char lines[SETTINGS_PART];
+    settings_part("game", lines);
+    settings_line(lines, "rom", rom_chosen, sizeof rom_chosen);
+    strcpy(app_rom, rom_chosen);
     read_language();
     read_updates();
     controls_reset();
-    controls_load(keys_note);
+    settings_part("keys", lines);
+    controls_read(lines);
     read_device();
-    read_detail(detail_note);
-    read_sound(sound_note);
+    settings_part("picture", lines);
+    read_detail(lines);
+    settings_part("sound", lines);
+    read_sound(lines);
     set_detail();
     set_volume();
-    FILE *f = khn_fopen(rom_note, "rb");
-    if (f) {
-        size_t n = fread(app_rom, 1, sizeof app_rom - 1, f);
-        app_rom[n] = 0;
-        fclose(f);
-        if (app_check_rom(app_rom))
-            app_rom[0] = 0;
+    if (old_choices) { /* a file for each, until 0.36 */
+        keep_game();
+        note_updates();
+        note_keys();
+        keep_device();
+        note_detail();
+        sound_unwritten = 1;
+        note_sound();
+        settings_drop_old();
     }
+    if (*app_rom && app_check_rom(app_rom))
+        app_rom[0] = 0;
+    begin_journal();
 }
 
 void app_before_leaving(void)
 {
     note_sound();
     khn_wait_for_save();
+    say_what_went_on();
+    journal_note(THE_END);
     fflush(stderr);
 }
 
@@ -570,7 +622,7 @@ static void original_settings(void)
     if (!sys_ask(say("Put every setting back as it was at first?"), say("Picture, window, sound, keys and controllers. The ROM, the save and the language stay."),
                  say("Put them back"), say("Cancel")))
         return;
-    read_detail(""); /* no file: what they are without one */
+    read_detail(""); /* what they are without a choice */
     read_sound("");
     sound_unwritten = 1;
     note_sound();
@@ -608,7 +660,7 @@ void app_do(int command, int value)
         return;
     case DO_EXPORT: export_save(); return;
     case DO_LATEST: sys_open_page(UPDATE_PAGE); return;
-    case DO_STATE: sys_state(); return;
+    case DO_STATE: show_state(); return;
     case DO_ROM:
         if (choose_rom() && app_playing)
             sys_start_again(1);
@@ -676,7 +728,7 @@ void app_do(int command, int value)
     set_volume();
     if (command < DO_SOUND || (command > DO_STATE && command != DO_LEVEL)) {
         set_detail();
-        write_detail(detail_note);
+        note_detail();
         Point now = whole_size();
         if (app_playing && (fit || now.x != before.x || now.y != before.y))
             sys_fit();
@@ -690,7 +742,7 @@ void app_full_is(int yes)
     if (full_view == yes)
         return;
     full_view = yes;
-    write_detail(detail_note);
+    note_detail();
     sys_menus();
     show_settings();
 }
@@ -925,8 +977,7 @@ static void stop_waiting(void)
 
 static void chosen(void)
 {
-    if (!controls_save(keys_note))
-        fprintf(stderr, "kh_eu: cannot write %s\n", keys_note);
+    note_keys();
     stop_waiting();
 }
 
@@ -1109,6 +1160,7 @@ void app_open_settings(int page)
 /* Many times a second. */
 void app_tick(void)
 {
+    keep_journal();
     if (sound_unwritten && ++sound_unwritten > 60)
         note_sound();
     if (!settings_made)
@@ -1136,21 +1188,122 @@ void app_tick(void)
         }
 }
 
-/* --- Reports ---------------------------------------------------------------------------- */
+/* --- Reports: the journal (journal.h) and Diagnosis --------------------------------------- */
 
-int app_say_state(char *text, size_t size)
+static const char *rom_word(void)
+{
+    static const char *const words[] = {"not read", "being read", "original", "not like the original"};
+    return *app_rom ? words[rom_is()] : "none";
+}
+
+static const char *save_word(void)
 {
     static unsigned char save[SAVE_SIZE];
-    static const char *const saves[] = {"none", "good", "one copy damaged", "damaged"};
-    char sound[160], beat[120], detail[60] = "", drawing[800];
+    static const char *const words[] = {"none", "good", "one copy damaged", "damaged"};
+    return khn_writing() ? "being written" : words[own_save(save)];
+}
+
+static int say_view(char *text, size_t size)
+{
+    const char *const names[] = {"the processor", "automatic", gpu_system.name, "Vulkan"}; /* DRAW_PROCESSOR... */
     int more = chosen_detail > 1;
+    return snprintf(text, size, "3D x %d%s%s%s%s by %s", chosen_detail, more && fine_colors ? " 24-bit" : "", more && crisp_lines ? " smoothing" : "",
+                    more && smooth_moves ? " 60fps" : "", is_wide() ? " wide" : "", names[chosen_engine & 3]);
+}
+
+/* How things are now. */
+static int say_state(char *text, size_t size)
+{
+    char sound[160], beat[120], view[100], drawing[800];
+    int pad = app_active_pad(), n;
+    say_view(view, sizeof view);
     front_sound_state(sound, sizeof sound);
     front_beat_state(beat, sizeof beat);
     raster_say(drawing, sizeof drawing);
-    snprintf(detail, sizeof detail, "%s%s%s%s", more && fine_colors ? " 24-bit" : "", more && crisp_lines ? " smoothing" : "",
-             more && smooth_moves ? " 60fps" : "", is_wide() ? " wide" : "");
-    return snprintf(text, size, "3D x %d%s, %d pictures/s, processor %d%%\n%s\n%srom: %s; save: %s\nsound: %s; volume %d%s\nlower screen %.0f,%.0f %.0fx%.0f\nkeys: %03x\n",
-                    chosen_detail, detail, front_rate(), front_load(), beat, drawing, rom_is() == ROM_ORIGINAL ? "original" : rom_is() == ROM_OTHER ? "not like the original" : "not read whole",
-                    khn_writing() ? "being written" : saves[own_save(save)], sound, sound_level, sound_on ? "" : " (off)", places[1].x, places[1].y,
-                    places[1].w, places[1].h, held_now);
+    n = snprintf(text, size, "%s, %d pictures/s, %d on screen, processor %d%%\n%s\n%srom: %s; save: %s\nsound: %s; volume %d%s\nkeys: %03x; plays: %.60s\n", view,
+                 front_rate(), front_shown(), front_load(), beat, drawing, rom_word(), save_word(), sound, sound_level, sound_on ? "" : " (off)", held_now,
+                 pad >= 0 ? pads_name(pad) : *chosen_pad ? "the keyboard, for its controller is not there" : "the keyboard");
+    n = n < (int)size ? n : (int)size - 1;
+    sys_say_now(text + n, size - (size_t)n);
+    return n + (int)strlen(text + n);
+}
+
+static void show_state(void)
+{
+    char text[2600];
+    int n = snprintf(text, sizeof text, "version %s, ", KH_VERSION);
+    sys_say_machine(text + n, sizeof text - (size_t)n);
+    n += (int)strlen(text + n);
+    n += snprintf(text + n, sizeof text - (size_t)n, "\n");
+    say_state(text + n, sizeof text - (size_t)n);
+    journal_note("%s", text);
+    sys_ask(say("Diagnosis"), text, "OK", 0);
+}
+
+static void say_what_went_on(void)
+{
+    char text[3600];
+    if (!app_playing)
+        return;
+    int n = journal_say(text, sizeof text, journal_now());
+    say_state(text + n, sizeof text - (size_t)n);
+    journal_note("%s", text);
+}
+
+/* When the application starts. */
+static void begin_journal(void)
+{
+    char machine[400], settings[1600], date[40] = "";
+    time_t now = time(0);
+    const struct tm *is = localtime(&now);
+    if (is)
+        strftime(date, sizeof date, "%Y-%m-%d %H:%M:%S", is);
+    sys_say_machine(machine, sizeof machine);
+    settings_say(settings, sizeof settings);
+    fprintf(stderr, "\n======== %s, version %s\n%s\n%s\nsave: %s\n", date, KH_VERSION, machine, settings, save_word());
+    if (ended_badly)
+        fprintf(stderr, "the time before did not come to its end: what is above says until when\n");
+    if (old_choices)
+        fprintf(stderr, "the settings of the version before are now in settings.txt\n");
+}
+
+/* Many times a second: what has changed, at once, and what went on, every ten seconds. */
+static void keep_journal(void)
+{
+    static int rom = -1, writing, pads = -1, update_was;
+    static char view_was[100];
+    static double before;
+    static const char *const updates[] = {"none", "coming", "there", "to be put there by the player"};
+    double now = journal_now();
+    char view[100];
+    if (rom != rom_is()) {
+        rom = rom_is();
+        journal_note("rom: %s", rom_word());
+    }
+    if (writing != khn_writing()) {
+        writing = !writing;
+        journal_note(writing ? "the save is being written" : "the save is written: %s", save_word());
+    }
+    if (update_was != update_is) {
+        update_was = update_is;
+        journal_note("new version: %s", updates[update_was]);
+    }
+    if (pads != pads_count()) {
+        pads = pads_count();
+        journal_note("controllers: %d", pads);
+        for (int i = 0; i < pads; i++)
+            journal_note("- %s", pads_name(i));
+    }
+    if (!app_playing)
+        return;
+    say_view(view, sizeof view);
+    if (strcmp(view, view_was)) {
+        strcpy(view_was, view);
+        journal_note("now %s", view);
+    }
+    journal_watch(now);
+    if (now - before < 10)
+        return;
+    before = now;
+    say_what_went_on();
 }

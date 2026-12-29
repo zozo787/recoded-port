@@ -27,6 +27,9 @@ static kh_u8 images[4][0x20000], palettes[8][0x4000];
 
 const kh_u8 *kh_vram_slot(int kind, int slot) { return kind == KH_TEX_IMAGE ? images[slot] : kind == KH_TEX_PALETTE ? palettes[slot] : 0; }
 const kh_u8 *kh_vram_palette_slot(int kind, int slot) { return kh_vram_slot(kind, slot); }
+static Told told_now;
+void kh_told(const Told *is) { told_now = *is; }
+void kh_trace_place(Told *is) { is->mission = -1; }
 int kh_trace(const char *what) { return !strcmp(what, "gxfx"); }
 kh_u32 kh_frame_count(void) { return 0; }
 void *kh_memcpy(void *d, const void *s, kh_u32 n) { return memcpy(d, s, n); }

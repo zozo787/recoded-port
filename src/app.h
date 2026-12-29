@@ -52,7 +52,6 @@ int app_active_pad(void);            /* the controller's place among them, -1 th
 int app_play_keys(unsigned others);  /* once a tick: others, the keyboard and mouse; what is held goes to the game. 1 when
                                         the screen must be kept on: a controller alone does not */
 void app_play_nothing(void);
-int app_say_state(char *text, size_t size); /* for reports, without the system's own lines */
 
 /* The controllers: windows/pads_windows.c, or mac/main_macos.c. */
 int pads_count(void);
@@ -103,7 +102,8 @@ void sys_full(int yes);
 void sys_quit(void);
 void sys_start_again(int play); /* the program: straight to the game, or not */
 void sys_open_folder(void);
-void sys_state(void);
+void sys_say_machine(char *text, size_t size); /* for reports: the computer and its system, on a line */
+void sys_say_now(char *text, size_t size);     /* and what the system knows: the window, the heat, the memory */
 void sys_open_page(const char *address); /* in the browser */
 void sys_place(char *path, size_t size); /* the application itself, which a new version takes the place of; "" when it has none */
 enum { FILE_ROM, FILE_SAVE, FILE_COPY }; /* the last one: where to write a copy of the save */

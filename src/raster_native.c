@@ -11,6 +11,7 @@
  * Drawn larger than the DS does, a frame goes to the graphics chip instead, if
  * there is one that can (raster_gpu.h): the same picture, for less.
  */
+#include "journal.h"
 #include "runtime_native.h"
 
 #include <pthread.h>
@@ -387,6 +388,7 @@ void raster_draw(unsigned char *ram, unsigned at)
     }
     by_chip_all += engine != HERE;
     double took = seconds() - from;
+    journal_spent(SPENT_DRAWING, took);
     if (frame.scale > 1)
         note_time(engine, took);
     if (engine == HERE && helpers)

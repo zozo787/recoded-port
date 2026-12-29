@@ -207,6 +207,25 @@ void Obj_UpdateAll(int paused)
     sample_field();
 }
 
+/* Where the player is, for the journal. */
+extern kh_u8 *gFieldSessionWork;
+extern kh_u8 *gFieldSceneEntryContext;
+
+void kh_trace_place(Told *is)
+{
+    const kh_u8 *work = gFieldSessionWork, *scene = gFieldSceneEntryContext;
+    is->mission = is->entry = is->world = is->room = -1;
+    if (work && gManagedActorGlobals && gActiveSubModeState) {
+        is->mission = *(const kh_s16 *)(work + 0x208);
+        is->entry = *(const kh_s16 *)(work + 0x20A);
+        if (scene) {
+            is->world = (kh_s8)scene[0xC];
+            is->room = (kh_s8)scene[0xD];
+        }
+    }
+    kh_memcpy(is->place, field, sizeof field);
+}
+
 /* KH_TRACE=pos: the player's place (units, thousandths), every tenth frame
    it changes. */
 void kh_trace_frame(kh_u32 frame)

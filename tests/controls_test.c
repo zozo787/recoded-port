@@ -1,7 +1,5 @@
 /*
  * Tests of the keys, the mouse's buttons and the controller's (../src/controls.c).
- *
- *   controls_test FILE     (a file it may write)
  */
 #include "controls.h"
 #include <stdio.h>
@@ -16,7 +14,7 @@
     } while (0)
 int main(int c, char **v) {
     int o[128], ok = 0, bad = 0;
-    const char *p = v[1];
+    char p[6000];
     controls_reset();
     T(controls_key(7) == A);
     T(controls_key(36) == START && controls_key(76) == START);
@@ -62,9 +60,9 @@ int main(int c, char **v) {
         k[i] = controls_key(i);
     for (int i = 0; i < 12; i++)
         b[i] = controls_button(i);
-    T(controls_save(p));
+    controls_say(p, sizeof p);
     controls_reset();
-    controls_load(p);
+    controls_read(p);
     for (int i = 0; i < 128; i++)
         T(k[i] == controls_key(i));
     for (int i = 0; i < 12; i++)
@@ -91,10 +89,10 @@ int main(int c, char **v) {
     controls_choose_mouse(1, 6);
     controls_choose_mouse(12, 0);
     T(controls_mouse(3) == B && controls_mouse(0) == A);
-    T(controls_save(p));
+    controls_say(p, sizeof p);
     controls_reset();
     T(!controls_mouse(0));
-    controls_load(p);
+    controls_read(p);
     T(controls_mouse(0) == A && controls_mouse(2) == RIGHT && controls_mouse(3) == B && !controls_mouse(1) &&
       controls_key(7) == A);
     controls_choose_mouse(1, -1);
@@ -102,12 +100,9 @@ int main(int c, char **v) {
     controls_set_mouse(3, -1);
     T(!controls_mouse(3) && controls_mouse(0) == A);
     {
-        FILE *f = fopen(p, "w");
-        fputs("A 49 buttonB\nB 6 buttonA\nX 1 buttonY\nY 0 buttonX\nL 12\nR 13\nSTART 36\nSELECT 48\nUP 126\nDOWN "
-              "125\nLEFT 123\nRIGHT 124\n",
-              f);
-        fclose(f);
-        controls_load(p);
+        strcpy(p, "A 49 buttonB\nB 6 buttonA\nX 1 buttonY\nY 0 buttonX\nL 12\nR 13\nSTART 36\nSELECT 48\nUP 126\nDOWN "
+              "125\nLEFT 123\nRIGHT 124\n");
+        controls_read(p);
         T(controls_key(49) == A && !controls_mouse(0));
     } /* a 0.10 file */
     /* one device at a time */
@@ -132,19 +127,19 @@ int main(int c, char **v) {
       controls_key(6) == B);
     controls_choose_key(0, 49);
     T(!controls_key(49));
-    T(controls_save(p));
+    controls_say(p, sizeof p);
     controls_reset();
     T(!controls_mouse_alone && controls_key(7) == A);
-    controls_load(p);
+    controls_read(p);
     T(controls_mouse_alone && !controls_key(7) && controls_mouse(0) == A);
     controls_choose_key(1, 7);
     T(controls_key(7) == B);
     controls_set_mouse(MOUSE_RIGHT, -1);
     T(controls_key(6) == A && controls_key(7) == B); /* A took B's old one, comes back with it */
     controls_mouse_alone = 0;
-    T(controls_save(p));
+    controls_say(p, sizeof p);
     controls_mouse_alone = 1;
-    controls_load(p);
+    controls_read(p);
     T(!controls_mouse_alone);
     /* random choices never leave a key out */
     srand(1);
@@ -170,15 +165,13 @@ int main(int c, char **v) {
     }
     const char *wrong[] = {"", "A 7\n", "garbage\n\xff\xfe\n", "A 999 -4 53\nB 6\nX\n", 0};
     for (int i = 0; wrong[i]; i++) {
-        FILE *f = fopen(p, "w");
-        fputs(wrong[i], f);
-        fclose(f);
+        strcpy(p, wrong[i]);
         controls_reset();
-        controls_load(p);
+        controls_read(p);
         T(controls_key(7) == A && controls_button(8) == START);
     }
     controls_reset();
-    controls_load("/nowhere");
+    controls_read("");
     T(controls_key(7) == A);
     /* sticks and the pointer */
     controls_reset();
@@ -190,9 +183,9 @@ int main(int c, char **v) {
     controls_stick[0] = STICK_BUTTONS;
     controls_stick[1] = STICK_DIRECTIONS;
     T(controls_button(13) == X);
-    T(controls_save(p));
+    controls_say(p, sizeof p);
     controls_reset();
-    controls_load(p);
+    controls_read(p);
     T(controls_stick[0] == STICK_BUTTONS && controls_stick[1] == STICK_DIRECTIONS && controls_button(5) == TOUCH &&
       controls_button(13) == X && !controls_button(11));
     controls_reset_only(0);
@@ -202,13 +195,10 @@ int main(int c, char **v) {
     controls_choose_button(0, 11);
     T(controls_button(11) == A && controls_button(1) == TOUCH); /* exchange */
     {
-        FILE *f = fopen(p, "w");
-        fputs("A 49 buttonB\nB 6 buttonA\nX 1 buttonY\nY 0 buttonX\nL 12\nR 13 rightThumbstickButton\nSTART 36\nSELECT "
-              "48\nUP 126\nDOWN 125\nLEFT 123\nRIGHT 124\n",
-              f);
-        fclose(f);
+        strcpy(p, "A 49 buttonB\nB 6 buttonA\nX 1 buttonY\nY 0 buttonX\nL 12\nR 13 rightThumbstickButton\nSTART 36\nSELECT "
+              "48\nUP 126\nDOWN 125\nLEFT 123\nRIGHT 124\n");
         controls_reset();
-        controls_load(p);
+        controls_read(p);
         T(controls_button(11) == R && controls_buttons_of(CONTROLS_TOUCH, o, 9) == 0 &&
           controls_stick[1] == STICK_POINTER);
     }
@@ -216,23 +206,20 @@ int main(int c, char **v) {
     controls_choose_button(8, 0);
     controls_choose_button(0, 20);
     T(controls_button(0) == UP && controls_button(20) == A);
-    T(controls_save(p));
+    controls_say(p, sizeof p);
     controls_reset();
-    controls_load(p);
+    controls_read(p);
     T(controls_button(0) == UP && controls_button(20) == A && controls_button(21) == DOWN);
     controls_choose_button(CONTROLS_TOUCH, 23);
-    T(controls_save(p));
+    controls_say(p, sizeof p);
     controls_reset();
-    controls_load(p);
+    controls_read(p);
     T(controls_button(23) == TOUCH && controls_button(11) == RIGHT);
     {
-        FILE *f = fopen(p, "w");
-        fputs("A 49 buttonB\nB 6 buttonA\nX 1 buttonY\nY 0 buttonX\nL 12\nR 13\nSTART 36\nSELECT 48\nUP 126\nDOWN "
-              "125\nLEFT 123\nRIGHT 124\n",
-              f);
-        fclose(f);
+        strcpy(p, "A 49 buttonB\nB 6 buttonA\nX 1 buttonY\nY 0 buttonX\nL 12\nR 13\nSTART 36\nSELECT 48\nUP 126\nDOWN "
+              "125\nLEFT 123\nRIGHT 124\n");
         controls_reset();
-        controls_load(p);
+        controls_read(p);
         T(controls_button(11) == TOUCH && controls_button(20) == UP && controls_button(23) == RIGHT);
     } /* from before the cross had a choice */
     printf("%d right, %d wrong\n", ok, bad);
