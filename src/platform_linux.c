@@ -7,6 +7,7 @@
  * Another platform replaces this file and keeps the interface of host.h.
  */
 #include "host.h"
+#include "raster.h"
 
 #define SYS_exit_group 252
 #define SYS_read 3
@@ -85,6 +86,7 @@ void kh_fatal(const char *fmt, ...)
 
 /* No window (common has one). */
 void kh_told(const Told *is) { (void)is; }
+int kh_raster_ahead(const Raster *frame) { (void)frame; return 0; } /* no graphics chip here */
 int kh_window_open(void) { return 0; }
 void kh_window_picture(const void *top, int top_scale, const void *bottom, int bottom_scale)
 {

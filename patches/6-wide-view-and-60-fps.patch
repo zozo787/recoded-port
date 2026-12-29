@@ -84,3 +84,21 @@ diff --git a/src/arm9/spatial_queries/IsWithinPlaneSet_0203ebc8.c b/src/arm9/spa
 +    planes = (VecFx32 *)kh_view_planes((const int *)planes);
 +#endif
      i = 0;
+diff --git a/src/ov001/shared_engine/IsEntityWithinRange_02086cd8.c b/src/ov001/shared_engine/IsEntityWithinRange_02086cd8.c
+--- a/src/ov001/shared_engine/IsEntityWithinRange_02086cd8.c
++++ b/src/ov001/shared_engine/IsEntityWithinRange_02086cd8.c
+@@ -5,2 +5,6 @@
+ extern const VecFx32 *func_ov001_0206dc4c(int arg);
++#if defined(__MWERKS__)
++#else /* from further away, for a wider or a smoother picture */
++extern int kh_block_reach(int distance);
++#endif
+ 
+@@ -10,3 +14,7 @@ BOOL IsEntityWithinRange_02086cd8(int entity) {
+         fx32 distance = func_01ffa0f4(reference, (const VecFx32 *)(entity + 0x38));
++#if defined(__MWERKS__)
+         if (*(int *)(entity + 0x34) < distance) {
++#else
++        if (kh_block_reach(*(int *)(entity + 0x34)) < distance) {
++#endif
+             return 0;

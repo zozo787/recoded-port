@@ -31,10 +31,11 @@ static const char program[] =
     "#define AS_FLOAT(u) as_type<float>(u)\n#define LOOP\n"
     "struct Renderer {\n" /* its functions then see the lists */
     "constant uint *in_set;\n"
-    "device const uint *in_heads, *in_points, *in_tiles, *in_texels, *in_cuts, *in_memory;\n"
+    "device const uint4 *in_heads; device const float4 *in_points;\n"
+    "device const uint *in_tiles, *in_texels, *in_cuts, *in_memory;\n"
 #include "../raster_shader.h"
     "\n};\n"
-    "#define GIVEN constant uint *in_set [[buffer(0)]], device const uint *heads [[buffer(1)]], device const uint *points [[buffer(2)]],"
+    "#define GIVEN constant uint *in_set [[buffer(0)]], device const uint4 *heads [[buffer(1)]], device const float4 *points [[buffer(2)]],"
     " device const uint *tiles [[buffer(3)]], device const uint *texels [[buffer(4)]], device const uint *cuts [[buffer(5)]],"
     " device const uint *memory [[buffer(6)]], device uint *made [[buffer(7)]], uint2 at [[thread_position_in_grid]]\n"
     "#define RENDERER Renderer r; r.in_set = in_set; r.in_heads = heads; r.in_points = points; r.in_tiles = tiles; r.in_texels = texels;"
@@ -163,6 +164,7 @@ static void run(id encoder, id with, id to, const unsigned *params, int width, i
 }
 
 static id at_work; /* the commands of the frame begun */
+static double worked; /* seconds, the last one */
 
 static int metal_begin(const GpuFrame *g)
 {
@@ -193,9 +195,16 @@ static const unsigned *metal_end(void)
 {
     SEND0(void, at_work, "waitUntilCompleted");
     unsigned long state = SEND0(unsigned long, at_work, "status");
+    worked = SEND1(Bool, at_work, "respondsToSelector:", selector("GPUEndTime")) /* macOS 10.15 */
+                 ? SEND0(double, at_work, "GPUEndTime") - SEND0(double, at_work, "GPUStartTime") : 0;
     SEND0(void, at_work, "release");
     at_work = 0;
     return state == 4 /* completed */ ? inside(picture) : 0;
+}
+
+static double metal_took(void)
+{
+    return worked;
 }
 
 #else /* Linux, where the Mac's program is tried under GNUstep */
@@ -216,6 +225,11 @@ static const unsigned *metal_end(void)
     return 0;
 }
 
+static double metal_took(void)
+{
+    return 0;
+}
+
 #endif
 
-const GpuEngine gpu_system = {"Metal", metal_open, metal_begin, metal_end};
+const GpuEngine gpu_system = {"Metal", metal_open, metal_begin, metal_end, metal_took};

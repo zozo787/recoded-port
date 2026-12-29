@@ -9,6 +9,7 @@
 #include "update.h"
 
 #if !defined(_WIN32)
+#include "journal.h"
 #include <sys/stat.h>
 #include <unistd.h>
 FILE *khn_fopen(const char *path, const char *mode) { return fopen(path, mode); }
@@ -344,6 +345,42 @@ static void places(const char *beginning)
 static void places(const char *beginning) {} /* no application of this system's */
 #endif
 
+#if !defined(_WIN32)
+/* What the log says of an update that fails, or not: never the player's folder. */
+static void says_nothing_of(const char *beginning, const char *notes)
+{
+    static char said[1 << 16];
+    char folder[700], missing[800];
+    const char *end = strrchr(beginning, '/');
+    snprintf(folder, sizeof folder, "%.*s", end ? (int)(end - beginning) : 0, beginning);
+    snprintf(missing, sizeof missing, "%s/no folder of ann's/", folder);
+    journal_home(folder);
+    fflush(stderr);
+    int own = dup(2);
+    T(freopen(notes, "wb", stderr) != 0);
+    places(beginning); /* some fail there, on a Mac */
+    strcat(missing, "x.app");
+    T(!update_can_put(missing));
+    T(!update_fetch("http://127.0.0.1/x", missing, 1000));
+    fflush(stderr);
+    dup2(own, 2);
+    close(own);
+    FILE *f = fopen(notes, "rb");
+    size_t n = f ? fread(said, 1, sizeof said - 1, f) : 0;
+    if (f)
+        fclose(f);
+    said[n] = 0;
+    T(strstr(said, "nothing can be written at ~/...") && strstr(said, "/usr/bin/curl --fail: ended with "));
+#if defined(__APPLE__)
+    T(strstr(said, "/usr/bin/hdiutil attach: ended with ")); /* what is not a disk image */
+#endif
+    T(*folder && !strstr(said, folder) && !strstr(said, "ann's"));
+    remove(notes);
+}
+#else
+static void says_nothing_of(const char *beginning, const char *notes) { places(beginning); }
+#endif
+
 int main(int count, char **words)
 {
     char path[600];
@@ -354,6 +391,6 @@ int main(int count, char **words)
     versions();
     digests(path);
     unzips(path);
-    places(words[1]);
+    says_nothing_of(words[1], path);
     return result();
 }

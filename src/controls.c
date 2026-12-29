@@ -1,6 +1,6 @@
 /*
- * The player's choice of keys and buttons, kept in a small text file: a line
- * for each of the console's keys, with the codes of its keyboard keys, then
+ * The player's choice of keys and buttons, kept in the settings (settings.c): a
+ * line for each of the console's keys, with the codes of its keyboard keys, then
  * the names of its controller buttons and of what the mouse has for it.
  */
 #include "controls.h"

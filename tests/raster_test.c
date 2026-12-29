@@ -167,6 +167,8 @@ static void random_frame(void)
         /* Corners round an ellipse, one way or the other: always a convex shape, sometimes out of the screen. */
         static const float circle[8][2] = {{1, 0}, {.7f, .7f}, {0, 1}, {-.7f, .7f}, {-1, 0}, {-.7f, -.7f}, {0, -1}, {.7f, -.7f}};
         float at[8][2], x = (float)any(300) - 20, y = (float)any(230) - 20, wide = (float)any(900) / 8 + 1, high = (float)any(700) / 8 + 1;
+        if (!any(8)) /* that fills whole tiles of the chip's lists, and hides what comes after */
+            wide += 700, high += 700;
         int step = any(3) ? 1 : 2, corners = 0;
         for (int k = 0; k < 8; k += step, corners++)
             at[corners][0] = x + circle[k][0] * wide, at[corners][1] = y + circle[k][1] * high;

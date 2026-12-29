@@ -356,7 +356,18 @@ static u32 give(const char *s, u32 out, u32 size)
     return (u32)strlen(s);
 }
 
-void w2c_khn_write(struct w2c_khn *h, u32 p, u32 n) { fwrite(ram + p, 1, n, stderr); }
+void w2c_khn_write(struct w2c_khn *h, u32 p, u32 n)
+{
+    char words[1100]; /* kh_log's are shorter */
+    if (n >= sizeof words) {
+        fwrite(ram + p, 1, n, stderr);
+        return;
+    }
+    memcpy(words, ram + p, n);
+    words[n] = 0;
+    journal_clean(words); /* a file that cannot be read or written is named */
+    fputs(words, stderr);
+}
 void w2c_khn_exit(struct w2c_khn *h, u32 code) { khn_finish((int)code); exit((int)code); }
 u32 w2c_khn_env(struct w2c_khn *h, u32 name, u32 out, u32 size) { return give(getenv(text(name)), out, size); }
 u32 w2c_khn_arg(struct w2c_khn *h, u32 i, u32 out, u32 size)

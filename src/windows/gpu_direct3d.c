@@ -24,7 +24,7 @@ static ID3D11DeviceContext *context;
 static ID3D11ComputeShader *draw, *make, *cut;
 static ID3D11Buffer *settings, *back;
 
-/* A list of numbers of 32 bits: written by the processor each time, or kept by the chip. */
+/* A list of numbers of 32 bits, read one or four at a time: written by the processor each time, or kept by the chip. */
 typedef struct {
     ID3D11Buffer *buffer;
     ID3D11ShaderResourceView *read;
@@ -33,12 +33,12 @@ typedef struct {
 static List heads, points, tiles, texels, cuts, memory, picture;
 #define PIXELS (342 * 4 * 192 * 4)
 
-static int list_new(List *l, unsigned count, int kept)
+static int list_new(List *l, unsigned count, int four, int kept)
 {
     D3D11_BUFFER_DESC d = {.ByteWidth = count * 4, .Usage = kept ? D3D11_USAGE_DEFAULT : D3D11_USAGE_DYNAMIC,
                            .BindFlags = D3D11_BIND_SHADER_RESOURCE | (kept ? D3D11_BIND_UNORDERED_ACCESS : 0),
                            .CPUAccessFlags = kept ? 0 : D3D11_CPU_ACCESS_WRITE, .MiscFlags = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED,
-                           .StructureByteStride = 4};
+                           .StructureByteStride = four ? 16 : 4};
     return SUCCEEDED(ID3D11Device_CreateBuffer(device, &d, 0, &l->buffer))
            && SUCCEEDED(ID3D11Device_CreateShaderResourceView(device, (ID3D11Resource *)l->buffer, 0, &l->read))
            && (!kept || SUCCEEDED(ID3D11Device_CreateUnorderedAccessView(device, (ID3D11Resource *)l->buffer, 0, &l->write)));
@@ -72,6 +72,8 @@ static ID3D11ComputeShader *compile(pD3DCompile with, const char *entry, char *w
     return made;
 }
 
+static void open_clocks(void);
+
 static int direct3d_open(char *what, unsigned size)
 {
     HMODULE direct3d = LoadLibraryW(L"d3d11.dll"), compiler = LoadLibraryW(L"d3dcompiler_47.dll");
@@ -104,15 +106,16 @@ static int direct3d_open(char *what, unsigned size)
     D3D11_BUFFER_DESC set = {.ByteWidth = GPU_PARAMS * 4, .Usage = D3D11_USAGE_DEFAULT, .BindFlags = D3D11_BIND_CONSTANT_BUFFER};
     D3D11_BUFFER_DESC reads = {.ByteWidth = PIXELS * 4, .Usage = D3D11_USAGE_STAGING, .CPUAccessFlags = D3D11_CPU_ACCESS_READ};
     if (FAILED(ID3D11Device_CreateBuffer(device, &set, 0, &settings)) || FAILED(ID3D11Device_CreateBuffer(device, &reads, 0, &back))
-        || !list_new(&heads, GPU_HEADS, 0) || !list_new(&points, GPU_POINTS, 0) || !list_new(&tiles, GPU_TILES, 0)
-        || !list_new(&memory, GPU_MEMORY / 4, 0) || !list_new(&texels, GPU_TEXELS, 1) || !list_new(&cuts, GPU_TEXELS, 1)
-        || !list_new(&picture, PIXELS, 1)) {
+        || !list_new(&heads, GPU_HEADS, 1, 0) || !list_new(&points, GPU_POINTS, 1, 0) || !list_new(&tiles, GPU_TILES, 0, 0)
+        || !list_new(&memory, GPU_MEMORY / 4, 0, 0) || !list_new(&texels, GPU_TEXELS, 0, 1) || !list_new(&cuts, GPU_TEXELS, 0, 1)
+        || !list_new(&picture, PIXELS, 0, 1)) {
         snprintf(what, size, "no room in %.100s", name);
         return 0;
     }
     if (!(make = compile(with, "make", what, size)) || !(cut = compile(with, "cut", what, size)) || !(draw = compile(with, "draw", what, size)))
         return 0;
     snprintf(what, size, "%.100s", name);
+    open_clocks();
     return 1;
 }
 
@@ -131,6 +134,37 @@ static void run(ID3D11ComputeShader *with, const List *to, const unsigned *param
 }
 
 static int mapped; /* the last picture */
+static ID3D11Query *clocks[3]; /* the chip's own: how fast it goes, then when a frame begins and ends; 0 when it has none */
+
+static void open_clocks(void)
+{
+    for (int i = 0; i < 3; i++) {
+        D3D11_QUERY_DESC is = {.Query = i ? D3D11_QUERY_TIMESTAMP : D3D11_QUERY_TIMESTAMP_DISJOINT};
+        if (FAILED(ID3D11Device_CreateQuery(device, &is, &clocks[i]))) {
+            clocks[0] = 0;
+            return;
+        }
+    }
+}
+
+/* The seconds it worked on the picture that is there. */
+static double direct3d_took(void)
+{
+    D3D11_QUERY_DATA_TIMESTAMP_DISJOINT rate = {0};
+    UINT64 at[2] = {0};
+    if (!clocks[0])
+        return 0;
+    for (int i = 0; i < 3; i++) {
+        HRESULT r;
+        int tries = 0;
+        while ((r = ID3D11DeviceContext_GetData(context, (ID3D11Asynchronous *)clocks[i], i ? (void *)&at[i - 1] : &rate, i ? sizeof at[0] : sizeof rate, 0)) == S_FALSE
+               && tries++ < 100)
+            SwitchToThread(); /* it is done: only the answer is on its way */
+        if (r != S_OK)
+            return 0;
+    }
+    return rate.Disjoint || !rate.Frequency || at[1] < at[0] ? 0 : (double)(at[1] - at[0]) / (double)rate.Frequency;
+}
 
 static int direct3d_begin(const GpuFrame *g)
 {
@@ -142,6 +176,10 @@ static int direct3d_begin(const GpuFrame *g)
         || !list_fill(&tiles, g->tiles, g->tile_count * 4) || (g->memory && !list_fill(&memory, g->memory, GPU_MEMORY)))
         return 0;
     memcpy(params, g->params, sizeof params);
+    if (clocks[0]) {
+        ID3D11DeviceContext_Begin(context, (ID3D11Asynchronous *)clocks[0]);
+        ID3D11DeviceContext_End(context, (ID3D11Asynchronous *)clocks[1]);
+    }
     for (int step = 0; step < 1 + (g->params[3] != 0); step++)
         for (int i = 0; i < g->texture_count; i++) {
             const GpuTexture *t = &g->textures[i];
@@ -151,6 +189,10 @@ static int direct3d_begin(const GpuFrame *g)
     run(draw, &picture, params, g->width, g->height);
     D3D11_BOX part = {0, 0, 0, (unsigned)(g->width * g->height) * 4, 1, 1};
     ID3D11DeviceContext_CopySubresourceRegion(context, (ID3D11Resource *)back, 0, 0, 0, 0, (ID3D11Resource *)picture.buffer, 0, &part);
+    if (clocks[0]) {
+        ID3D11DeviceContext_End(context, (ID3D11Asynchronous *)clocks[2]);
+        ID3D11DeviceContext_End(context, (ID3D11Asynchronous *)clocks[0]);
+    }
     ID3D11DeviceContext_Flush(context); /* it begins now, not when it is waited for */
     return 1;
 }
@@ -164,4 +206,4 @@ static const unsigned *direct3d_end(void)
     return from.pData;
 }
 
-const GpuEngine gpu_system = {"Direct3D 11", direct3d_open, direct3d_begin, direct3d_end};
+const GpuEngine gpu_system = {"Direct3D 11", direct3d_open, direct3d_begin, direct3d_end, direct3d_took};

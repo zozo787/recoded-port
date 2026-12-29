@@ -121,11 +121,11 @@ version 0.37 all the settings are in `settings.txt`, which can be read and chang
 
 ### Something goes wrong: what should I send?
 
-The log file, `Recoded.log`: `~/Library/Logs/Recoded.log` on a Mac, in `%APPDATA%\Recoded` on
-Windows. From version 0.37 it tells, with the time, what the computer is, the settings,
-how the game ran and where in it you were, but not where your ROM is. It stays on your
-computer: nothing sends it but you. Say about when the problem was; for something seen on
-the screen, a short video helps.
+The log file, `Recoded.log`: `~/Library/Logs/Recoded.log` on a Mac, in `%APPDATA%\Recoded`
+on Windows. From version 0.37 it tells, with the time, what the computer is, the settings,
+how the game ran and where in it you were, but not where your ROM is; from version 0.38 no
+line names your personal folder. It stays on your computer: nothing sends it but you. Say
+about when the problem was; for something seen on the screen, a short video helps.
 
 ### How do updates work? Does it use the Internet?
 

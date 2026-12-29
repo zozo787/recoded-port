@@ -6,15 +6,18 @@ screenshot, dump and save, under `build/`, which git ignores.
 ## Without a window
 
 ```sh
-cmake -G Ninja -B build
-cmake --build build                      # the native program
+cmake --preset recoded
+cmake --build --preset linux             # the native program
 build/native/linux/kh_eu_headless <rom.nds>
 python3 tools/host_build.py              # the 32-bit one, which needs lib32gcc-13-dev
 build/host32/kh_eu.elf <rom.nds>
 ```
 
 Both take the same settings and, with `KH_FAST=2`, give the same pictures. The
-save is written next to the ROM: name another with `KH_SAVE`.
+save is written next to the ROM: name another with `KH_SAVE`, a copy when it is one you play with.
+
+The same preset makes `build/native/linux/Recoded`, the Mac application's code, which GNUstep
+runs on Linux; there, Wine can run the Windows one, `build/native/windows-x86_64/Recoded.exe`.
 
 | Variable | Meaning |
 |---|---|
@@ -76,9 +79,10 @@ through generated calls and not through its stops (about 300 per frame).
 | `eu_units.py` | The EU unit list (every FILE entry of the 108 `delinks.txt`) and the include paths CodeWarrior uses for each. Shared by the other tools. |
 | `hw_inventory.py` | Scans every unit of the EU link, as CodeWarrior sees it, for DS hardware access, library calls and assembly. Needs only the checkout and Clang. |
 | `address_literals.py` | Lists the functions and variables the host build still names by their DS address (there must be none). |
-| `bitfield_scan.py` | Lists the structures where Clang starts a member inside the unit of the bit-field before it, which CodeWarrior gives whole (`u32 a : 7;` then `u8 b[4];`: `b` at +4 on the DS, +1 under Clang); `--fix` inserts a zero-width bit-field before each in `build/game`. The 34 there are, are in `patches/2-bit-fields.patch`. |
+| `bitfield_scan.py` | Lists the structures where Clang starts a member inside the unit of the bit-field before it, which CodeWarrior gives whole (`u32 a : 7;` then `u8 b[4];`: `b` at +4 on the DS, +1 under Clang); `--fix` inserts a zero-width bit-field before each in `build/game`. Those there are, are in `patches/2-bit-fields.patch`. |
 | `host_build.py` | Compiles every kept EU unit for i686 and links the game into one static executable. Needs Clang, `ld.lld`, LLVM binutils and 32-bit libgcc. |
 | `checkpoint.py` | Runs tests from a point far into the game without replaying what is before it: `start` stops the program at a frame, `run` starts copies from there, several at once, each with its own input, screenshots and log. |
+| `shader_spirv.py` | Compiles the graphics chip's program for Vulkan into `src/vulkan_program.h`; `--check` says whether it is up to date. |
 | `gx_replay.py`, `.c` | Draws 3D frames saved with `KH_GX_DUMP=1` outside the game, without and with the effects, or times them at each scale. |
 
 The reports of `hw_inventory.py` and `host_build.py` (what is left out, how each
@@ -94,14 +98,15 @@ They need no ROM. Every build runs them first, and stops when one fails;
 | `files_test.c` | Which file is a save of the game, whether it is damaged (any bit changed is seen), and what is left when one cannot be written. By hand, `build/tests/files_test build/tests/files <rom.nds> <saves>` also checks that the ROM is known, a changed bit seen, and the saves good. |
 | `saved_game_test.c` | What the launcher says of a saved game (place, level, time…), from a small ROM made for it; then from damaged ones, which must stop nothing. |
 | `update_test.c` | New versions: GitHub's answer, also cut or altered; the package's SHA-256; zips, damaged ones too; and on a Mac or Windows, an application replaced by another, or left as it was when the package is wrong. |
-| `controls_test.c` | The keys, the mouse's and the controllers' buttons, and the file that keeps the choices. |
-| `picture_test.c` | Where the two screens go in every arrangement of the options and several shapes of window, how they are drawn, and the files of the options and of the sound, damaged ones too. |
+| `controls_test.c` | The keys, the mouse's and the controllers' buttons, and the lines of the settings that keep the choices. |
+| `picture_test.c` | Where the two screens go in every arrangement of the options and several shapes of window, how they are drawn, and the parts of the settings for them and for the sound, damaged ones too. |
 | `raster_test.c` | The 3D renderer: simple frames whose picture is known, then random ones, which must be the same drawn 8 pixels at a time by several threads and pixel by pixel. |
 | `gpu_test.c` | The same frames as `raster_test.c`, drawn by this computer's graphics chip and by the processor. On Windows, by Microsoft's software one (`KH_GPU=warp`). Skipped on Linux, where `raster_test.c` runs the chip's program as C. |
 | `vulkan_test.c` | The same by Vulkan: on a Mac by MoltenVK, elsewhere if the computer has it; skipped otherwise. On Ubuntu, `mesa-vulkan-drivers` is enough. The build shows which chip has drawn. |
-| `between_test.c` | The pictures drawn between two of the game's at 60 FPS: the camera is where the game would have put it, however fast it turns. |
+| `shader_spirv.py --check` (in `tools`) | The program compiled for Vulkan is that of `raster_shader.h` as it is now. |
+| `between_test.c` | The pictures drawn between two of the game's at 60 FPS: the camera is where the game would have put it, however fast it turns; blocks that spin, and how far blocks are drawn. |
 | `front_test.c` | The game's clock and the display's: with displays of 60 to 240 refreshes a second, no picture shown twice nor missed, though some take longer to draw. The time is simulated. |
-| `journal_test.c` | What the journal notes of a made-up game: late pictures, pieces that go and come back, a game that stops; and nothing of an ordinary one. |
+| `journal_test.c` | What the journal notes of a made-up game: late pictures, pieces that go and come back, the story, a game that stops; nothing of an ordinary one, and never the player's folder. |
 | `settings_test.c` | The settings' file: each part comes back whatever the others are, the files of 0.36 are taken once and removed only when the new one is written, and any file can be read. |
 | `console_test.c` | Decompression, checksums, division, roots, sorting and copies, against known results. |
 | `pads_test.c` | Every controller of `pads.txt`, the guess for the others, Sony's and Nintendo's reports. |
@@ -114,6 +119,23 @@ tested there.
 
 On GitHub, `.github/workflows/build.yml` does all this on a Mac and on Windows at
 each change of the code. It does not keep what it builds.
+
+## Reading the log
+
+What `Recoded.log` holds is in [How the port works](HOW_IT_WORKS.md#the-application). To read it:
+
+- "Seen late" lines, under the account of the ten seconds, are the pictures the screen waited more than 30 ms for:
+  how long, what took that time, where the player was, and whether they had just been hit. The first line of the
+  account counts them, and also those made late that the player did not see.
+- "Tiles" is how much lies over how much: the chip's work follows it, more than the number of polygons.
+- "Pieces gone" is counted, not seen: the scene lost a fifth of its polygons, then had nine tenths of them back
+  within twenty frames. That is a defect, or a change of view, or the game's own doing: when a
+  wall comes between Sora and the camera, the camera leaps forward and Sora leaves the picture. The line says how far
+  the camera went as they left: a defect is more likely when it hardly moved. It looks only at the game's
+  frames, not at the ones made between two of them for 60 FPS.
+- Pictures "shown twice" and "not shown" are counted since the last account, then, on the line of the display, since
+  the start.
+- "Refused" polygons are those there was no room for; there should be none.
 
 ## What has been played
 
@@ -140,8 +162,8 @@ finished game: Traverse Town, Wonderland, Olympus Coliseum, Agrabah, Hollow
 Bastion, Riku's data and Castle Oblivion, with their bosses, system sectors,
 side-scrolling and rail stages. This was done with scripted input and test aids
 (`KH_INPUT`'s jumps and full health), so not every room was walked through. The
-side quests and optional floors were visited in every world in the same way, but
-not all finished.
+15 side quests were finished in the same way, once given what each one asks for;
+the optional floors were visited in every world, but not all finished.
 The 64-bit build has been compared with the 32-bit one, picture by picture, on
 saves from every world.
 The sound plays all along: the title theme (a stream), the Station's music (a

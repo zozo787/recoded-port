@@ -30,6 +30,7 @@ report (`Recoded.log`) are in `%APPDATA%\Recoded`.
 | File | |
 |---|---|
 | `main_windows.c` | Windows, menus, keyboard, mouse and sound, as `../app.h` asks for them. The picture goes through Direct2D, or the processor when there is none. |
+| `gpu_direct3d.c` | The 3D drawn by the graphics chip with Direct3D 11, as `../gpu.h` asks. |
 | `update_windows.c` | Fetches a new version (WinHTTP) and puts it in the program's place, as `../update.h` asks. |
 | `pads_windows.c`, `pads.h` | Controllers: XInput for the Xbox's and those that answer as one, the others by the reports they send. |
 | `pad_reports.c`, `pad_reports.h` | Those reports turned into buttons and sticks, Sony's and Nintendo's own ones too. |

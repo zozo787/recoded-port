@@ -2,6 +2,19 @@
 
 Each release takes its text from here: the part under its number. One line for each paragraph: GitHub would keep the line ends.
 
+## 0.38
+
+- In fights, the graphics chip has about a third less to do for each picture, with Metal, Direct3D 11 and Vulkan: fewer falls in FPS during combos and when Sora is hit, with the same picture
+- When a picture takes long, those after it are no longer skipped: the picture jumped in bursts, in fights and after a change of room
+- With 60 FPS or 16:9, some blocks that the game draws only once Sora is near are drawn from further away: they appeared under the player's eyes
+- With 60 FPS, the last phase of the first boss hardly loses any of its 60 pictures a second while his blocks spin around him
+- In the 3D Engine list, "Processor" is now called "Software Rendering"; the log and Help > Diagnosis say when it draws, and why
+- The log no longer names your personal folder, even when an update fails, and what older versions left there is cleaned. It also says how far the story is, how a rift ended, Sora's health, which setting changed, where the camera looks and what the graphics chip spent its time on; late pictures are grouped, and only those seen on the screen are listed
+
+If you have 0.33 or later, the launcher installs this version by itself.
+
+Known issues: the story was played to the end credits by automatic tests, which skip some rooms, and the 15 side quests were finished by them once given what each one asks for; Tag Mode never finds another player; few Windows PCs and controllers have been tried. Keep a copy of your save.
+
 ## 0.37
 
 - At × 4, fewer pictures are missed: the graphics chip begins each one while the game goes on, instead of making it wait, with Metal, Direct3D 11 and Vulkan

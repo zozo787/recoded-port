@@ -85,6 +85,75 @@ static void turn(float by, float walk)
     T(worst < 2); /* pixels */
 }
 
+/* Blocks that turn around someone, so fast that each goes
+   further than to the next one's place. */
+static void ring_frame(int store, float angle, int count)
+{
+    polys = poly_store[store];
+    poly_count = vert_count = shape_counts[store] = store_viewed[store] = 0;
+    for (int n = 0; n < count; n++) {
+        Vertex v[3];
+        for (int k = 0; k < 3; k++) {
+            float a = angle + (float)n * 6.2832f / 12;
+            float at[3] = {2.5f * sinf(a) + (k == 1), k == 2, 2.5f * cosf(a)};
+            v[k] = see(at);
+            v[k].key = (kh_u32)k + 200;
+        }
+        submit(v, 3);
+    }
+}
+
+static void ring(void)
+{
+    static const float by = 0.45f;
+    look(0.3f, 6, 0, 0);
+    ring_frame(0, 0, 12);
+    ring_frame(1, by, 12);
+    T(make_between(0, 1));
+    T(between_count == 12);
+    for (int i = 0; i < between_count && between_count == 12; i++) { /* halfway from its own place, not from a neighbour's */
+        const ScreenVertex *a = poly_store[0][i].v, *b = poly_store[1][i].v, *m = between[i].v;
+        T(fabsf(m->x - (a->x + b->x) / 2) < 6 && fabsf(m->y - (a->y + b->y) / 2) < 6);
+    }
+    /* One has gone: which is which is not known any more. */
+    ring_frame(2, 2 * by, 11);
+    static Index in_a, in_b;
+    static kh_u16 pair[MAX_SHAPES];
+    static kh_u8 used[MAX_SHAPES];
+    make_index(&in_a, shape_store[1], 12);
+    make_index(&in_b, shape_store[2], 11);
+    find_rings(&in_a, shape_store[1], &in_b, shape_store[2], 11, pair, used);
+    for (int i = 0; i < 11; i++)
+        T(!pair[i]);
+    /* Nor is a row whose list begins one block further on. */
+    game_frame(0, 1);
+    kh_memcpy(shape_store[2], shape_store[0] + 1, (SIDE - 1) * sizeof(Shape));
+    make_index(&in_a, shape_store[0], SIDE - 1);
+    make_index(&in_b, shape_store[2], SIDE - 1);
+    find_rings(&in_a, shape_store[0], &in_b, shape_store[2], SIDE - 1, pair, used);
+    for (int i = 0; i < SIDE - 1; i++)
+        T(!pair[i]);
+}
+
+/* Blocks are drawn from further away than on the DS, but for where they are so
+   many that the list would be full. */
+static void far_blocks(void)
+{
+    int full = 0;
+    for (int i = 0; i < 200; i++)
+        spare_polygons(700);
+    T(kh_block_reach(20 * 4096) == 80 * 4096);
+    while (kh_block_reach(20 * 4096) > 20 * 4096 && full < 100)
+        spare_polygons(1900), full++;
+    T(full < 15 && kh_block_reach(20 * 4096) == 20 * 4096);
+    for (int i = 0; i < 200; i++)
+        spare_polygons(700);
+    int kept = smooth, broad = wide;
+    smooth = wide = 0;
+    T(kh_block_reach(20 * 4096) == 20 * 4096); /* the DS's picture */
+    smooth = kept, wide = broad;
+}
+
 /* What fills the viewport fills the display, from its first line to its last;
    as large a viewport as the game's own is 192 lines from 0 to 191. */
 static void whole_height(void)
@@ -138,6 +207,8 @@ int main(void)
     poly_attr = 31u << 16 | 3u << 6;
     viewport[2] = 255, viewport[3] = 191;
     whole_height();
+    ring();
+    far_blocks();
     for (float by = 0; by < 0.56f; by += 0.05f)
         turn(by, 0), turn(-by, 0), turn(by, 0.05f), turn(-by, -0.05f);
     next_begun();

@@ -196,6 +196,9 @@ static void choices(void)
 
     read_detail("smoothing off\nengine vulkan\nsomething else\nresolution 4\nshow-fps perhaps\nwindow-size 150%"); /* by hand, in any order */
     T(chosen_detail == 4 && !crisp_lines && fine_colors && !show_rate && chosen_engine == DRAW_VULKAN && chosen_size == 3);
+    read_detail("engine processor"); /* Software Rendering, whose name in the file stays that of 0.37 */
+    write_detail(part);
+    T(chosen_engine == DRAW_PROCESSOR && strstr(part, "engine processor\n"));
     read_detail("resolution 3\nengine steam\nwindow-size 5000\n");
     T(chosen_detail == 2 && chosen_engine == DRAW_AUTOMATIC && chosen_size == 4);
     read_sound("volume 30");

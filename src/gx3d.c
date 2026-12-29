@@ -1142,7 +1142,7 @@ static void draw_ahead(Polygon *list, int count, int store, kh_u32 number, kh_u3
    something that has not moved, but for the camera. When most is not found, it
    is another view: no moment between. */
 static int between_count;
-static kh_u32 smooth_pairs, smooth_shapes, smooth_cuts, smooth_made;
+static kh_u32 smooth_pairs, smooth_shapes, smooth_cuts, smooth_jumps, smooth_made;
 
 static float away(const Shape *a, const Shape *b)
 {
@@ -1282,6 +1282,55 @@ static void find_whirls(const Shape *a, const Shape *b, int bn, const kh_u16 *pa
                     whirl_way[j][k] = gone[k] / (float)count;
             }
         from = done = to > from ? to : from + 1;
+    }
+}
+
+/* A ring of copies that turns, as the blocks the first boss spins around him,
+   where each goes further than to its neighbour's place: only their order says
+   which is which. It is sure when there are as many as before and they go to
+   all sides: a row of which one end is hidden and the other appears goes one
+   way. Pairs these. */
+static void find_rings(const Index *in_a, const Shape *a, const Index *in_b, const Shape *b, int bn, kh_u16 *pair, kh_u8 *used)
+{
+    static kh_u16 from[256], to[256];
+    for (int j = 0; j < bn; j++) {
+        int n = 0, m = 0, first = 1;
+        kh_u32 key = b[j].key, slot = (key ^ key >> 12) & 4095;
+        if (b[j].flat)
+            continue;
+        for (int k = in_b->heads[slot]; k && first; k = in_b->nexts[k - 1])
+            if (b[k - 1].key == key) {
+                first = n || k - 1 == j; /* once for each kind */
+                if (n < 256)
+                    to[n] = (kh_u16)(k - 1);
+                n++;
+            }
+        if (!first || n < 4 || n > 256)
+            continue;
+        for (int k = in_a->heads[slot]; k; k = in_a->nexts[k - 1])
+            if (a[k - 1].key == key) {
+                if (m < 256)
+                    from[m] = (kh_u16)(k - 1);
+                m++;
+            }
+        if (m != n)
+            continue;
+        float all[3] = {0, 0, 0}, sum = 0, most = 0;
+        for (int i = 0; i < n; i++) {
+            float one[3];
+            way(&a[from[i]], &b[to[i]], one);
+            for (int k = 0; k < 3; k++)
+                all[k] += one[k];
+            float far = length_of(one);
+            sum += far;
+            most = far > most ? far : most;
+        }
+        if (most <= 1.2f || most > 4 || length_of(all) > sum * 0.3f)
+            continue;
+        for (int i = 0; i < n; i++) {
+            pair[to[i]] = (kh_u16)(from[i] + 1);
+            used[from[i]] = 1;
+        }
     }
 }
 
@@ -1472,6 +1521,23 @@ int kh_view_half(int half, int up)
     return (int)((kh_s64)half * reach(up) / 256);
 }
 
+/* For many of its blocks the game has a distance from Sora, 10 to 40, beyond
+   which it does not draw them: they appear under the player's eyes. The DS had
+   to spare its polygons; here they are drawn from up to four times as far, and
+   from less far where there are so many that the list could be full. */
+static int block_reach = 256; /* in 256ths */
+
+int kh_block_reach(int distance)
+{
+    return reach(0) == 256 ? distance : (int)((kh_s64)distance * block_reach / 256);
+}
+
+static void spare_polygons(int count)
+{
+    block_reach += count > 1500 ? -64 : count < 1200 ? 8 : 0;
+    block_reach = block_reach < 256 ? 256 : block_reach > 1024 ? 1024 : block_reach;
+}
+
 static int make_between(int before, int after)
 {
     static Index in_a, in_b;
@@ -1486,7 +1552,7 @@ static int make_between(int before, int after)
                 && from_view_to_view(store_view[before], store_view[after], onward)
                 && to_halfway(before, after, halfway);
     if (turns && has_jumped(before, after, onward)) {
-        smooth_cuts++;
+        smooth_cuts++, smooth_jumps++;
         return 0;
     }
     if (turns) {
@@ -1500,8 +1566,18 @@ static int make_between(int before, int after)
     kh_memset(taken, 0, sizeof taken);
     make_index(&in_a, a, an);
     make_index(&in_b, b, bn);
+    kh_memset(pair, 0, sizeof pair);
+    if (turns)
+        find_rings(&in_a, a, &in_b, b, bn, pair, used);
     int last = -1, visible = 0, found = 0;
     for (int j = 0; j < bn; j++) {
+        if (pair[j]) {
+            taken[j] = 1;
+            last = pair[j] - 1;
+            visible += seen(&b[j]);
+            found += seen(&b[j]);
+            continue;
+        }
         int i = last + 1, next = last >= 0 && i < an && !used[i] && a[i].key == b[j].key;
         float d = next ? away(&a[i], &b[j]) : 0;
         if (!next || d > 0.004f) {
@@ -1717,10 +1793,17 @@ static void tell(int count, int vertices)
     is.unseen = unseen;
     is.made = smooth_made;
     is.cuts = smooth_cuts;
+    is.jumps = smooth_jumps;
     is.shapes = smooth_shapes;
     is.pairs = smooth_pairs;
     for (int i = 0; i < 3; i++)
         is.sight[i] = camera[i * 3 + 2];
+    for (int i = 0; i < 3; i++) {
+        kh_s64 along = 0;
+        for (int k = 0; k < 3; k++)
+            along -= (kh_s64)camera[i * 3 + k] * camera[9 + k];
+        is.eye[i] = (int)(along * 1000 / (4096 * 4096));
+    }
     kh_trace_place(&is);
     kh_told(&is);
 }
@@ -1734,6 +1817,7 @@ static void render(void)
     kh_tick(); /* a VBlank that is already past does not take this frame */
     unseen += sent_list != 0;
     tell(count, vert_count);
+    spare_polygons(count);
     if (sent_list && kh_trace("gx"))
         kh_log("[gx] frame %u: never shown\n", frames_drawn);
     sent_list = 0;

@@ -30,6 +30,21 @@ static void begin_journal(void), keep_journal(void), say_what_went_on(void), sho
 /* A part of the settings (settings.h). */
 static int keep(const char *part, const char *lines)
 {
+    char was[SETTINGS_PART], changed[600] = "";
+    size_t said = 0;
+    settings_part(part, was);
+    for (const char *line = lines; *line;) { /* what changes, but not where the ROM is: its folder may bear the player's name */
+        size_t n = strcspn(line, "\n");
+        int same = 0;
+        for (const char *old = was; *old && !same; old += strcspn(old, "\n"), old += *old != 0)
+            same = strcspn(old, "\n") == n && !strncmp(old, line, n);
+        if (n && !same && strncmp(line, "rom ", 4) && said + n + 3 < sizeof changed)
+            said += (size_t)snprintf(changed + said, sizeof changed - said, " %.*s;", (int)n, line);
+        line += n;
+        line += *line != 0;
+    }
+    if (said)
+        journal_note("now [%s]%s", part, changed);
     int kept = settings_keep(part, lines);
     if (!kept)
         journal_note("the settings cannot be written");
@@ -40,6 +55,32 @@ static void show_settings(void), choose_control(int command, int value), chosen(
 
 /* --- Files ---------------------------------------------------------------------- */
 
+/* The log of the times before: whether the last one came to its end, and 0.37 let
+   the system write there where the player's folder is. Gives its size. */
+static long look_at_log(const char *path)
+{
+    FILE *f = khn_fopen(path, "rb");
+    if (!f)
+        return 0;
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    rewind(f);
+    char *all = size > 0 && size < 16 << 20 ? malloc((size_t)size + 1) : 0;
+    size_t n = all ? fread(all, 1, (size_t)size, f) : 0;
+    fclose(f);
+    if (!all)
+        return size;
+    all[n] = 0;
+    const char *start = 0; /* of the last time: a log from before 0.37 says neither */
+    for (const char *at = all; (at = strstr(at, "\n======== ")); at++)
+        start = at;
+    ended_badly = start && !strstr(start, THE_END);
+    if (strlen(all) == n && journal_clean(all))
+        files_write(path, all, strlen(all));
+    free(all);
+    return size;
+}
+
 void app_name_files(const char *folder, const char *between, const char *log)
 {
     snprintf(app_folder, sizeof app_folder, "%s", folder);
@@ -47,18 +88,8 @@ void app_name_files(const char *folder, const char *between, const char *log)
     snprintf(app_log, sizeof app_log, "%s", log);
     snprintf(log_before, sizeof log_before, "%.*s-before.log", (int)strlen(log) - 4, log);
     old_choices = settings_open(folder, between);
-    /* The log goes on from one start to the next, up to a size. */
-    FILE *f = khn_fopen(app_log, "rb");
-    if (!f)
-        return;
-    char end[400];
-    fseek(f, 0, SEEK_END);
-    long size = ftell(f);
-    fseek(f, size > 399 ? size - 399 : 0, SEEK_SET);
-    end[fread(end, 1, sizeof end - 1, f)] = 0;
-    fclose(f);
-    ended_badly = size > 0 && !strstr(end, THE_END);
-    if (size > 3 << 20)
+    look_at_log(log_before);
+    if (look_at_log(app_log) > 3 << 20) /* it goes on from one start to the next, up to a size */
         khn_put_in_place(app_log, log_before);
 }
 
@@ -176,7 +207,7 @@ void app_first_save(void)
         return;
     snprintf(beside, sizeof beside, "%.*s.sav", (int)n - 4, app_rom);
     if (!files_read_save(beside, save) && files_write(app_save, save, sizeof save))
-        fprintf(stderr, "kh_eu: the save starts as a copy of %s\n", beside);
+        journal_note("the save starts as a copy of the one beside the ROM");
 }
 
 /* A game of a save, in three lines. */
@@ -577,7 +608,7 @@ static const struct {
 
 static const char *engine_name(int engine)
 {
-    return engine == DRAW_SYSTEM ? gpu_system.name : engine == DRAW_VULKAN ? "Vulkan" : engine == DRAW_PROCESSOR ? say("Processor") : say("Automatic");
+    return engine == DRAW_SYSTEM ? gpu_system.name : engine == DRAW_VULKAN ? "Vulkan" : engine == DRAW_PROCESSOR ? say("Software Rendering") : say("Automatic");
 }
 
 const char *app_title(int command)
@@ -773,10 +804,10 @@ static void make_first_pages(int first)
     ui_main_button(play_button, 1);
 
     in = ui_page(PAGE_PICTURE);
-    ui_label(in, 18, 16, 140, 20, say("3D resolution"), STRONG);
-    detail_menu = ui_menu(in, 18, 42, 140, DO_PICK_DETAIL);
-    ui_label(in, 168, 16, 140, 20, say("3D engine"), STRONG);
-    engine_menu = ui_menu(in, 168, 42, 140, DO_PICK_ENGINE);
+    ui_label(in, 18, 16, 120, 20, say("3D resolution"), STRONG);
+    detail_menu = ui_menu(in, 18, 42, 116, DO_PICK_DETAIL);
+    ui_label(in, 144, 16, 164, 20, say("3D engine"), STRONG);
+    engine_menu = ui_menu(in, 144, 42, 164, DO_PICK_ENGINE);
     for (int i = 0; i < 4; i++)
         ui_add(engine_menu, engine_name(engines[i]));
     for (int i = 0; i < 3; i++)
@@ -1205,7 +1236,7 @@ static const char *save_word(void)
 
 static int say_view(char *text, size_t size)
 {
-    const char *const names[] = {"the processor", "automatic", gpu_system.name, "Vulkan"}; /* DRAW_PROCESSOR... */
+    const char *const names[] = {"software rendering", "automatic", gpu_system.name, "Vulkan"}; /* DRAW_PROCESSOR... */
     int more = chosen_detail > 1;
     return snprintf(text, size, "3D x %d%s%s%s%s by %s", chosen_detail, more && fine_colors ? " 24-bit" : "", more && crisp_lines ? " smoothing" : "",
                     more && smooth_moves ? " 60fps" : "", is_wide() ? " wide" : "", names[chosen_engine & 3]);
@@ -1242,10 +1273,16 @@ static void show_state(void)
 
 static void say_what_went_on(void)
 {
-    char text[3600];
+    char text[6800];
     if (!app_playing)
         return;
-    int n = journal_say(text, sizeof text, journal_now());
+    static unsigned kept_before, missed_before;
+    unsigned kept, missed;
+    int n = journal_say(text, sizeof text - 200, journal_now());
+    front_beat_counts(&kept, &missed);
+    if (n)
+        n += snprintf(text + n, sizeof text - (size_t)n, "since the last account: %u pictures shown twice, %u not shown\n", kept - kept_before, missed - missed_before);
+    kept_before = kept, missed_before = missed;
     say_state(text + n, sizeof text - (size_t)n);
     journal_note("%s", text);
 }
@@ -1260,6 +1297,7 @@ static void begin_journal(void)
         strftime(date, sizeof date, "%Y-%m-%d %H:%M:%S", is);
     sys_say_machine(machine, sizeof machine);
     settings_say(settings, sizeof settings);
+    journal_clean(settings);
     fprintf(stderr, "\n======== %s, version %s\n%s\n%s\nsave: %s\n", date, KH_VERSION, machine, settings, save_word());
     if (ended_badly)
         fprintf(stderr, "the time before did not come to its end: what is above says until when\n");

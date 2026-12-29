@@ -33,6 +33,7 @@
 #include <time.h>
 
 #include "app.h"
+#include "journal.h"
 #include "pads.h"
 #include "runtime_native.h"
 
@@ -108,6 +109,10 @@ static void find_places(void)
     char base[600], all[700], log[800];
     if (!folder || !narrow(folder, base, sizeof base))
         strcpy(base, ".");
+    char home[600];
+    const wchar_t *own = _wgetenv(L"USERPROFILE");
+    if (own && narrow(own, home, sizeof home))
+        journal_home(home);
     snprintf(all, sizeof all, "%s\\Recoded", base);
     snprintf(log, sizeof log, "%s\\Recoded.log", all);
     CreateDirectoryW(wide(all), 0);

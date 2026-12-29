@@ -51,7 +51,4 @@ extern unsigned char kh_ds_space[];
     } while (0)
 #endif
 
-/* The host pointer for a DS address held in a variable (run time). */
-#define KH_DS_PTR(a) ((void *)KH_HW(a))
-
 #endif

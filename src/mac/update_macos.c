@@ -4,6 +4,7 @@
  * of it. Two changes of name then put it in the place of the one that runs, which
  * goes on from what it has open.
  */
+#include "../journal.h"
 #include "../update.h"
 
 #include <dirent.h>
@@ -19,24 +20,55 @@
 
 const char *const update_ending = "-mac.dmg";
 
-static int run(const char *const words[]) /* 1 when it went well; what it says goes with what the game says */
+/* The files a program was given, in what it says: only journal_path of them. */
+static void hide_files(char *text, size_t size, const char *const words[])
+{
+    for (int i = 1; words[i]; i++) {
+        size_t n = strlen(words[i]);
+        for (char *at = text; *words[i] == '/' && n > 1 && (at = strstr(at, words[i])) != 0;) {
+            char after[600];
+            snprintf(after, sizeof after, "%s", at + n);
+            snprintf(at, size - (size_t)(at - text), "%s", journal_path(words[i]));
+            at += strlen(at);
+            snprintf(at, size - (size_t)(at - text), "%s", after);
+        }
+    }
+}
+
+/* 1 when it went well. What it says is noted when it did not: it is otherwise of
+   no use, and names the player's folders. Not a pipe: hdiutil leaves a program
+   behind, which would keep it open. */
+static int run(const char *const words[])
 {
     extern char **environ;
     posix_spawn_file_actions_t files;
     pid_t child;
     int code = -1;
+    FILE *said = tmpfile();
     posix_spawn_file_actions_init(&files);
     posix_spawn_file_actions_addopen(&files, 0, "/dev/null", O_RDONLY, 0);
-    posix_spawn_file_actions_adddup2(&files, 2, 1);
+    if (said)
+        posix_spawn_file_actions_adddup2(&files, fileno(said), 1);
+    else
+        posix_spawn_file_actions_addopen(&files, 1, "/dev/null", O_WRONLY, 0);
+    posix_spawn_file_actions_adddup2(&files, 1, 2);
     int started = !posix_spawn(&child, words[0], &files, 0, (char *const *)words, environ);
     posix_spawn_file_actions_destroy(&files);
     while (started && waitpid(child, &code, 0) < 0)
         if (errno != EINTR)
             started = 0;
-    if (started && WIFEXITED(code) && !WEXITSTATUS(code))
-        return 1;
-    fprintf(stderr, "kh_eu: %s %s: %s %d\n", words[0], words[1], started ? "ended with" : "did not start", started ? code >> 8 : errno);
-    return 0;
+    int went = started && WIFEXITED(code) && !WEXITSTATUS(code), error = errno;
+    char text[500] = "";
+    if (said && !went) {
+        rewind(said);
+        text[fread(text, 1, sizeof text - 1, said)] = 0;
+        hide_files(text, sizeof text, words);
+    }
+    if (said)
+        fclose(said);
+    if (!went)
+        journal_note("%s %s: %s %d%s%s", words[0], *words[1] == '/' ? journal_path(words[1]) : words[1], started ? "ended with" : "did not start", started ? code >> 8 : error, *text ? ": " : "", text);
+    return went;
 }
 #define RUN(...) run((const char *const[]){__VA_ARGS__, 0})
 
@@ -106,7 +138,7 @@ int update_can_put(const char *place)
         rmdir(attempt);
         return 1;
     }
-    fprintf(stderr, "kh_eu: nothing can be written at %s: %s\n", place, strerror(errno));
+    journal_note("nothing can be written at %s: %s", journal_path(place), strerror(errno));
     return 0;
 }
 
@@ -136,10 +168,10 @@ int update_put(const char *package, const char *place)
     }
     rmdir(disk);
     if (done && rename(place, old)) {
-        fprintf(stderr, "kh_eu: %s cannot change its name: %s\n", place, strerror(errno));
+        journal_note("%s cannot change its name: %s", journal_path(place), strerror(errno));
         done = 0;
     } else if (done && rename(fresh, place)) {
-        fprintf(stderr, "kh_eu: the new version cannot take its place: %s\n", strerror(errno));
+        journal_note("the new version cannot take its place: %s", strerror(errno));
         rename(old, place);
         done = 0;
     }

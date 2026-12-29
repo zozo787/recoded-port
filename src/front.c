@@ -36,13 +36,11 @@ int front_open(void)
    display is nothing like it (75, 144 a second), each goes its own way. */
 #define DS_PICTURE 0.0167148 /* seconds: 263 lines of 2130 cycles, of 33513982 a second */
 #define MOST_OFF 0.012       /* between the two clocks */
-#define TURN 6.283185307179586
 
 static pthread_mutex_t beat_lock = PTHREAD_MUTEX_INITIALIZER;
 static double beat_at, beat_long; /* the last beat a picture is taken at, and from one to the next: 0 when they do not go together */
 static double beat_display;       /* the display's own beat, in seconds */
-static double phase_x, phase_y;   /* a mean of when pictures come in it, as a place on a circle */
-static double phase_late;         /* how far that is from the middle */
+static double mean_late;          /* how far from the middle pictures come, in beats: a mean */
 static _Atomic double clock_rate = 1;     /* of the game's clock */
 static _Atomic unsigned twice, lost; /* pictures kept for two beats, and never shown, since they go together */
 
@@ -67,6 +65,7 @@ int front_beat(double now, double period)
     } else if (beat_long != every || now - beat_at > 5 * every || now < beat_at) {
         beat_long = every;
         beat_at = now;
+        mean_late = 0;
         clock_rate = DS_PICTURE / every;
     } else if (now - beat_at < every - period / 2) {
         take = 0;
@@ -87,19 +86,16 @@ void front_no_beat(void)
     pthread_mutex_unlock(&beat_lock);
 }
 
-/* A picture is ready: the clock goes faster when they come late. */
-static void keep_pace(double now)
+/* A picture is ready, and so many wait to be shown before it: the clock goes
+   faster when they come late, and slower while they wait too long. */
+static void keep_pace(double now, int before)
 {
     pthread_mutex_lock(&beat_lock);
     if (beat_long > 0) {
-        double place = (now - beat_at) / beat_long * TURN;
-        phase_x += (cos(place) - phase_x) * 0.05;
-        phase_y += (sin(place) - phase_y) * 0.05;
-        double late = atan2(-phase_y, -phase_x) / TURN; /* from the middle: -0.5 to 0.5 */
-        if (fabs(late) > 0.35 && late * phase_late < 0) /* on the beat itself: not one way, then the other */
-            late = phase_late;
-        phase_late = late;
-        clock_rate = DS_PICTURE / beat_long * (1 + late * 0.016);
+        double place = (now - beat_at) / beat_long;
+        mean_late += (place - floor(place) - 0.5 - before - mean_late) * 0.05;
+        double most = mean_late < -0.5 ? -0.5 : mean_late > 0.5 ? 0.5 : mean_late;
+        clock_rate = DS_PICTURE / beat_long * (1 + most * 0.016);
     }
     pthread_mutex_unlock(&beat_lock);
 }
@@ -118,6 +114,12 @@ unsigned long long front_clock(unsigned long long now)
     return made;
 }
 
+void front_beat_counts(unsigned *kept, unsigned *missed)
+{
+    *kept = twice;
+    *missed = lost;
+}
+
 void front_beat_state(char *out, unsigned size)
 {
     pthread_mutex_lock(&beat_lock);
@@ -131,16 +133,18 @@ void front_beat_state(char *out, unsigned size)
 
 /* --- Pictures --------------------------------------------------------------- */
 
-/* Four of each, 0x00RRGGBB, that change hands and are not copied: the one the
-   game fills, the last one complete, the window's and the one it had before. */
+/* Five of each, 0x00RRGGBB, that change hands and are not copied: the one the
+   game fills, those complete that wait for the window, its own and the one it had
+   before. Where the game follows the display two may wait: after one that took
+   long the next comes soon, and each has its beat. Else only the last one does. */
 static struct {
     unsigned colors[2][FRONT_ROOM];
     int scales[2], widths[2];
     int still; /* its 3D is that of the picture before */
     double at; /* when it was made, in seconds */
-} store[4];
-static int filled = 0, complete = 1, taken_now = 2, taken_before = 3;
-static int fresh;
+} store[5];
+static int filled = 0, waiting[2] = {1, 4}, taken_now = 2, taken_before = 3;
+static int fresh; /* how many wait, the first one first */
 static _Atomic int picture_rate; /* pictures in the last whole second: 60 at the DS's speed */
 static _Atomic int load; /* of the processor in that second: 100 is one core all the time */
 static _Atomic int wanted_scale;
@@ -232,6 +236,42 @@ static void convert(const void *from, int scale, int which, int screen)
     store[which].widths[screen] = width;
 }
 
+/* The picture filled, ready at this time, waits for the window. */
+static void put_picture(double now)
+{
+    pthread_mutex_lock(&lock);
+    int together = beat_long > 0;
+    keep_pace(now, fresh < 2 ? fresh : 1);
+    while (fresh > together) { /* no room: the first one is never shown */
+        int was = waiting[0], next = fresh > 1 ? waiting[1] : filled;
+        store[next].still &= store[was].still; /* since the one the window has */
+        waiting[0] = waiting[1];
+        waiting[1] = was;
+        fresh--;
+        lost += together;
+    }
+    int free = waiting[fresh];
+    waiting[fresh++] = filled;
+    filled = free;
+    pthread_mutex_unlock(&lock);
+}
+
+/* The window takes the next one: 0 when there is none, and it keeps its own. */
+static int take_picture(void)
+{
+    int is = fresh > 0;
+    if (is) {
+        int was = taken_before;
+        taken_before = taken_now;
+        taken_now = waiting[0];
+        waiting[0] = waiting[1];
+        waiting[1] = was;
+        fresh--;
+    }
+    twice += !is && beat_long > 0;
+    return is;
+}
+
 void front_picture(const void *top, int top_scale, const void *bottom, int bottom_scale)
 {
     count_picture();
@@ -242,29 +282,14 @@ void front_picture(const void *top, int top_scale, const void *bottom, int botto
     store[filled].at = seconds_now();
     journal_spent(SPENT_COPYING, store[filled].at - from);
     journal_picture(store[filled].at);
-    keep_pace(store[filled].at);
-    pthread_mutex_lock(&lock);
-    lost += fresh && beat_long > 0;
-    store[filled].still = still && (!fresh || store[complete].still); /* the window may not have had the one before */
-    int was = complete;
-    complete = filled;
-    filled = was;
-    fresh = 1;
-    pthread_mutex_unlock(&lock);
+    store[filled].still = still;
+    put_picture(store[filled].at);
 }
 
 int front_take(unsigned *now[2], unsigned *before[2], int scales[2], int widths[2])
 {
     pthread_mutex_lock(&lock);
-    int is = fresh;
-    if (is) {
-        int was = taken_before;
-        taken_before = taken_now;
-        taken_now = complete;
-        complete = was;
-    }
-    twice += !is && beat_long > 0;
-    fresh = 0;
+    int is = take_picture();
     pthread_mutex_unlock(&lock);
     if (is)
         journal_shown(seconds_now()), count_shown(store[taken_now].still, store[taken_now].at);

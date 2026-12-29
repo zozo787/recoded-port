@@ -4,7 +4,9 @@
  * the same one (tools/shader_spirv.py).
  */
     "cbuffer Set : register(b0) { uint4 in_set[12]; };\n"
-    "StructuredBuffer<uint> in_heads : register(t0), in_points : register(t1), in_tiles : register(t2), in_texels : register(t3),\n"
+    "StructuredBuffer<uint4> in_heads : register(t0);\n"
+    "StructuredBuffer<float4> in_points : register(t1);\n"
+    "StructuredBuffer<uint> in_tiles : register(t2), in_texels : register(t3),\n"
     "    in_cuts : register(t4), in_memory : register(t5);\n"
     "RWStructuredBuffer<uint> out_made : register(u0);\n"
     "#define PARAM(i) in_set[(uint)(i) >> 2][(uint)(i) & 3u]\n"

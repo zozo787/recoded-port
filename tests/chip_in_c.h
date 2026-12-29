@@ -2,6 +2,8 @@
 #include <stdbool.h>
 
 typedef unsigned uint;
+typedef struct { unsigned x, y, z, w; } uint4;
+typedef struct { float x, y, z, w; } float4;
 typedef struct Layered Layered;
 typedef struct Pair Pair;
 typedef struct Shade Shade;
@@ -29,9 +31,22 @@ static float as_float(uint u)
     return f;
 }
 
+static uint4 four_of(const unsigned *list, uint i, uint count)
+{
+    within_list(list, i * 4 + 3, count);
+    return ((const uint4 *)list)[i];
+}
+
+static float4 float_of(uint4 u)
+{
+    float4 f;
+    memcpy(&f, &u, sizeof f);
+    return f;
+}
+
 #define PARAM(i) within_list(chip_params, i, GPU_PARAMS)
-#define HEAD(i) within_list(given->heads, i, given->head_count)
-#define POINT(i) within_list(given->points, i, given->point_count)
+#define HEAD(i) four_of(given->heads, i, given->head_count)
+#define POINT(i) float_of(four_of(given->points, i, given->point_count))
 #define TILE(i) within_list(given->tiles, i, given->tile_count)
 #define TEXEL(i) within_list(chip_texels, i, GPU_TEXELS)
 #define CUT(i) within_list(chip_cuts, i, GPU_TEXELS)

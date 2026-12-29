@@ -145,7 +145,7 @@ static const char *const words[][LANGUAGES] = {
     {"3D engine", "Moteur 3D", "3D-Engine", "Motore 3D", "Motor 3D"},
     {"3D Engine: %s", "Moteur 3D : %s", "3D-Engine: %s", "Motore 3D: %s", "Motor 3D: %s"},
     {"Automatic", "Automatique", "Automatisch", "Automatico", "Automático"},
-    {"Processor", "Processeur", "Prozessor", "Processore", "Procesador"},
+    {"Software Rendering", "Rendu Logiciel", "Software-Rendering", "Rendering software", "Render por software"},
     {"Show the FPS", "Afficher les FPS", "FPS anzeigen", "Mostra gli FPS", "Mostrar los FPS"},
     {"Full Screen", "Plein écran", "Vollbild", "Schermo intero", "Pantalla completa"},
     {"Sound On", "Son activé", "Ton an", "Suono attivo", "Sonido activado"},

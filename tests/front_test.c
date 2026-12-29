@@ -15,21 +15,23 @@ static struct {
     double now;
     int pictures;
     double ready;                /* when the picture being drawn will be */
+    int to_draw;                 /* those after it */
     double next_beat, refreshes; /* the display */
-    int fresh;
 } game;
 static int doubled, missed;
+static double longest_wait; /* of a picture, before it is shown */
 static double pace; /* the mean one of the game's clock */
 
 /* So many seconds with a display of this many refreshes a second. Every other
-   picture takes `more` to draw; `heard`: the window knows of the refreshes. */
+   picture takes `more` to draw, which begins once the one before is drawn;
+   `heard`: the window knows of the refreshes. */
 static void play(double seconds, double refreshes, double work, double more, int heard)
 {
     double step = 0.0001, end = game.now + seconds, at = 0, begun = game.now;
     unsigned long long clock_begun = front_clock((unsigned long long)(game.now * 1e9)), before = clock_begun;
     if (refreshes != game.refreshes)
         game.refreshes = refreshes, game.next_beat = game.now;
-    doubled = missed = 0;
+    doubled = missed = 0, longest_wait = 0;
     while (game.now < end) {
         game.now += step;
         unsigned long long clock = front_clock((unsigned long long)(game.now * 1e9));
@@ -37,20 +39,24 @@ static void play(double seconds, double refreshes, double work, double more, int
         before = clock;
         if ((double)clock / 1e9 - game.last_picture >= DS_PICTURE) {
             game.last_picture += DS_PICTURE;
-            game.ready = game.now + work + (++game.pictures & 1 ? more : 0) + a_little();
+            game.to_draw++;
         }
+        if (!game.ready && game.to_draw)
+            game.ready = game.now + work + (++game.pictures & 1 ? more : 0) + a_little(), game.to_draw--;
         if (game.ready && game.now >= game.ready) {
             game.ready = 0;
-            keep_pace(game.now);
-            missed += game.fresh;
-            game.fresh = 1;
+            store[filled].at = game.now;
+            missed += fresh > (beat_long > 0);
+            put_picture(game.now);
         }
         if (game.now >= game.next_beat + at) { /* the message comes a little late */
             game.next_beat += 1 / refreshes;
             at = a_little();
             if (!heard || front_beat(game.now, 1 / refreshes)) {
-                doubled += !game.fresh;
-                game.fresh = 0;
+                int is = take_picture();
+                doubled += !is;
+                double waited = game.now - store[taken_now].at;
+                longest_wait = is && waited > longest_wait ? waited : longest_wait;
             }
         }
     }
@@ -76,6 +82,33 @@ int main(void)
         play(20, refreshes, 0.011, 0, 1);
         T(doubled + missed == 0);
     }
+    /* Some take long for a while, on a chip that wakes up or in a fight: the first
+       one late is waited for once, then each has its beat; and soon after, none
+       waits more than it did. */
+    static const double lasts[] = {0.05, 0.3, 0.6, 1.5}, works[][2] = {{0.012, 0.006}, {0.004, 0.018}, {0.014, 0.003}, {0.016, 0}};
+    play(20, 60, 0.008, 0.003, 1);
+    T(doubled + missed == 0);
+    double calm = longest_wait;
+    for (unsigned i = 0; i < 16; i++) {
+        int all = 0;
+        for (int k = 0; k < 5; k++) {
+            play(lasts[i % 4], 60, works[i / 4][0], works[i / 4][1], 1);
+            all += doubled + missed;
+            play(6 + any(100) / 100.0, 60, 0.008, 0.003, 1);
+            all += doubled + missed;
+            play(1, 60, 0.008, 0.003, 1);
+            T(doubled + missed == 0);
+            T(longest_wait < calm + 0.004);
+        }
+        printf("%.0f and %.0f ms for %.2f s: %.1f twice or missed\n", works[i / 4][0] * 1000, (works[i / 4][0] + works[i / 4][1]) * 1000, lasts[i % 4], all / 5.0);
+        T(all <= 10);
+    }
+    /* The game stops for a moment: what it makes up for at once is not all shown. */
+    play(0.03, 60, 0.080, 0, 1);
+    play(8, 60, 0.008, 0.003, 1);
+    T(doubled <= 6 && missed <= 6);
+    play(1, 60, 0.008, 0.003, 1);
+    T(doubled + missed == 0 && longest_wait < calm + 0.004);
     /* No common beat: the DS's own pace. So too when the display is not heard. */
     play(5, 75, 0.002, 0, 1);
     play(20, 75, 0.002, 0, 1);
@@ -85,6 +118,9 @@ int main(void)
     play(20, 60, 0.002, 0, 0);
     T(fabs(pace - 1) < 1e-6);
     char text[120];
+    unsigned kept = 0, missed = 0;
+    front_beat_counts(&kept, &missed);
+    T(kept == twice && missed == lost);
     front_beat_state(text, sizeof text);
     T(strstr(text, "not heard"));
     front_beat(game.now, 1 / 60.0);

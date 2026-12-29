@@ -134,6 +134,13 @@ static void start_helpers(void)
     }
 }
 
+static double seconds(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
+}
+
 /* Who draws what is larger than the DS's: a way to the graphics chip, or this
    processor. The two ways and what is known of each. */
 enum { SYSTEM, VULKAN, ENGINES, HERE = ENGINES };
@@ -226,6 +233,8 @@ static void has_failed(int engine)
     fprintf(stderr, "kh_eu: %s has failed\n", engines[engine].is->name);
 }
 
+static Drawn chip_work; /* for the journal: the picture being made */
+
 /* Gives the frame begun to the chip; 0 when it does not take it. */
 static int begin_on_chip(int engine)
 {
@@ -239,6 +248,11 @@ static int begin_on_chip(int engine)
             fprintf(stderr, "kh_eu: a frame is too much for the graphics chip\n");
         return 0;
     }
+    chip_work.begun++;
+    chip_work.tiles = g.tile_count;
+    chip_work.textures += (unsigned)g.texture_count;
+    for (int i = 0; i < g.texture_count; i++)
+        chip_work.texels += g.textures[i].width * g.textures[i].height;
     if (!engines[engine].is->begin(&g)) {
         has_failed(engine);
         return 0;
@@ -249,7 +263,10 @@ static int begin_on_chip(int engine)
 /* Waits for it; 0 when the chip has failed. */
 static int end_on_chip(int engine, int kept)
 {
+    double from = seconds();
     const unsigned *picture = engines[engine].is->end();
+    chip_work.waited += seconds() - from;
+    chip_work.chip += engines[engine].is->took ? engines[engine].is->took() : 0;
     if (!picture)
         has_failed(engine);
     else if (kept)
@@ -265,13 +282,6 @@ static int ahead_engine;
 static double ahead_took;      /* to begin it */
 static int luck = 8;           /* 0-8 */
 static unsigned aheads, by_chip_all; /* used, and all the chip's: raster_say */
-
-static double seconds(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
-}
 
 int raster_ahead(unsigned char *ram, unsigned at)
 {
@@ -329,18 +339,31 @@ static void note_time(int engine, double took)
     times[engine] += (took - times[engine]) / counts[engine];
 }
 
+static _Atomic int drawn_by = -1; /* the last frame; SYSTEM... or HERE */
+
+/* This processor draws ("software rendering", for the player): why. */
+static const char *why_here(void)
+{
+    int asked = wanted, engine = asked == DRAW_VULKAN && engines[VULKAN].state != CHIP_NONE ? VULKAN : SYSTEM, state = engines[engine].state;
+    return frame.scale < 2 ? "at the DS's own resolution" : asked == DRAW_PROCESSOR ? "as chosen" : state == CHIP_NONE ? "no graphics chip that can"
+           : state != CHIP_READY ? "the graphics chip gets ready" : asked != engine + DRAW_SYSTEM && !chip_better ? "quicker here than the graphics chip"
+           : "a frame too much for the graphics chip";
+}
+
 int raster_say(char *text, int size)
 {
-    static const char *const asked[] = {"the processor", "automatic", "", "Vulkan"};
+    static const char *const asked[] = {"software rendering", "automatic", "", "Vulkan"};
     int engine = wanted, n = snprintf(text, size, "3D engine: %s\n", engine == DRAW_SYSTEM ? gpu_system.name : asked[engine & 3]);
     for (int i = 0; i <= ENGINES && n < size; i++) {
         int state = i < ENGINES ? engines[i].state : CHIP_READY;
-        const char *name = i < ENGINES ? engines[i].is->name : "processor", *what = i < ENGINES ? engines[i].what : "";
+        const char *name = i < ENGINES ? engines[i].is->name : "software rendering", *what = i < ENGINES ? engines[i].what : "";
         if (state == CHIP_READY && times[i] > 0)
             n += snprintf(text + n, size - n, "- %s: %.1f ms a picture%s%s\n", name, times[i] * 1000, *what ? ", " : "", what);
         else if (state == CHIP_READY || state == CHIP_NONE)
             n += i < ENGINES ? snprintf(text + n, size - n, "- %s: %s\n", name, what) : 0;
     }
+    if (drawn_by == HERE && n < size)
+        n += snprintf(text + n, size - n, "- now: software rendering, %s\n", why_here());
     if (aheads && n < size)
         n += snprintf(text + n, size - n, "- begun ahead: %u%%\n", (unsigned)(aheads * 100ull / by_chip_all));
     return n < size ? n : size - 1;
@@ -387,8 +410,11 @@ void raster_draw(unsigned char *ram, unsigned at)
         }
     }
     by_chip_all += engine != HERE;
+    drawn_by = engine;
     double took = seconds() - from;
     journal_spent(SPENT_DRAWING, took);
+    journal_drawn(&chip_work);
+    chip_work = (Drawn){0};
     if (frame.scale > 1)
         note_time(engine, took);
     if (engine == HERE && helpers)

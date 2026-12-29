@@ -8,8 +8,9 @@
  * What each calls differently is defined ahead of it, in raster_gpu.h.
  * Whoever includes this defines KH_SHADER(...): the text, or a string of it.
  *
- * What it reads: PARAM(i), HEAD(i), POINT(i), TILE(i), TEXEL(i), CUT(i),
- * VRAM(i), all of 32 bits. raster_gpu.h says what is where.
+ * What it reads: PARAM(i), TILE(i), TEXEL(i), CUT(i), VRAM(i), all of 32 bits,
+ * and, four at a time, HEAD(i), a uint4, and POINT(i), a float4: to read is what
+ * takes a chip the longest here. raster_gpu.h says what is where.
  */
 KH_SHADER(
 
@@ -238,16 +239,25 @@ int channel(uint of, int i, bool fine)
     return five * 2 + (five > 0 ? 1 : 0);
 }
 
-Shade shaded(uint attr, uint param, int first, float r, float g, float b, float s, float t, bool close)
+/* A light's colour, 8 bits a channel: 0-255, or 0-63 as the DS has it. */
+uint light_of(float r, float g, float b)
+{
+    bool fine = PARAM(2) != 0u;
+    int most = fine ? 255 : 63;
+    float more = fine ? 255.0f / 63.0f : 1.0f;
+    float to_near = fine ? 0.5f : 0.0f;
+    return (uint)(clamp((int)(r * more + to_near), 0, most)) | (uint)(clamp((int)(g * more + to_near), 0, most)) << 8
+           | (uint)(clamp((int)(b * more + to_near), 0, most)) << 16;
+}
+
+Shade shaded(uint attr, uint param, int first, uint light, float s, float t, bool close)
 {
     bool fine = PARAM(2) != 0u;
     uint control = PARAM(4);
     int most = fine ? 255 : 63;
-    float more = fine ? 255.0f / 63.0f : 1.0f;
-    float to_near = fine ? 0.5f : 0.0f;
-    int c0 = clamp((int)(r * more + to_near), 0, most);
-    int c1 = clamp((int)(g * more + to_near), 0, most);
-    int c2 = clamp((int)(b * more + to_near), 0, most);
+    int c0 = (int)(light & 255u);
+    int c1 = (int)(light >> 8 & 255u);
+    int c2 = (int)(light >> 16);
     int alpha = (int)(attr >> 16 & 31u);
     if (alpha == 0)
         alpha = 31;
@@ -349,19 +359,20 @@ Pair laid(Pair on, Rule u, uint color, int alpha, float deep, int covered)
     return on;
 }
 
-float number(int i) { return AS_FLOAT(POINT(i)); }
-
-/* How much of a pixel lies inside all the sides, from 16 points of it. */
-float part_inside(int points, int sides, int x, int y)
+/* How much of a pixel lies inside all the sides near it, from 16 points of it. */
+float part_inside(int points, uint near, int x, int y)
 {
     int inside = 0;
     for (int k = 0; k < 16; k++) {
         float px = (float)(x) + ((float)(k & 3) + 0.5f) / 4.0f;
         float py = (float)(y) + ((float)(k >> 2) + 0.5f) / 4.0f;
         int in_all = 1;
-        for (int i = 0; i < sides; i++)
-            if (!(number(points + i * 12 + 9) * px + number(points + i * 12 + 10) * py + number(points + i * 12 + 11) >= 0.5f))
-                in_all = 0;
+        for (int i = 0; near >> (uint)(i) != 0u; i++)
+            if ((near >> (uint)(i) & 1u) != 0u) {
+                float4 side = POINT(points + i * 3 + 2);
+                if (!(side.y * px + side.z * py + side.w >= 0.5f))
+                    in_all = 0;
+            }
         inside += in_all;
     }
     return (float)(inside) / 16.0f;
@@ -369,21 +380,20 @@ float part_inside(int points, int sides, int x, int y)
 
 float between(float a, float b, float f) { return a + (b - a) * f; }
 
-/* The pixel after one more polygon. */
-Pair drawn(Pair on, int head, int x, int y)
+/* The pixel after one more polygon, as the tile's list has it (raster_gpu.h). */
+Pair drawn(Pair on, uint of, int x, int y)
 {
-    uint flags = HEAD(head + 2);
-    int first_line = (int)(HEAD(head + 4));
-    int last_line = (int)(HEAD(head + 5));
-    if (y < first_line || y >= last_line)
+    int head = (int)(of & 2047u) * 3;
+    uint4 is = HEAD(head);
+    uint4 lines = HEAD(head + 1);
+    if (y < (int)(lines.x) || y >= (int)(lines.y))
         return on;
-    uint attr = HEAD(head);
-    uint param = HEAD(head + 1);
-    int points = (int)(HEAD(head + 3));
+    uint attr = is.x;
+    uint flags = is.z;
+    int points = (int)(is.w);
     int count = (int)(flags & 15u);
-    int sides = (int)(flags >> 4 & 15u);
+    uint near = of >> 11 & 1023u;
     bool smooth = (flags & 256u) != 0u;
-    bool mask = (flags & 512u) != 0u;
     float cx = (float)(x) + 0.5f;
     float cy = (float)(y) + 0.5f;
     float at = cy;
@@ -391,73 +401,76 @@ Pair drawn(Pair on, int head, int x, int y)
     bool corner = false;
     if (smooth) {
         float part = 1.0f;
-        for (int i = 0; i < sides; i++) {
-            float nx = number(points + i * 12 + 9);
-            float e = nx * cx + (number(points + i * 12 + 10) * cy + number(points + i * 12 + 11));
-            if (e < 0.0f || (e <= 0.0f && abs(nx) <= 1e-6f))
+        for (int i = 0; near >> (uint)(i) != 0u; i++) {
+            if ((near >> (uint)(i) & 1u) == 0u)
+                continue;
+            float4 side = POINT(points + i * 3 + 2);
+            float e = side.y * cx + (side.z * cy + side.w);
+            if (e < 0.0f || (e <= 0.0f && abs(side.y) <= 1e-6f))
                 return on;
             if (e < 1.0f)
                 part -= 1.0f - e;
         }
         corner = part <= 0.0f;
-        if (corner)
-            part = part_inside(points, sides, x, y);
-        if (part <= 0.0f)
-            return on;
         covered = (int)(part * 32.0f) - (part >= 1.0f ? 1 : 0);
-        at = clamp(at, AS_FLOAT(HEAD(head + 6)), AS_FLOAT(HEAD(head + 7)));
+        at = clamp(at, AS_FLOAT(lines.z), AS_FLOAT(lines.w));
     }
-    /* Where the line enters the polygon and leaves it. */
-    float xl = 1e9f;
-    float xr = -1e9f;
-    float fl = 0.0f;
-    float fr = 0.0f;
-    int el = -1;
-    int er = -1;
-    for (int k = 0; k < count; k++) {
-        int a = points + k * 12;
-        int b = points + (k + 1 == count ? 0 : k + 1) * 12;
-        float ay = number(a + 1);
-        float by = number(b + 1);
-        if ((ay <= at) != (by <= at)) {
-            float f = (at - ay) / (by - ay);
-            float ax = number(a);
-            float to = ax + (number(b) - ax) * f;
-            if (to < xl) {
-                xl = to;
-                el = k;
-                fl = f;
-            }
-            if (to > xr) {
-                xr = to;
-                er = k;
-                fr = f;
+    /* Where the line enters the polygon and leaves it: by the sides that are
+       said, or else looked for among all. */
+    int el = (int)(of >> 21 & 15u);
+    int er = (int)(of >> 25 & 15u);
+    if (el == 15) {
+        float xl = 1e9f;
+        float xr = -1e9f;
+        float4 origin = POINT(points);
+        float4 b = origin;
+        for (int k = 0; k < count; k++) {
+            float4 a = b;
+            b = origin;
+            if (k + 1 < count)
+                b = POINT(points + (k + 1) * 3);
+            if ((a.y <= at) != (b.y <= at)) {
+                float to = a.x + (b.x - a.x) * ((at - a.y) / (b.y - a.y));
+                if (to < xl) {
+                    xl = to;
+                    el = k;
+                }
+                if (to > xr) {
+                    xr = to;
+                    er = k;
+                }
             }
         }
+        if (el == 15 || er == 15)
+            return on;
     }
-    if (el < 0 || er < 0)
-        return on;
+    int la = points + el * 3;
+    int lb = points + (el + 1 == count ? 0 : el + 1) * 3;
+    int ra = points + er * 3;
+    int rb = points + (er + 1 == count ? 0 : er + 1) * 3;
+    float4 pla = POINT(la);
+    float4 plb = POINT(lb);
+    float4 pra = POINT(ra);
+    float4 prb = POINT(rb);
+    float fl = (at - pla.y) / (plb.y - pla.y);
+    float fr = (at - pra.y) / (prb.y - pra.y);
+    float xl = pla.x + (plb.x - pla.x) * fl;
+    float xr = pra.x + (prb.x - pra.x) * fr;
     if (!smooth) {
         int x0 = max((int)(xl + 0.5f), 0);
         int x1 = min((int)(xr + 0.5f), (int)(PARAM(0)));
         if (x < x0 || x >= x1)
             return on;
-        if ((flags & 1024u) != 0u && x != x0 && x != x1 - 1 && y != first_line && y != last_line - 1)
+        if ((flags & 1024u) != 0u && x != x0 && x != x1 - 1 && y != (int)(lines.x) && y != (int)(lines.y) - 1)
             return on;
     }
-    int la = points + el * 12;
-    int lb = points + (el + 1 == count ? 0 : el + 1) * 12;
-    int ra = points + er * 12;
-    int rb = points + (er + 1 == count ? 0 : er + 1) * 12;
     float span = xr - xl;
     float inside = smooth ? 0.01f : 0.0f;
     float f = clamp(span > 0.0f ? (cx - xl) / span : 0.0f, inside, 1.0f - inside);
-    float l1 = between(number(la + 3), number(lb + 3), fl);
-    float r1 = between(number(ra + 3), number(rb + 3), fr);
+    float l1 = between(pla.w, plb.w, fl);
+    float r1 = between(pra.w, prb.w, fr);
     float iw = between(l1, r1, f);
-    float deep = (flags & 2048u) != 0u
-                     ? 4096.0f / iw
-                     : between(between(number(la + 2), number(lb + 2), fl), between(number(ra + 2), number(rb + 2), fr), f);
+    float deep = (flags & 2048u) != 0u ? 4096.0f / iw : between(between(pla.z, plb.z, fl), between(pra.z, prb.z, fr), f);
     Rule u;
     u.id = (int)(attr >> 24 & 63u);
     u.mode = (int)(attr >> 4 & 3u);
@@ -467,7 +480,7 @@ Pair drawn(Pair on, int head, int x, int y)
     u.limit = (PARAM(4) >> 2 & 1u) != 0u ? (int)(PARAM(5)) : 0;
     bool first = passes(u, deep, on.top.deep);
     bool second = on.cover < 31 && passes(u, deep, on.under.deep);
-    if (mask) {
+    if ((flags & 512u) != 0u) { /* a shadow's mask */
         if (!first)
             on.stencil |= 1;
         if (on.cover < 31 && !second)
@@ -476,14 +489,22 @@ Pair drawn(Pair on, int head, int x, int y)
     }
     if ((!first && !second) || (u.mode == 3 && on.stencil == 0))
         return on;
+    if (corner) {
+        float part = part_inside(points, near, x, y);
+        if (part <= 0.0f)
+            return on;
+        covered = (int)(part * 32.0f) - (part >= 1.0f ? 1 : 0);
+    }
+    uint4 more = HEAD(head + 2);
     float wv = 1.0f / iw;
-    float r = between(between(number(la + 4), number(lb + 4), fl), between(number(ra + 4), number(rb + 4), fr), f) * wv;
-    float g = between(between(number(la + 5), number(lb + 5), fl), between(number(ra + 5), number(rb + 5), fr), f) * wv;
-    float b = between(between(number(la + 6), number(lb + 6), fl), between(number(ra + 6), number(rb + 6), fr), f) * wv;
-    float ls = between(number(la + 7), number(lb + 7), fl);
-    float rs = between(number(ra + 7), number(rb + 7), fr);
-    float lt = between(number(la + 8), number(lb + 8), fl);
-    float rt = between(number(ra + 8), number(rb + 8), fr);
+    pla = POINT(la + 1);
+    plb = POINT(lb + 1);
+    pra = POINT(ra + 1);
+    prb = POINT(rb + 1);
+    float ls = between(pla.x, plb.x, fl);
+    float rs = between(pra.x, prb.x, fr);
+    float lt = between(pla.y, plb.y, fl);
+    float rt = between(pra.y, prb.y, fr);
     float s = between(ls, rs, f) * wv;
     float t = between(lt, rt, f) * wv;
     bool close = false;
@@ -491,7 +512,12 @@ Pair drawn(Pair on, int head, int x, int y)
         float stride = wv / span;
         close = abs(((rs - ls) - s * (r1 - l1)) * stride) < 1.0f && abs(((rt - lt) - t * (r1 - l1)) * stride) < 1.0f;
     }
-    Shade made = shaded(attr, param, (int)(HEAD(head + 8)), r, g, b, s, t, close);
+    uint light = more.z;
+    if ((flags & 8192u) == 0u)
+        light = light_of(between(between(pla.z, plb.z, fl), between(pra.z, prb.z, fr), f) * wv,
+                         between(between(pla.w, plb.w, fl), between(pra.w, prb.w, fr), f) * wv,
+                         between(between(POINT(la + 2).x, POINT(lb + 2).x, fl), between(POINT(ra + 2).x, POINT(rb + 2).x, fr), f) * wv);
+    Shade made = shaded(attr, is.y, (int)(more.x), light, s, t, close);
     if (made.alpha <= u.limit || (made.alpha < 31 && covered < 16))
         return on;
     if (corner && on.cover < 31) {
@@ -517,16 +543,12 @@ uint draw_at(int x, int y)
     on.under = on.top;
     on.cover = 31;
     on.stencil = 0;
-    int volume = 0;
     LOOP for (int i = from; i < to; i++) {
-        int head = (int)(TILE(i)) * 12;
+        uint of = TILE(i);
         /* A shadow volume's mask begins with a clean stencil. */
-        int its = (int)(HEAD(head + 9));
-        if (its != volume) {
-            volume = its;
+        if ((of >> 29 & 1u) != 0u)
             on.stencil = 0;
-        }
-        on = drawn(on, head, x, y);
+        on = drawn(on, of, x, y);
     }
     if (on.cover == 31)
         return on.top.color | (uint)(on.top.alpha) << 24;

@@ -16,8 +16,9 @@ void khn_finish(int code);          /* the front end's last word before the prog
 /* raster_native.c */
 void raster_draw(unsigned char *ram, unsigned frame); /* a 3D frame (raster.h) */
 int raster_ahead(unsigned char *ram, unsigned frame); /* kh_raster_ahead */
-/* What draws the frames larger than the DS's: this processor, as at first, or
-   the graphics chip, by Metal or Direct3D 11 (the system's own way) or by Vulkan. */
+/* What draws the frames larger than the DS's: this processor (Software
+   Rendering), as at first, or the graphics chip, by Metal or Direct3D 11 (the
+   system's own way) or by Vulkan. */
 enum { DRAW_PROCESSOR, DRAW_AUTOMATIC, DRAW_SYSTEM, DRAW_VULKAN };
 void raster_use(int engine);
 int raster_say(char *text, int size); /* for Diagnosis: each one that was used, and what it takes; gives the length */
@@ -55,6 +56,7 @@ void front_sound_state(char *out, unsigned size); /* a line for reports */
 int front_beat(double now, double period); /* the display begins a refresh: 1 when it is one to take a picture for */
 void front_no_beat(void);
 void front_beat_state(char *out, unsigned size); /* a line for reports */
+void front_beat_counts(unsigned *kept, unsigned *missed); /* pictures shown twice, and not shown, since the start */
 unsigned long long front_clock(unsigned long long now); /* nanoseconds: the game's, which follows the display */
 
 #endif

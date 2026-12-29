@@ -68,7 +68,8 @@ the rest.
 For those who can write to the repository:
 
 1. Change `KH_VERSION` in `src/app.h`, and say what is new in [CHANGELOG.md](CHANGELOG.md)
-   under the same number.
-2. On GitHub, Actions > Release > Run workflow. It builds and tests both applications
+   under the same number: everything since the last published release, for it is the release's text.
+2. Push, and wait until the Build workflow has passed on both systems.
+3. On GitHub, Actions > Release > Run workflow. It builds and tests both applications
    and puts them in a draft, which only you see.
-3. Try both, then publish the draft.
+4. Try both, then publish the draft: from then on, the launcher of the earlier versions installs it.

@@ -17,6 +17,7 @@
  * (../journal.h).
  */
 #include "app.h"
+#include "journal.h"
 #include "runtime_native.h"
 #include "update.h"
 
@@ -118,7 +119,7 @@ static void *framework(const char *path)
 {
     void *library = dlopen(path, RTLD_NOW | RTLD_GLOBAL);
     if (!library)
-        fprintf(stderr, "kh_eu: %s\n", dlerror());
+        journal_note("%s", dlerror());
     return library;
 }
 
@@ -197,6 +198,7 @@ static void find_places(void)
     char support[700], logs[700], log[800];
     if (!home)
         home = "/tmp";
+    journal_home(home);
     snprintf(support, sizeof support, "%s/Library/Application Support/Recoded", home);
     snprintf(logs, sizeof logs, "%s/Library/Logs", home);
     for (char *folder = support;; folder = logs) { /* make them and what they are in */
@@ -794,7 +796,7 @@ void sys_place(char *path, size_t size)
         if (!*own) {
             snprintf(own, sizeof own, "%s", path);
             int found = update_own_place(own, sizeof own);
-            fprintf(stderr, "kh_eu: macOS runs a copy; the player's own: %s\n", found ? own : "unknown");
+            journal_note("macOS runs a copy; the player's own: %s", found ? journal_path(own) : "unknown");
             if (!found)
                 *own = 0;
         }

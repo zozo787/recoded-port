@@ -54,11 +54,11 @@ opens the system's frameworks when it starts.
 | `platform_wasm.c` | The platform layer, inside the module. |
 | `runtime_native.c`, `runtime_native.h`, `hooks.h` | Memory, files, clocks, thread stacks (fibers on Windows), the I/O page. |
 | `raster_native.c` | The renderer of the shell (`src/raster.c`), compiled for the machine and shared between several threads (`KH_3D_THREADS` sets how many). On a Mac they ask for its frugal cores; as soon as two pictures running take long, for the quick ones, until it is calm again. `KH_3D_SLOW=1` draws each pixel by itself, to compare. |
-| `raster_shader.h`, `raster_gpu.h`, `gpu.h` | The same renderer for the graphics chip, at × 2 and × 4: one text that Metal, Direct3D 11, Vulkan and C read, run for each pixel over the polygons that touch its tile, in their order; and what the processor prepares for it. Same rules, same picture, but for a pixel here and there where a division is rounded otherwise. The chip begins a picture as soon as it is known, while the game goes on: the one halfway at the VBlank, then the game's own; if a texture changes meanwhile, it is drawn anew. The processor draws at the DS's size, while the chip gets ready, without a chip that can, when it is chosen, and, with "Automatic", when it is the quicker of the two. |
+| `raster_shader.h`, `raster_gpu.h`, `gpu.h` | The same renderer for the graphics chip, at × 2 and × 4: one text that Metal, Direct3D 11, Vulkan and C read, run for each pixel over the polygons that touch its tile, in their order; and what the processor prepares for it. Same rules, same picture, but for a pixel here and there where a division is rounded otherwise. The chip begins a picture as soon as it is known, while the game goes on: the one halfway at the VBlank, then the game's own; if a texture changes meanwhile, it is drawn anew. The processor draws ("Software Rendering") at the DS's size, while the chip gets ready, without a chip that can or when it fails, when it is chosen, and, with "Automatic", when it is the quicker of the two: the log and Help > Diagnosis say why. |
 | `mac/gpu_metal.c`, `windows/gpu_direct3d.c` | That chip, by the system's own way: Metal or Direct3D 11. |
 | `gpu_vulkan.c`, `vulkan_part.h` | That chip, by Vulkan, on both. On a Mac this is [MoltenVK](https://github.com/KhronosGroup/MoltenVK), which the build downloads and puts in the application. |
 | `raster_hlsl.h`, `vulkan_program.h` | What goes round `raster_shader.h` for Direct3D and Vulkan, and the program compiled for Vulkan. After a change in the first or in `raster_shader.h`: `python3 tools/shader_spirv.py`, or a test says that it is missing. |
-| `front.c` | Pictures, keys and sound between the game's thread and the window's; how many pictures a second were really shown, for "Show the FPS". The window tells it when the display begins a refresh: where that is 60 a second or a multiple, the game's clock follows the display's (0.3 % faster than the DS's 59.83), so that each refresh has its new picture; elsewhere each goes its own way. |
+| `front.c` | Pictures, keys and sound between the game's thread and the window's; how many pictures a second were really shown, for "Show the FPS". The window tells it when the display begins a refresh: where that is 60 a second or a multiple, the game's clock follows the display's (0.3 % faster than the DS's 59.83), so that each refresh has its new picture, and two may wait their turn when one took long; elsewhere each goes its own way. |
 | `main_headless.c` | No window: scripts and screenshots, as the 32-bit build. `KH_WINDOW=1` adds the work a window asks for, to time it. |
 | `controls.c` | Which key of the keyboard, of the mouse and of a controller is which of the console's, and the lines of the settings that keep the choice. |
 | `words.c` | What the application says, in the cartridge's five languages. A text is `say("…")` in English everywhere else; a new one needs its line here. |
@@ -82,6 +82,16 @@ when the game halts, looks at a hardware register or talks to the ARM7; so that
 no loop waits for ever, `wasm_build.py` also puts a check (`kh_loop`,
 `src/time.c`) in every loop of the game that calls something or reads volatile
 memory (`KH_TRACE=loop` tells when it was needed).
+
+### When adding to it
+
+- A call from the game's side to the system (`kh_...`) goes in `platform_wasm.c` and in `platform_linux.c`, or
+  the 32-bit program stops there. No build tries that program by itself: start it once.
+- A file for the native program alone goes in `NATIVE_FILES` (`tools/eu_units.py`) and in the list that
+  `CMakeLists.txt` leaves out, or it is converted with the game.
+- A change to a file of the game's side converts the whole game again: several minutes.
+- `long` has 32 bits on Windows: an address is a `kh_address` (`host.h`).
+- The Python tools keep to what Python 3.9 has, macOS's own.
 
 ## The application
 
@@ -121,15 +131,27 @@ The journal, `Recoded.log`, is what to join to a report. Each start begins with
 the date, the version, the computer and its system, and the settings (not where
 the ROM is). While the game runs, every ten seconds say: pictures made and shown
 a second, the longest time between two and how many came late; what each took (the
-3D, copying, reading the ROM); the polygons of the scene and those without room;
-the moments made between two frames; the display, the sound, the window, the heat
-or the power, the memory; the mission, the room and the player's place. At once,
-with the time: a picture more than 25 ms after the one before, with what took
-long; pieces of the scene that go and come back within twenty frames; no picture
-for two seconds; a new place, setting, controller, version; the save written; and
-where the program was if it stops by an error. "the end" is the last line of a
-start that ended well. Past 3 MB the file becomes `Recoded-before.log` and another
-begins. Nothing of it is sent anywhere.
+3D, copying, reading the ROM); for the 3D by the graphics chip, what the processor
+prepared, how long the chip was waited for, its own work (Metal and Direct3D say
+it), the textures made again and the length of the tiles' lists; the polygons of
+the scene and those without room; the moments made between two frames; the display,
+the sound, the window, the heat or the power, the memory; the mission, the room,
+the player's place, where the camera looks, how far the story of the world is, the
+number of the objective on the lower screen and the player's health. Under it are
+the pictures that came late on the screen, those one soon after the other in one
+line, the eight worst lines at most, each with its time, what took long and
+whether the player had just been hit; a picture that those ready in advance made up
+for is only counted. At once, with the time: pieces of the scene that go and come
+back within twenty frames; no picture for two seconds; a new place, a step of the
+story, a rift left and whether it was to its end; the settings that change; a
+controller, a version; the save written; and where the program was if it stops by an
+error. "the end" is the last line of a start that ended well. Past 3 MB the file
+becomes `Recoded-before.log` and another begins.
+
+The player's own folder bears their name: `journal_clean` writes `~` for it, in what
+is noted and, at the start, in what the versions before had left in the file. Lines
+written another way must have no path; what the system's programs say is noted only
+when an update fails. Nothing of the journal is sent anywhere.
 
 ## Where the game touches the hardware
 

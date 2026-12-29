@@ -34,6 +34,7 @@ typedef struct {
        asked again. */
     int (*begin)(const GpuFrame *frame);
     const unsigned *(*end)(void);
+    double (*took)(void); /* the seconds the chip worked on the last one, 0 when it does not say; may be 0 */
 } GpuEngine;
 extern const GpuEngine gpu_system; /* mac/gpu_metal.c, windows/gpu_direct3d.c */
 extern const GpuEngine gpu_vulkan; /* gpu_vulkan.c */

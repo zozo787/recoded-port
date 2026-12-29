@@ -211,13 +211,35 @@ void Obj_UpdateAll(int paused)
 extern kh_u8 *gFieldSessionWork;
 extern kh_u8 *gFieldSceneEntryContext;
 
+extern int ReadSessionPackedBits(int bitOffset, kh_u32 bitCount);
+extern kh_u16 *GetOverlaySelectionRecord(kh_u32 index); /* of the party: health and its most follow the first */
+extern int kh_game_RestoreSavedPlacement(void);
+static int rift;
+
+/* Back from a rift: how it went is there for a moment only, for the room's script. */
+int RestoreSavedPlacement(void)
+{
+    int r = kh_game_RestoreSavedPlacement(), went = ReadSessionPackedBits(0x3534, 2);
+    rift = went ? went : rift;
+    return r;
+}
+
 void kh_trace_place(Told *is)
 {
     const kh_u8 *work = gFieldSessionWork, *scene = gFieldSceneEntryContext;
-    is->mission = is->entry = is->world = is->room = -1;
+    is->mission = is->entry = is->world = is->room = is->progress = is->objective = -1;
+    is->health = is->full_health = 0;
+    is->rift = rift;
     if (work && gManagedActorGlobals && gActiveSubModeState) {
         is->mission = *(const kh_s16 *)(work + 0x208);
         is->entry = *(const kh_s16 *)(work + 0x20A);
+        is->progress = ReadSessionPackedBits(0x3300, 8);
+        is->objective = ReadSessionPackedBits(0x360D, 7) - 1;
+        if (is->mission == 900)
+            rift = 0;
+        const kh_u16 *record = GetOverlaySelectionRecord(0);
+        is->health = record ? record[1] : 0;
+        is->full_health = record ? record[2] : 0;
         if (scene) {
             is->world = (kh_s8)scene[0xC];
             is->room = (kh_s8)scene[0xD];

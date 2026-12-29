@@ -36,7 +36,6 @@ MEMBER = re.compile(r"^\s*(\d+)(?::(\d+)-(\d+))? \|   (\S.*?) (\w+)$")
 IRGEN = re.compile(r"^\*\*\* Dumping IRgen Record Layout\nRecord: (RecordDecl .*)\n((?:[|`].*\n)*)", re.M)
 DECL = re.compile(r"RecordDecl 0x[0-9a-f]+ <([^,>]+?)(?:, [^>]*)?> \S+ (struct|union|class)(?: (\w+))? definition")
 FIELD = re.compile(r"^[|`]-FieldDecl 0x[0-9a-f]+ <[^>]*> \S+(?: referenced)?(?: (\w+))? '([^']*)'(?::'([^']*)')?")
-WIDTH = re.compile(r"^\| *[|`] *[|`]?-value: Int (\d+)|^[| ]  [|`]-value: Int (\d+)")
 
 
 def canonical_size(spelled, canonical):

@@ -102,8 +102,10 @@ if(RECODED_CONVERT)
     endif()
 
     file(GLOB port_files CONFIGURE_DEPENDS src/*.c src/*.h patches/*.patch tools/*.py)
+    # but for those that are not in the converted game (NATIVE_FILES in tools/eu_units.py)
     list(FILTER port_files EXCLUDE REGEX
-         "src/(app|controls|front|gpu|gpu_vulkan|main_headless|picture|raster_gpu|raster_hlsl|raster_native|raster_shader|runtime_native|update|vulkan_part|vulkan_program|words)\\.[ch]$")
+         "src/(app|controls|files|front|gpu|gpu_vulkan|journal|main_headless|picture|raster_gpu|raster_hlsl|raster_native|raster_shader|runtime_native|saved_game|settings|update|vulkan_part|vulkan_program|words)\\.[ch]$")
+    list(FILTER port_files EXCLUDE REGEX "src/(platform_linux|raster)\\.c$")
     if(EXISTS "${CMAKE_SOURCE_DIR}/decomp/.git") # the version of the decompilation
         execute_process(COMMAND git -C "${CMAKE_SOURCE_DIR}/decomp" rev-parse --absolute-git-dir
                         OUTPUT_VARIABLE folder OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
@@ -289,7 +291,7 @@ add_part(saved_game "" "${src}/saved_game.c" "${src}/files.c" "${src}/words.c" A
 if(CMAKE_HOST_WIN32)
     set(update_here "${src}/windows/update_windows.c" "${src}/files.c")
 else()
-    set(update_here "${src}/mac/update_macos.c")
+    set(update_here "${src}/mac/update_macos.c" "${src}/journal.c")
 endif()
 add_part(update "" "${src}/update.c" ${update_here} ARGS "${notes}/update")
 add_test(NAME words COMMAND ${PYTHON} "${CMAKE_SOURCE_DIR}/tests/words_test.py")
