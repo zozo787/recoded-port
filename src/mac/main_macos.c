@@ -373,16 +373,23 @@ static id make_image(const unsigned *in, int scale, int wide, int screen)
     return image;
 }
 
+int sys_hidden(void)
+{
+    return understands(window, "occlusionState") ? !(SEND0(unsigned long, window, "occlusionState") & 2) : window && SEND0(Bool, window, "isMiniaturized");
+}
+
 static void show(void)
 {
     static int any, pointed, missed;
     unsigned *picture[2], *last[2];
+    int nobody = sys_hidden();
+    journal_hidden(nobody, journal_now());
     int scales[2], widths[2], fresh = front_take(picture, last, scales, widths);
     any |= fresh;
     if (fresh)
         look_at_pictures(picture, scales, widths);
     /* Nothing to do while the window is not seen. */
-    if (understands(window, "occlusionState") && !(SEND0(unsigned long, window, "occlusionState") & 2)) {
+    if (nobody) {
         missed |= fresh;
         return;
     }
@@ -845,9 +852,109 @@ static double memory_used(void) /* in MB */
     return 0;
 }
 
+/* The computer's own words, where there are any. */
+static const char *const heats[] = {"none", "fair", "serious", "critical"};
+
+/* 1 on its battery, 0 on the mains, -1: not known. */
+static int on_battery(void)
+{
+#if defined(__APPLE__)
+    static id (*read)(void), (*supply)(id);
+    static void (*release)(id);
+    static int tried;
+    if (!tried++) {
+        void *power = framework(FRAMEWORKS "IOKit.framework/IOKit");
+        read = dlsym(power, "IOPSCopyPowerSourcesInfo");
+        supply = dlsym(power, "IOPSGetProvidingPowerSourceType");
+        release = dlsym(RTLD_DEFAULT, "CFRelease");
+    }
+    id all = read && supply && release ? read() : 0, is = all ? supply(all) : 0;
+    int battery = is ? !SEND1(Bool, is, "isEqualToString:", string("AC Power")) : -1;
+    if (all)
+        release(all);
+    return battery;
+#else
+    return -1;
+#endif
+}
+
+/* What the sound goes to: the kind and the rate, not the name, which may be
+   someone's ("Ann's AirPods"). */
+static void say_output(char *text, size_t size)
+{
+#if defined(__APPLE__)
+    static int32_t (*ask)(uint32_t, const uint32_t *, uint32_t, const void *, uint32_t *, void *);
+    static int tried;
+    static const struct {
+        uint32_t code;
+        const char *is;
+    } kinds[] = {{CODE4('b', 'l', 't', 'n'), "built in"}, {CODE4('h', 'd', 'm', 'i'), "HDMI"}, {CODE4('d', 'p', 'r', 't'), "DisplayPort"},
+                 {CODE4('b', 'l', 'u', 'e'), "Bluetooth"}, {CODE4('b', 'l', 'e', 'a'), "Bluetooth"}, {CODE4('u', 's', 'b', ' '), "USB"},
+                 {CODE4('a', 'i', 'r', 'p'), "AirPlay"}, {CODE4('t', 'h', 'u', 'n'), "Thunderbolt"}, {CODE4('v', 'i', 'r', 't'), "another program's"},
+                 {CODE4('g', 'r', 'u', 'p'), "several together"}};
+    if (!tried++)
+        ask = dlsym(framework(FRAMEWORKS "CoreAudio.framework/CoreAudio"), "AudioObjectGetPropertyData");
+    uint32_t of[3] = {CODE4('d', 'O', 'u', 't'), CODE4('g', 'l', 'o', 'b'), 0}, device = 0, kind = 0, room = 4;
+    double rate = 0;
+    if (!ask || ask(1 /* the system */, of, 0, 0, &room, &device) || !device)
+        return;
+    of[0] = CODE4('t', 'r', 'a', 'n'), room = 4;
+    ask(device, of, 0, 0, &room, &kind);
+    of[0] = CODE4('n', 's', 'r', 't'), room = 8;
+    ask(device, of, 0, 0, &room, &rate);
+    const char *is = "of another kind";
+    for (unsigned i = 0; i < sizeof kinds / sizeof kinds[0]; i++)
+        is = kinds[i].code == kind ? kinds[i].is : is;
+    snprintf(text, size, "%s, %.0f a second", is, rate);
+#endif
+}
+
+void sys_look(Around *is)
+{
+    static int times, battery;
+    static char output[60];
+    id process = SEND0(id, get_class("NSProcessInfo"), "processInfo"), screen = SEND0(id, window, "screen");
+    if (times++ % 8 == 0) { /* every two seconds: others are asked */
+        battery = on_battery();
+        *output = 0;
+        say_output(output, sizeof output);
+    }
+    Rect seen = RECT(view, "bounds");
+    is->wide = (int)seen.w, is->high = (int)seen.h, is->full = is_full();
+    static Rect whole;
+    static double scale = 1;
+    static long beat;
+    if (screen) { /* none for a moment when one is taken away */
+        whole = RECT(screen, "frame");
+        scale = understands(screen, "backingScaleFactor") ? SEND0(double, screen, "backingScaleFactor") : 1;
+        beat = understands(screen, "maximumFramesPerSecond") ? SEND0(long, screen, "maximumFramesPerSecond") : 0;
+    }
+    is->display_wide = (int)whole.w, is->display_high = (int)whole.h, is->scale = scale, is->beat = (int)beat;
+    is->settings = settings && SEND0(Bool, settings, "isVisible");
+    is->battery = battery;
+    is->frugal = understands(process, "isLowPowerModeEnabled") && SEND0(Bool, process, "isLowPowerModeEnabled");
+    is->heat = understands(process, "thermalState") ? heats[SEND0(long, process, "thermalState") & 3] : 0;
+    is->sound = sound_state;
+    memcpy(is->output, output, sizeof output);
+}
+
+static void on_sleep(id self, SEL name, id note) { journal_note("the computer goes to sleep"); }
+static void on_wake(id self, SEL name, id note) { journal_note("the computer is awake again"); }
+static void on_dark(id self, SEL name, id note) { journal_note("the display goes dark"); }
+static void on_light(id self, SEL name, id note) { journal_note("the display is lit again"); }
+
+static void hear_sleep(id self)
+{
+    static const char *const names[] = {"NSWorkspaceWillSleepNotification", "NSWorkspaceDidWakeNotification", "NSWorkspaceScreensDidSleepNotification",
+                                        "NSWorkspaceScreensDidWakeNotification"};
+    static const char *const codes[] = {"sleep:", "wake:", "dark:", "light:"};
+    id center = SEND0(id, workspace(), "notificationCenter");
+    for (int i = 0; i < 4; i++)
+        SEND4(void, center, "addObserver:selector:name:object:", self, selector(codes[i]), string(names[i]), (id)0);
+}
+
 void sys_say_now(char *text, size_t size)
 {
-    static const char *const heats[] = {"none", "fair", "serious", "critical"};
     id process = SEND0(id, get_class("NSProcessInfo"), "processInfo"), screen = window ? SEND0(id, window, "screen") : 0;
     long heat = understands(process, "thermalState") ? SEND0(long, process, "thermalState") : 0;
     int frugal = understands(process, "isLowPowerModeEnabled") && SEND0(Bool, process, "isLowPowerModeEnabled");
@@ -861,10 +968,10 @@ void sys_say_now(char *text, size_t size)
              "heat: %s%s; memory: %.0f MB\n"
              "sound output: %s\nstylus: %d presses, last at %.0f,%.0f\nwheel: %d events, %d steps\ncontrollers: %d",
              seen.w, seen.h, window && is_full() ? ", full screen" : "", window && SEND0(Bool, window, "isKeyWindow") ? "" : ", not in front",
-             understands(window, "occlusionState") && !(SEND0(unsigned long, window, "occlusionState") & 2) ? ", not seen" : "", whole.w, whole.h,
+             sys_hidden() ? ", not seen" : "", whole.w, whole.h,
              understands(screen, "backingScaleFactor") ? SEND0(double, screen, "backingScaleFactor") : 1.0,
              understands(screen, "maximumFramesPerSecond") ? SEND0(long, screen, "maximumFramesPerSecond") : 0l, heats[heat & 3], frugal ? ", low power mode" : "",
-             memory_used(), sound_state, presses, last_press.x, last_press.y, wheel_events, wheel_steps, pads_count());
+             memory_used(), journal_sound(sound_state), presses, last_press.x, last_press.y, wheel_events, wheel_steps, pads_count());
 }
 
 /* Whether a menu is open or the window is being resized. */
@@ -1580,6 +1687,7 @@ static int play_now; /* the program was started again for another ROM */
 static void on_launch(id self, SEL name, id note)
 {
     launched = 1;
+    hear_sleep(self);
     SEND1(void, SEND0(id, get_class("NSApplication"), "sharedApplication"), "activateIgnoringOtherApps:", YES);
     if (play_now)
         app_do(DO_PLAY, 0);
@@ -1615,6 +1723,10 @@ int main(int count, char **words)
     add_to(cls, "tick:", (void *)on_tick, "v@:@");
     add_to(cls, "beat:", (void *)on_beat, "v@:@");
     add_to(cls, "do:", (void *)on_do, "v@:@");
+    add_to(cls, "sleep:", (void *)on_sleep, "v@:@");
+    add_to(cls, "wake:", (void *)on_wake, "v@:@");
+    add_to(cls, "dark:", (void *)on_dark, "v@:@");
+    add_to(cls, "light:", (void *)on_light, "v@:@");
     use_class(cls);
     delegate = NEW("RecodedDelegate");
     if (understands(application, "setActivationPolicy:"))

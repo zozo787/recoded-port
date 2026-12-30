@@ -30,11 +30,33 @@ typedef struct {              /* what its 3D was, when the chip drew it */
 void journal_drawn(const Drawn *is);
 void journal_picture(double now);             /* it is ready */
 void journal_told(const Told *is);
+void journal_keys(unsigned held);             /* what the game sees held: bits of FRONT_PEN's */
 
 /* From the window's. */
 void journal_shown(double now); /* it has a new picture */
 void journal_watch(double now); /* often: notes when no picture comes */
 int journal_say(char *text, size_t size, double now); /* what went on since the last time; gives the length */
 void journal_last_words(void);  /* when all goes wrong: the same, in the file, whoever holds what */
+int journal_say_all(char *text, size_t size, double now); /* the whole game, in a line; after the last journal_say */
+
+/* What surrounds the game. Each change is a line; what flickers is said a few times
+   a minute at most. While the window is hidden or the game paused, no picture is late. */
+typedef struct {
+    int wide, high, full;         /* the window's inside; in full screen */
+    int display_wide, display_high, beat; /* beat: pictures a second at most, 0 when it is not known */
+    double scale;                 /* of the display: 2 where a point has 2 x 2 pixels */
+    int settings;                 /* they are open */
+    int battery, frugal;          /* 1, or 0; battery: -1 when it is not known */
+    const char *heat;             /* a word, 0 when the system has none */
+    const char *sound;            /* how the output is */
+    char output[60];              /* what kind it is, never its name: it may bear the player's */
+} Around;
+void journal_hidden(int is, double now);        /* often, and before journal_shown: nobody can see the window */
+void journal_around(const Around *is, double now); /* now and then */
+int journal_away(void);                         /* hidden or paused */
+/* Often: counts since the start. Pictures shown twice, and not shown; samples the
+   output asked for, and its gaps; whether the sound is on. */
+void journal_counts(unsigned kept, unsigned missed, unsigned asked, unsigned gaps, int loud, double now);
+const char *journal_sound(const char *is);      /* the same, or that the output asks for nothing any more */
 
 #endif

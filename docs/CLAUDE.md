@@ -2,6 +2,7 @@
 
 A native Mac and Windows port of Kingdom Hearts Re:coded (European DS version), made from its decompilation.
 This file has only what no other document tells: the maintainer's standing rules, and where the work stands.
+Read it first when taking the work up again: here in `docs/`, no tool opens it by itself.
 A new rule, or a line no longer true, is changed here with the change it comes with. It is public: nothing
 private in it, under 200 lines, and no copy of what a document says: a link to it instead.
 
@@ -9,27 +10,27 @@ private in it, under 200 lines, and no copy of what a document says: a link to i
 
 | For | See |
 |---|---|
-| What it does for the player, options, controls, known issues | [README](README.md) |
-| What may enter the repository, what is where, how a release is made | [CONTRIBUTING](CONTRIBUTING.md): **its rules all apply here** |
-| Tools to install, build commands and presets | [BUILDING](docs/BUILDING.md) |
-| From the sources to the program, what each file of `src/` does, 3D, 60 FPS, launcher, updates, the log | [HOW_IT_WORKS](docs/HOW_IT_WORKS.md) |
-| What to know before adding a file or a call | [When adding to it](docs/HOW_IT_WORKS.md#when-adding-to-it) |
-| Running without a window, the `KH_*` variables, the tools and tests, what has been played | [TESTING](docs/TESTING.md) |
-| What a line of `Recoded.log` means | [Reading the log](docs/TESTING.md#reading-the-log) |
-| Changing the game's own code, following the decompilation | [patches](patches/README.md) |
-| What each system's files do | [mac](src/mac/README.md#files), [windows](src/windows/README.md#files) |
-| What each version brought | [CHANGELOG](CHANGELOG.md) |
+| What it does for the player, options, controls, known issues | [README](../README.md) |
+| What may enter the repository, what is where, how a release is made | [CONTRIBUTING](../CONTRIBUTING.md): **its rules all apply here** |
+| Tools to install, build commands and presets | [BUILDING](BUILDING.md) |
+| From the sources to the program, what each file of `src/` does, 3D, 60 FPS, launcher, updates, the log | [HOW_IT_WORKS](HOW_IT_WORKS.md) |
+| What to know before adding a file or a call | [When adding to it](HOW_IT_WORKS.md#when-adding-to-it) |
+| Running without a window, the `KH_*` variables, the tools and tests, what has been played | [TESTING](TESTING.md) |
+| What a line of `Recoded.log` means | [Reading the log](TESTING.md#reading-the-log) |
+| Changing the game's own code, following the decompilation | [patches](../patches/README.md) |
+| What each system's files do | [mac](../src/mac/README.md#files), [windows](../src/windows/README.md#files) |
+| What each version brought | [CHANGELOG](../CHANGELOG.md) |
 
 ## Rules: the port
 
-Besides those of [CONTRIBUTING](CONTRIBUTING.md#rules):
+Besides those of [CONTRIBUTING](../CONTRIBUTING.md#rules):
 
 - Every change is made in both applications *and tried in both* before it is called done.
 - Quality is never lowered by itself, and nothing may look blurred or melted.
 - Drawing faster must give the same picture, bit for bit.
 - The options' names are decided, in English and in French: those of `src/words.c`. The same everywhere.
 - How the launcher and the window behave is decided too
-  ([The application](docs/HOW_IT_WORKS.md#the-application)). Also: the launcher closes when the game starts, no
+  ([The application](HOW_IT_WORKS.md#the-application)). Also: the launcher closes when the game starts, no
   mouse column in the controls, the mouse's arrow stays visible in full screen.
 - `Recoded.log` must be safe to send: no personal folder or name in it.
 - A defect is called corrected only when it was reproduced, then measured before and after; else say so.
@@ -58,21 +59,25 @@ Besides those of [CONTRIBUTING](CONTRIBUTING.md#rules):
 
 Tried for real, by playing:
 
-- **Mac**: yes, version after version up to 0.37, on an Apple M3 with Metal, at 60 FPS and × 4, automatic update
-  included. What 0.38 brings is measured in tests only, and is still to be played there.
+- **Mac**: yes, version after version up to 0.38, on an Apple M3 with Metal, at 60 FPS and × 4, automatic update
+  included. 0.38 went through the first boss without a fall in FPS or a jump, in a window; still to be played with
+  it: full screen, the fights in the rifts, a long walk on the island. What 0.39 brings is not tried there yet.
 - **Windows**: started and played up to 0.27 on a PC. Since then, still to be tried on one: Direct3D 11 and
   Vulkan with a real graphics card, and the automatic update.
 
-The other limits are the [known issues](README.md#known-issues). The German, Italian and Spanish texts have not
+The other limits are the [known issues](../README.md#known-issues). The German, Italian and Spanish texts have not
 been proofread by a speaker.
 
 Being worked on:
 
 - falls in FPS when large effects overlap at × 4: the chip's work grows with the layers, not with the number of
-  polygons. Less by about a third in 0.38, measured with a simulated chip only;
+  polygons. Less by about a third in 0.38 with a simulated chip; the fights where it was seen are to be played again;
 - blocks of the scenery that come a little late: one cause corrected in 0.38 (the game's own distance for some
   blocks); whether it is the one the players see is not known;
-- pictures that jump after late ones: corrected in 0.38 with a simulated display only.
+- GitHub's API refusing the launcher (403), seen in a player's log: 0.39 asks the release's page then, and notes
+  why it refuses. The limit of requests an hour is likely, not proven;
+- pictures that jump after late ones: corrected in 0.38 with a simulated display; three late in four minutes of
+  the boss on the Mac, where 0.37 had 149 in five, but full screen then.
 
 ## Declined for now: do not propose again unasked
 

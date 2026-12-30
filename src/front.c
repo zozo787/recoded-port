@@ -375,6 +375,7 @@ unsigned front_input(void)
     }
     bits |= (unsigned)pen_x << 16 | (unsigned)pen_y << 24;
     pthread_mutex_unlock(&lock);
+    journal_keys(bits & 0xFFF);
     return bits;
 }
 
@@ -419,6 +420,12 @@ void front_set_volume(double volume)
 void front_sound_state(char *out, unsigned size)
 {
     snprintf(out, size, "made %u, asked %u, waiting %d, gaps %u, loudest %d", made, asked, (int)(written - taken), gaps, loudest);
+}
+
+void front_sound_counts(unsigned *asked_for, unsigned *stopped)
+{
+    *asked_for = asked;
+    *stopped = gaps;
 }
 
 void front_listen(short *out, unsigned frames, double rate)

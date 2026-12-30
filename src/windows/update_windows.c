@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "../files.h"
+#include "../journal.h"
 #include "../runtime_native.h"
 #include "../update.h"
 
@@ -37,13 +38,15 @@ static struct {
     __typeof__(WinHttpQueryHeaders) *QueryHeaders;
     __typeof__(WinHttpReadData) *ReadData;
     __typeof__(WinHttpCloseHandle) *CloseHandle;
+    __typeof__(WinHttpSetOption) *SetOption;
 } http;
 
 static int open_http(void)
 {
-    static const char *const names[] = {"Open", "CrackUrl", "Connect", "OpenRequest", "SendRequest", "ReceiveResponse", "QueryHeaders", "ReadData", "CloseHandle"};
+    static const char *const names[] = {"Open", "CrackUrl", "Connect", "OpenRequest", "SendRequest", "ReceiveResponse", "QueryHeaders", "ReadData", "CloseHandle",
+                                        "SetOption"};
     HMODULE library = LoadLibraryExW(L"winhttp.dll", 0, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    for (int i = 0; library && i < 9; i++) {
+    for (int i = 0; library && i < 10; i++) {
         char name[40];
         snprintf(name, sizeof name, "WinHttp%s", names[i]);
         FARPROC found = GetProcAddress(library, name);
@@ -54,17 +57,28 @@ static int open_http(void)
     return library != 0;
 }
 
+static void read_heads(HINTERNET request, Answer *out)
+{
+    static wchar_t wide[1 << 15];
+    static char text[1 << 16];
+    DWORD size = sizeof wide - sizeof *wide;
+    memset(wide, 0, sizeof wide);
+    if (http.QueryHeaders(request, WINHTTP_QUERY_RAW_HEADERS_CRLF, 0, wide, &size, 0)
+        && WideCharToMultiByte(CP_UTF8, 0, wide, -1, text, sizeof text, 0, 0))
+        update_heads(text, out);
+}
+
 /* The answer to a request into the file. */
-static int receive(HINTERNET request, const char *path, long most)
+static int receive(HINTERNET request, const char *path, long most, Answer *out)
 {
     static char piece[1 << 16];
-    DWORD code = 0, size = sizeof code, n = 0;
+    DWORD n = 0;
     long whole = 0;
-    if (!http.SendRequest(request, 0, 0, 0, 0, 0, 0) || !http.ReceiveResponse(request, 0)
-        || !http.QueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, 0, &code, &size, 0) || code != 200) {
-        fprintf(stderr, "kh_eu: no answer about a new version: %lu, error %lu\n", code, GetLastError());
+    if (!http.SendRequest(request, 0, 0, 0, 0, 0, 0) || !http.ReceiveResponse(request, 0)) {
+        journal_note("no answer from GitHub: error %lu", GetLastError());
         return 0;
     }
+    read_heads(request, out);
     FILE *f = khn_fopen(path, "wb");
     if (!f)
         return 0;
@@ -77,20 +91,24 @@ static int receive(HINTERNET request, const char *path, long most)
     return !fclose(f) && right;
 }
 
-int update_fetch(const char *address, const char *path, long most)
+int update_ask(const char *address, const char *path, long most, int follow, Answer *out)
 {
     static wchar_t host[256], what[ROOM], whole[ROOM];
     URL_COMPONENTS parts = {.dwStructSize = sizeof parts, .lpszHostName = host, .dwHostNameLength = 256, .lpszUrlPath = what, .dwUrlPathLength = ROOM};
     HINTERNET session = 0, server = 0, request = 0;
     int done = 0;
+    DWORD stay = WINHTTP_DISABLE_REDIRECTS;
+    memset(out, 0, sizeof *out);
+    khn_put_in_place(path, 0);
     if (!open_http() || !http.CrackUrl(to_wide(address, whole), 0, 0, &parts) || parts.nScheme != INTERNET_SCHEME_HTTPS)
         return 0;
     session = http.Open(L"Recoded", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, 0, 0, 0);
     if (!session) /* before Windows 8.1 */
         session = http.Open(L"Recoded", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, 0, 0, 0);
     if (session && (server = http.Connect(session, host, parts.nPort, 0))
-        && (request = http.OpenRequest(server, L"GET", what, 0, 0, 0, WINHTTP_FLAG_SECURE)))
-        done = receive(request, path, most); /* it never goes on from https to http */
+        && (request = http.OpenRequest(server, L"GET", what, 0, 0, 0, WINHTTP_FLAG_SECURE))
+        && (follow || http.SetOption(request, WINHTTP_OPTION_DISABLE_FEATURE, &stay, sizeof stay)))
+        done = receive(request, path, most, out); /* it never goes on from https to http */
     if (request)
         http.CloseHandle(request);
     if (server)
@@ -99,13 +117,24 @@ int update_fetch(const char *address, const char *path, long most)
         http.CloseHandle(session);
     if (!done)
         khn_put_in_place(path, 0);
-    return done;
+    return out->code != 0;
 }
 
 static int there(const char *path)
 {
     wchar_t name[ROOM];
     return GetFileAttributesW(to_wide(path, name)) != INVALID_FILE_ATTRIBUTES;
+}
+
+int update_fetch(const char *address, const char *path, long most)
+{
+    Answer is;
+    if (update_ask(address, path, most, 1, &is) && is.code == 200)
+        return there(path);
+    if (is.code)
+        journal_note("the package: GitHub answered %d", is.code);
+    khn_put_in_place(path, 0);
+    return 0;
 }
 
 typedef struct {

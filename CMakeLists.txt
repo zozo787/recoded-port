@@ -289,7 +289,7 @@ add_part(pads "" "${src}/controls.c" "${src}/words.c" ARGS "${src}/windows/pads.
 add_part(files "" "${src}/files.c" ARGS "${notes}/files")
 add_part(saved_game "" "${src}/saved_game.c" "${src}/files.c" "${src}/words.c" ARGS "${notes}/saved_game.nds")
 if(CMAKE_HOST_WIN32)
-    set(update_here "${src}/windows/update_windows.c" "${src}/files.c")
+    set(update_here "${src}/windows/update_windows.c" "${src}/files.c" "${src}/journal.c")
 else()
     set(update_here "${src}/mac/update_macos.c" "${src}/journal.c")
 endif()

@@ -25,7 +25,7 @@ static char rom_chosen[800]; /* app_rom, also when it is not there this time */
 #define THE_END "the end"
 static int old_choices, ended_badly, language_chosen; /* the settings were in several files; the last time did not end well; 0: the system's */
 static int settings_made; /* the window */
-static void begin_journal(void), keep_journal(void), say_what_went_on(void), show_state(void);
+static void begin_journal(void), keep_journal(void), say_what_went_on(void), say_all(void), show_state(void);
 
 /* A part of the settings (settings.h). */
 static int keep(const char *part, const char *lines)
@@ -414,14 +414,17 @@ static void choose_language(int which)
 
 /* --- New versions --------------------------------------------------------------------- */
 
-/* The launcher asks GitHub for the last release, beside the rest, and puts it in the
-   place of this one; it opens again when nobody plays, else the next start is the new
-   one. A version is only put there once: if this one is still here after it, the
-   player is given the page. */
+/* The launcher asks GitHub for the last release when it opens, beside the rest, and
+   whenever the player asks. It puts it in the place of this one, unless the player
+   wants no automatic updates, and opens again when nobody plays; else the next start
+   is the new one. A version is only put there once: if this one is still here after
+   it, the player is given the page.
+   Only the window's thread starts a search, when none goes on: until its end, that
+   search alone writes to "update" and to update_is. */
 static int updates_on = 1;
 static char put_version[16];
-enum { UPDATE_NONE, UPDATE_COMING, UPDATE_THERE, UPDATE_BY_HAND };
-static _Atomic int update_is;
+enum { UPDATE_NONE, UPDATE_LOOKING, UPDATE_LATEST, UPDATE_UNREACHED, UPDATE_COMING, UPDATE_THERE, UPDATE_BY_HAND };
+static _Atomic int update_is, update_asked; /* asked by the player, who is then told what comes of it in any case */
 static int update_shown, update_seen; /* what the window says of it, and for how many ticks */
 static Update update;
 
@@ -445,33 +448,25 @@ static void read_updates(void)
     }
 }
 
-static void *look_for_update(void *unused)
+static int find_update(void)
 {
     char path[800], place[1000];
-    static char news[400000];
-    size_t n = 0;
     sys_place(place, sizeof place);
     if (*place)
         update_tidy(place);
+    if (!updates_on && !update_asked)
+        return UPDATE_NONE;
     snprintf(path, sizeof path, "%s/update%s", app_folder, strrchr(update_ending, '.'));
-    if (!updates_on || !update_fetch(UPDATE_NEWS, path, sizeof news - 1))
-        return 0;
-    FILE *f = khn_fopen(path, "rb");
-    if (f) {
-        n = fread(news, 1, sizeof news - 1, f);
-        fclose(f);
-    }
-    news[n] = 0;
-    khn_put_in_place(path, 0);
-    if (!update_read(news, update_ending, &update) || !update_is_newer(update.version, KH_VERSION))
-        return 0;
+    int found = update_search(path, update_ask, &update);
+    if (found == UPDATE_NOT_KNOWN)
+        return UPDATE_UNREACHED;
+    if (!update_is_newer(update.version, KH_VERSION))
+        return UPDATE_LATEST;
     int again = !strcmp(update.version, put_version);
     if (again)
         journal_note("version %s was put there already, but this is %s", update.version, KH_VERSION);
-    if (!*place || again || !update_can_put(place)) {
-        update_is = UPDATE_BY_HAND;
-        return 0;
-    }
+    if (found != UPDATE_PACKAGE || !updates_on || (update_asked && app_playing) || !*place || again || !update_can_put(place))
+        return UPDATE_BY_HAND;
     update_is = UPDATE_COMING;
     int put = 0;
     if (update_fetch(update.address, path, update.size) && update_is_whole(path, &update)) {
@@ -482,16 +477,49 @@ static void *look_for_update(void *unused)
     }
     khn_put_in_place(path, 0);
     journal_note("version %s: %s", update.version, put ? "installed" : "not installed");
-    update_is = put ? UPDATE_THERE : UPDATE_BY_HAND;
+    return put ? UPDATE_THERE : UPDATE_BY_HAND;
+}
+
+static void *look_for_update(void *unused)
+{
+    update_is = find_update();
     return 0;
 }
 
 static void start_looking(void)
 {
     pthread_t thread;
-    static int started;
-    if (!started++ && !pthread_create(&thread, 0, look_for_update, 0))
+    update_is = UPDATE_LOOKING;
+    if (pthread_create(&thread, 0, look_for_update, 0))
+        update_is = UPDATE_UNREACHED;
+    else
         pthread_detach(thread);
+}
+
+static int can_look(void)
+{
+    return update_is != UPDATE_COMING && update_is != UPDATE_THERE && !(update_is == UPDATE_LOOKING && update_asked);
+}
+
+static void ask_for_update(void)
+{
+    if (app_playing || !can_look())
+        return;
+    journal_note("a new version is looked for, as the player asks");
+    update_asked = 1;
+    if (update_is != UPDATE_LOOKING) /* else the one that goes on answers */
+        start_looking();
+}
+
+static void say_update(char *text, size_t size)
+{
+    *text = 0;
+    if (update_shown >= UPDATE_COMING)
+        snprintf(text, size, update_shown == UPDATE_COMING ? say("Version %s: downloading…")
+                 : update_shown == UPDATE_THERE ? say("Version %s installed: opening it…") : say("Version %s is out."), update.version);
+    else if (update_asked && update_shown != UPDATE_NONE)
+        snprintf(text, size, "%s", update_shown == UPDATE_LOOKING ? say("Looking for a new version…")
+                 : update_shown == UPDATE_LATEST ? say("You have the latest version.") : say("GitHub could not be reached: try again later."));
 }
 
 /* --- The choices ---------------------------------------------------------------------- */
@@ -559,6 +587,7 @@ void app_before_leaving(void)
     note_sound();
     khn_wait_for_save();
     say_what_went_on();
+    say_all();
     journal_note(THE_END);
     fflush(stderr);
 }
@@ -725,6 +754,10 @@ void app_do(int command, int value)
         note_updates();
         show_settings();
         return;
+    case DO_LOOK:
+        ask_for_update();
+        show_settings();
+        return;
     case DO_SOUND: sound_on = !sound_on; sound_unwritten = 1; note_sound(); break;
     case DO_LOUDER: set_level((sound_on ? sound_level : 0) + 10); break;
     case DO_SOFTER: set_level((sound_on ? sound_level : 0) - 10); break;
@@ -780,7 +813,7 @@ void app_full_is(int yes)
 
 /* --- The settings' window: the game, the picture, the sound ------------------------------ */
 
-static Part update_line, update_button, updates_box;
+static Part update_line, update_button, updates_box, look_button;
 static Part rom_line, rom_state, rom_button, save_state, game_lines[2][3], play_button;
 static Part detail_menu, engine_menu, size_menu, language_menu, switch_boxes[SWITCHES], level_label, level_slider;
 
@@ -830,7 +863,9 @@ static void make_first_pages(int first)
         ui_add(language_menu, language_names[i]);
     ui_label(in, 18, 360, 310, 20, first ? say("For the launcher and the game.") : say("To change it, the game starts again."), PLAIN);
 
-    updates_box = ui_box(in, 18, 396, 310, say("Automatic Updates"), DO_UPDATES);
+    updates_box = ui_box(in, 18, first ? 388 : 396, 310, say("Automatic Updates"), DO_UPDATES);
+    if (first)
+        look_button = ui_button(in, 16, 412, 220, 28, say("Check for Updates"), DO_LOOK);
 
     ui_label(in, 345, 300, 300, 20, say("Save"), STRONG);
     if (first)
@@ -880,11 +915,9 @@ static void show_first_pages(void)
         }
         ui_enable(play_button, *name != 0);
         update_shown = update_is;
-        *text = 0;
-        if (update_shown != UPDATE_NONE)
-            snprintf(text, sizeof text, update_shown == UPDATE_COMING ? say("Version %s: downloading…")
-                     : update_shown == UPDATE_THERE ? say("Version %s installed: opening it…") : say("Version %s is out."), update.version);
+        say_update(text, sizeof text);
         ui_text(update_line, text);
+        ui_enable(look_button, can_look());
         ui_show(update_button, update_shown == UPDATE_BY_HAND);
     }
     for (int i = 0; i < 3; i++)
@@ -1171,6 +1204,7 @@ static void show_settings(void)
 
 void app_open_settings(int page)
 {
+    static int looked;
     if (!settings_made) {
         const char *const names[PAGES] = {say("View"), say("Sound"), say("Controls")};
         ui_make_settings(app_playing ? say("Settings") : "Re:coded", names, !app_playing);
@@ -1181,7 +1215,7 @@ void app_open_settings(int page)
         list_devices(1);
         if (*app_rom && rom_is() == ROM_UNREAD)
             start_reading_rom();
-        if (!app_playing)
+        if (!app_playing && !looked++)
             start_looking();
         show_settings();
     }
@@ -1200,6 +1234,8 @@ void app_tick(void)
     if (rom_shown != rom_is())
         show_settings();
     if (!app_playing) {
+        if (update_asked && update_is == UPDATE_NONE) /* asked while this start's was ending without one */
+            start_looking();
         if (update_shown != update_is)
             show_settings();
         if (update_shown == UPDATE_THERE && waiting_for < 0 && !sys_asking && ++update_seen > 200) { /* the time to read it */
@@ -1276,15 +1312,35 @@ static void say_what_went_on(void)
     char text[6800];
     if (!app_playing)
         return;
-    static unsigned kept_before, missed_before;
-    unsigned kept, missed;
     int n = journal_say(text, sizeof text - 200, journal_now());
-    front_beat_counts(&kept, &missed);
-    if (n)
-        n += snprintf(text + n, sizeof text - (size_t)n, "since the last account: %u pictures shown twice, %u not shown\n", kept - kept_before, missed - missed_before);
-    kept_before = kept, missed_before = missed;
     say_state(text + n, sizeof text - (size_t)n);
     journal_note("%s", text);
+}
+
+static void say_all(void)
+{
+    char text[400];
+    if (app_playing && journal_say_all(text, sizeof text, journal_now()))
+        journal_note("%s", text);
+}
+
+/* What surrounds the game: first whether anybody sees it, which decides what counts. */
+static void look_around(double now)
+{
+    static double looked;
+    unsigned kept, missed, asked, gaps;
+    journal_hidden(sys_hidden(), now);
+    front_beat_counts(&kept, &missed);
+    front_sound_counts(&asked, &gaps);
+    journal_counts(kept, missed, asked, gaps, sound_on && sound_level > 0, now);
+    if (!looked)
+        looked = now + 1; /* the sound output has begun then */
+    if (now - looked < 0.25)
+        return;
+    looked = now;
+    Around is = {.battery = -1};
+    sys_look(&is);
+    journal_around(&is, now);
 }
 
 /* When the application starts. */
@@ -1305,13 +1361,14 @@ static void begin_journal(void)
         fprintf(stderr, "the settings of the version before are now in settings.txt\n");
 }
 
-/* Many times a second: what has changed, at once, and what went on, every ten seconds. */
+/* Many times a second: what has changed, at once, and what went on, every ten
+   seconds; every minute while nobody plays. */
 static void keep_journal(void)
 {
     static int rom = -1, writing, pads = -1, update_was;
     static char view_was[100];
     static double before;
-    static const char *const updates[] = {"none", "coming", "there", "to be put there by the player"};
+    static const char *const updates[] = {"not looked for", "", "none", "not known", "coming", "there", "to be put there by the player"};
     double now = journal_now();
     char view[100];
     if (rom != rom_is()) {
@@ -1322,8 +1379,9 @@ static void keep_journal(void)
         writing = !writing;
         journal_note(writing ? "the save is being written" : "the save is written: %s", save_word());
     }
-    if (update_was != update_is) {
-        update_was = update_is;
+    int update_now = update_is;
+    if (update_was != update_now && update_now != UPDATE_LOOKING) {
+        update_was = update_now;
         journal_note("new version: %s", updates[update_was]);
     }
     if (pads != pads_count()) {
@@ -1340,7 +1398,8 @@ static void keep_journal(void)
         journal_note("now %s", view);
     }
     journal_watch(now);
-    if (now - before < 10)
+    look_around(now);
+    if (now - before < (journal_away() ? 60 : 10))
         return;
     before = now;
     say_what_went_on();

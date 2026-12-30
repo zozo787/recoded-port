@@ -97,7 +97,7 @@ They need no ROM. Every build runs them first, and stops when one fails;
 |---|---|
 | `files_test.c` | Which file is a save of the game, whether it is damaged (any bit changed is seen), and what is left when one cannot be written. By hand, `build/tests/files_test build/tests/files <rom.nds> <saves>` also checks that the ROM is known, a changed bit seen, and the saves good. |
 | `saved_game_test.c` | What the launcher says of a saved game (place, level, time…), from a small ROM made for it; then from damaged ones, which must stop nothing. |
-| `update_test.c` | New versions: GitHub's answer, also cut or altered; the package's SHA-256; zips, damaged ones too; and on a Mac or Windows, an application replaced by another, or left as it was when the package is wrong. |
+| `update_test.c` | New versions: GitHub's answer, also cut or altered; its refusals and the page asked then, with a stand-in for GitHub, and what the log says of them; the package's SHA-256; zips, damaged ones too; and on a Mac or Windows, an application replaced by another, or left as it was when the package is wrong. |
 | `controls_test.c` | The keys, the mouse's and the controllers' buttons, and the lines of the settings that keep the choices. |
 | `picture_test.c` | Where the two screens go in every arrangement of the options and several shapes of window, how they are drawn, and the parts of the settings for them and for the sound, damaged ones too. |
 | `raster_test.c` | The 3D renderer: simple frames whose picture is known, then random ones, which must be the same drawn 8 pixels at a time by several threads and pixel by pixel. |
@@ -106,7 +106,7 @@ They need no ROM. Every build runs them first, and stops when one fails;
 | `shader_spirv.py --check` (in `tools`) | The program compiled for Vulkan is that of `raster_shader.h` as it is now. |
 | `between_test.c` | The pictures drawn between two of the game's at 60 FPS: the camera is where the game would have put it, however fast it turns; blocks that spin, and how far blocks are drawn. |
 | `front_test.c` | The game's clock and the display's: with displays of 60 to 240 refreshes a second, no picture shown twice nor missed, though some take longer to draw. The time is simulated. |
-| `journal_test.c` | What the journal notes of a made-up game: late pictures, pieces that go and come back, the story, a game that stops; nothing of an ordinary one, and never the player's folder. |
+| `journal_test.c` | What the journal notes of a made-up game: late pictures, pieces that go and come back, the story, a game that stops, is paused or hidden, what changes round it; nothing of an ordinary one, and never the player's folder. |
 | `settings_test.c` | The settings' file: each part comes back whatever the others are, the files of 0.36 are taken once and removed only when the new one is written, and any file can be read. |
 | `console_test.c` | Decompression, checksums, division, roots, sorting and copies, against known results. |
 | `pads_test.c` | Every controller of `pads.txt`, the guess for the others, Sony's and Nintendo's reports. |
@@ -127,14 +127,30 @@ What `Recoded.log` holds is in [How the port works](HOW_IT_WORKS.md#the-applicat
 - "Seen late" lines, under the account of the ten seconds, are the pictures the screen waited more than 30 ms for:
   how long, what took that time, where the player was, and whether they had just been hit. The first line of the
   account counts them, and also those made late that the player did not see.
+- "N of them in view": no picture is late while the window is hidden or the game paused, nor in the second after the
+  window comes back. The first line and "seen late" are of the time in view alone; "out of view" says how fast the game
+  ran meanwhile and what its pictures took. To compare two logs, take their "in all" lines, at the end of each game.
+- "Paused" is the game's own pause: Start was pressed and the scene is no longer drawn. Only the player pauses the
+  game: it goes on behind a hidden window and while the settings are open. The menu of the field, where Sora is
+  drawn, is no pause: the player is then in room -1.
+- "Hidden" on a Mac: reduced, wholly covered, on another desktop, or the display is dark. On Windows: the same, but a
+  window that others cover is not known to be hidden.
+- The power: "the computer saves it" is Low Power Mode on a Mac, the battery saver on Windows, and explains a game that
+  is slower without being hot. "Heat" is known on a Mac only. The rate of the sound output is noted on a Mac only.
+- "The sound output asks for nothing any more": the system has stopped taking sound, as when a display with
+  loudspeakers is unplugged. Sound gaps are "heard" when the sound was on and the game in view.
+- "Nothing ran for N s" comes without "goes to sleep" when the system did not say so, or when it was only too busy.
 - "Tiles" is how much lies over how much: the chip's work follows it, more than the number of polygons.
 - "Pieces gone" is counted, not seen: the scene lost a fifth of its polygons, then had nine tenths of them back
   within twenty frames. That is a defect, or a change of view, or the game's own doing: when a
   wall comes between Sora and the camera, the camera leaps forward and Sora leaves the picture. The line says how far
   the camera went as they left: a defect is more likely when it hardly moved. It looks only at the game's
   frames, not at the ones made between two of them for 60 FPS.
-- Pictures "shown twice" and "not shown" are counted since the last account, then, on the line of the display, since
-  the start.
+- Pictures "shown twice" and "not shown" are counted since the last account and in view, then, on the line of the
+  display, since the start and wherever the window was.
+- "GitHub's API answered 403": it refused to say what the last release is. With "requests left: 0", its limit an
+  hour for one Internet address is reached; the line says in how many seconds it answers again. "GitHub's page" is
+  the other way, asked then.
 - "Refused" polygons are those there was no room for; there should be none.
 
 ## What has been played

@@ -134,8 +134,12 @@ newer, the launcher downloads it, checks that it is the file GitHub announces, p
 the place of the application and opens again. Your save and your settings stay. If this
 fails, nothing changes and a **Download…** button leads to the release.
 
+From version 0.39, **Check for Updates** under the View tab looks again when you want, and
+says whether there is a newer version.
+
 This is the only use of the Internet, and nothing about you or your game is sent. To turn
-it off, untick **Automatic Updates** under the View tab.
+it off, untick **Automatic Updates** under the View tab: only that button then asks GitHub,
+and it installs nothing.
 
 ### The system refuses to open the application
 

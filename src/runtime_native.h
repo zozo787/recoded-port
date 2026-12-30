@@ -53,6 +53,7 @@ int front_take(unsigned *now[2], unsigned *before[2], int scales[2], int widths[
 void front_listen(short *out, unsigned frames, double rate); /* stereo, from the sound thread */
 void front_set_volume(double volume); /* 0 none, 1 as the game makes it */
 void front_sound_state(char *out, unsigned size); /* a line for reports */
+void front_sound_counts(unsigned *asked_for, unsigned *stopped); /* samples the output asked for, and its gaps, since the start */
 int front_beat(double now, double period); /* the display begins a refresh: 1 when it is one to take a picture for */
 void front_no_beat(void);
 void front_beat_state(char *out, unsigned size); /* a line for reports */

@@ -44,7 +44,7 @@ that say why.
 | [`patches/`](patches/README.md) | What this port corrects in the game's sources |
 | `CMakeLists.txt`, `CMakePresets.json`, `cmake/` | The build |
 | `tools/`, `tests/` | The conversion of the game's sources, and checks |
-| `docs/` | [Building](docs/BUILDING.md), [how it works](docs/HOW_IT_WORKS.md), [testing](docs/TESTING.md) |
+| `docs/` | [Building](docs/BUILDING.md), [how it works](docs/HOW_IT_WORKS.md), [testing](docs/TESTING.md); [CLAUDE](docs/CLAUDE.md): where the work stands and the maintainer's standing rules, to read first when resuming it |
 
 The game's C sources are not here. They come from the decompilation, linked as a git
 submodule at one exact version and never modified: when the port is built, they are

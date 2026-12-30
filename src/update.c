@@ -3,11 +3,14 @@
  */
 #include "update.h"
 
+#include "journal.h"
 #include "runtime_native.h"
 
+#include <ctype.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 /* --- What GitHub answers ------------------------------------------------------------ */
 
@@ -140,6 +143,116 @@ int update_read(const char *news, const char *ending, Update *out)
             return 0;
     }
     return has_version && has_package;
+}
+
+int update_read_page(const char *address, char version[16])
+{
+    static const char from[] = "https://github.com/zozo787/recoded-port/releases/tag/v";
+    const char *is = address + sizeof from - 1;
+    if (strncmp(address, from, sizeof from - 1) || strlen(is) > 15 || !is_version(is))
+        return 0;
+    strcpy(version, is);
+    return 1;
+}
+
+/* What comes after "name:" at the start of a line; its letters' size does not matter. */
+static const char *head_is(const char *line, const char *name)
+{
+    for (; *name; name++, line++)
+        if (tolower((unsigned char)*line) != *name)
+            return 0;
+    return *line == ':' ? line + 1 + strspn(line + 1, " \t") : 0;
+}
+
+static void keep_head(const char *is, char *out, size_t size)
+{
+    size_t n = strcspn(is, "\r\n");
+    snprintf(out, size, "%.*s", n < size ? (int)n : 0, is); /* cut, it would be another one */
+}
+
+void update_heads(const char *heads, Answer *out)
+{
+    memset(out, 0, sizeof *out);
+    for (const char *s = heads, *is; *s; s += strcspn(s, "\n"), s += *s != 0) {
+        if (!strncmp(s, "HTTP/", 5)) { /* another answer */
+            memset(out, 0, sizeof *out);
+            out->code = atoi(s + strcspn(s, " \r\n"));
+        } else if ((is = head_is(s, "location")) != 0) {
+            keep_head(is, out->to, sizeof out->to);
+        } else if ((is = head_is(s, "x-ratelimit-limit")) != 0) {
+            keep_head(is, out->limit, sizeof out->limit);
+        } else if ((is = head_is(s, "x-ratelimit-remaining")) != 0) {
+            keep_head(is, out->left, sizeof out->left);
+        } else if ((is = head_is(s, "x-ratelimit-reset")) != 0) {
+            out->again = strtoll(is, 0, 10);
+        }
+    }
+}
+
+/* Why it refuses, in GitHub's words, but not the player's Internet address, which it
+   writes there: the log is there to be sent. */
+static void read_refusal(const char *news, char *out, size_t size)
+{
+    char name[40], text[160] = "";
+    size_t n = 0;
+    const char *s = blank(news);
+    *out = 0;
+    if (*s != '{')
+        return;
+    for (s = next_member(s + 1, name, sizeof name); s; s = next_member(s, name, sizeof name)) {
+        if (!strcmp(name, "message") && *s == '"')
+            read_string(s, text, sizeof text);
+        if (!(s = skip_value(s)))
+            break;
+    }
+    for (s = text; *s;) {
+        size_t word = strcspn(s, " "), marks = 0;
+        for (size_t i = 0; i < word; i++)
+            marks += s[i] == '.' || s[i] == ':';
+        int is_address = marks > 1 && word > 3 && strspn(s, "0123456789abcdefABCDEF.:[]()") >= word - 1;
+        n += (size_t)snprintf(out + n, size - n, "%.*s%s", is_address ? 3 : (int)word, is_address ? "..." : s, s[word] ? " " : "");
+        if (n >= size)
+            return;
+        s += word + (s[word] != 0);
+    }
+}
+
+static void note_answer(const Answer *is, const char *news)
+{
+    char limit[120] = "", again[60] = "", why[200] = "";
+    if (is->again)
+        snprintf(again, sizeof again, ", all again in %lld s", is->again - (long long)time(0));
+    if (*is->left)
+        snprintf(limit, sizeof limit, " (requests left: %s of %s%s)", is->left, is->limit, again);
+    if (is->code != 200)
+        read_refusal(news, why, sizeof why);
+    journal_note(is->code ? "GitHub's API answered %d%s%s%s" : "GitHub's API: no answer", is->code, limit, *why ? ": " : "", why);
+}
+
+int update_search(const char *path, Ask ask, Update *out)
+{
+    static char news[400000];
+    size_t n = 0;
+    Answer is;
+    ask(UPDATE_NEWS, path, sizeof news - 1, 1, &is);
+    FILE *f = khn_fopen(path, "rb");
+    if (f) {
+        n = fread(news, 1, sizeof news - 1, f);
+        fclose(f);
+    }
+    news[n] = 0;
+    khn_put_in_place(path, 0);
+    note_answer(&is, news);
+    if (is.code == 200 && update_read(news, update_ending, out))
+        return UPDATE_PACKAGE;
+    if (is.code == 200)
+        journal_note("its answer has no package for this system");
+    memset(out, 0, sizeof *out); /* nothing of what was not understood */
+    ask(UPDATE_PAGE, path, sizeof news - 1, 0, &is);
+    khn_put_in_place(path, 0);
+    int found = is.code >= 300 && is.code < 400 && update_read_page(is.to, out->version);
+    journal_note(is.code ? "GitHub's page answered %d: %s%s" : "GitHub's page: no answer", is.code, found ? "version " : "no version in it", out->version);
+    return found ? UPDATE_VERSION : UPDATE_NOT_KNOWN;
 }
 
 int update_is_newer(const char *version, const char *than)

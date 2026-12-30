@@ -6,12 +6,13 @@
  *   update_test PATH    (the beginning of names of files it may write)
  */
 #include "check.h"
+#include "journal.h"
 #include "update.h"
 
-#if !defined(_WIN32)
-#include "journal.h"
-#include <sys/stat.h>
 #include <unistd.h>
+
+#if !defined(_WIN32)
+#include <sys/stat.h>
 FILE *khn_fopen(const char *path, const char *mode) { return fopen(path, mode); }
 int khn_put_in_place(const char *from, const char *to) { return to ? !rename(from, to) : (remove(from), 0); }
 #else
@@ -42,6 +43,30 @@ static int holds(const char *path, const void *data, size_t size)
     if (f)
         fclose(f);
     return f && n == size && !memcmp(got, data, size);
+}
+
+/* What the log says meanwhile. */
+static char said[1 << 16];
+static int own_errors;
+
+static void hear(const char *notes)
+{
+    fflush(stderr);
+    own_errors = dup(2);
+    T(freopen(notes, "wb", stderr) != 0);
+}
+
+static void heard(const char *notes)
+{
+    fflush(stderr);
+    dup2(own_errors, 2);
+    close(own_errors);
+    FILE *f = fopen(notes, "rb");
+    size_t n = f ? fread(said, 1, sizeof said - 1, f) : 0;
+    if (f)
+        fclose(f);
+    said[n] = 0;
+    remove(notes);
 }
 
 /* --- GitHub's answer --------------------------------------------------------------- */
@@ -90,6 +115,78 @@ static void versions(void)
     T(update_is_newer("0.100", "0.99") && update_is_newer("1.0", "0.99") && !update_is_newer("0.9", "0.10"));
     T(update_is_newer("0.33.1", "0.33") && !update_is_newer("0.33", "0.33.1") && !update_is_newer("0.33.0", "0.33"));
     T(!update_is_newer("", "0.33") && !update_is_newer("x", "y"));
+}
+
+/* --- The two ways to ask: a stand-in for GitHub ---------------------------------------- */
+
+#define PAGE "https://github.com/zozo787/recoded-port/releases/tag/"
+#define REFUSED "HTTP/2 403 \r\nX-RateLimit-Limit: 60\r\nx-ratelimit-remaining: 0\r\nx-ratelimit-reset: 1\r\n\r\n"
+#define WHY(address) "{\"message\":\"API rate limit exceeded for " address ". (But here's the good news)\",\"documentation_url\":\"x\"}"
+#define FOUND "HTTP/1.1 200 OK\r\nx-ratelimit-limit: 60\r\nx-ratelimit-remaining: 57\r\n\r\n"
+
+static const char *api_heads, *api_sends, *page_heads;
+static int asked_api, asked_page;
+
+static int stand_in(const char *address, const char *path, long most, int follow, Answer *out)
+{
+    int is_api = !strcmp(address, UPDATE_NEWS);
+    T(is_api ? follow : !follow && !strcmp(address, UPDATE_PAGE));
+    ++*(is_api ? &asked_api : &asked_page);
+    if (is_api && api_sends)
+        write_file(path, api_sends, strlen(api_sends));
+    update_heads(is_api ? api_heads : page_heads, out);
+    return out->code != 0;
+}
+
+static int search(const char *path, const char *notes, const char *heads, const char *sends, const char *page, Update *u)
+{
+    api_heads = heads, api_sends = sends, page_heads = page;
+    asked_api = asked_page = 0;
+    memset(u, 'x', sizeof *u);
+    hear(notes);
+    int found = update_search(path, stand_in, u);
+    heard(notes);
+    T(asked_api == 1 && asked_page == (found != UPDATE_PACKAGE)); /* once each: never again and again */
+    FILE *left = fopen(path, "rb");
+    T(!left);
+    if (left)
+        fclose(left);
+    return found;
+}
+
+static void two_ways(const char *path, const char *notes)
+{
+    static const char good[] = NEWS("v0.40", MAC "," WINDOWS), moved[] = "HTTP/2 302\r\nlocation: " PAGE "v0.41\r\n\r\n";
+    Answer is;
+    Update u;
+    char version[16] = "";
+    update_heads("HTTP/1.1 200 Connection established\r\n\r\nHTTP/1.1 301 Moved\r\nLocation: https://a/\r\n\r\n" REFUSED, &is);
+    T(is.code == 403 && !*is.to && !strcmp(is.limit, "60") && !strcmp(is.left, "0") && is.again == 1); /* the last one's only */
+    update_heads("", &is);
+    T(!is.code && !*is.to && !*is.left && !is.again);
+    update_heads("HTTP/2 302\nLOCATION:  https://a/b\nx-ratelimit-remaining: 123456789012345", &is);
+    T(is.code == 302 && !strcmp(is.to, "https://a/b") && !*is.left);
+
+    T(update_read_page(PAGE "v0.41", version) && !strcmp(version, "0.41"));
+    T(!update_read_page(PAGE "v0.41-beta", version) && !update_read_page(PAGE "0.41", version) && !update_read_page(PAGE "v", version));
+    T(!update_read_page(PAGE "v0.41?x", version) && !update_read_page(PAGE "v0.41/", version) && !update_read_page(PAGE "v1.2.3.4.5.6.7.8.9", version));
+    T(!update_read_page("https://github.com/other/recoded-port/releases/tag/v0.41", version) && !update_read_page("http://github.com/zozo787/recoded-port/releases/tag/v0.41", version));
+    T(!update_read_page("https://example.com/?" PAGE "v0.41", version) && !update_read_page("", version) && !strcmp(version, "0.41"));
+
+    T(search(path, notes, FOUND, good, "", &u) == UPDATE_PACKAGE && !strcmp(u.version, "0.40") && u.size == 3);
+    T(strstr(said, "GitHub's API answered 200 (requests left: 57 of 60)") && !strstr(said, "page"));
+    T(search(path, notes, REFUSED, WHY("203.0.113.7"), moved, &u) == UPDATE_VERSION); /* seen for real: 403 */
+    T(!strcmp(u.version, "0.41") && !*u.address && !u.size); /* nothing to install it from */
+    T(strstr(said, "answered 403 (requests left: 0 of 60, all again in ") && strstr(said, "API rate limit exceeded for ... (But here's the good news)"));
+    T(strstr(said, "GitHub's page answered 302: version 0.41") && !strstr(said, "203.0"));
+    T(search(path, notes, REFUSED, WHY("2001:db8:85a3::8a2e:370:7334"), moved, &u) == UPDATE_VERSION && !strstr(said, "2001") && !strstr(said, "7334"));
+    T(search(path, notes, "HTTP/2 403\r\n\r\n", "<html>", moved, &u) == UPDATE_VERSION && strstr(said, "GitHub's API answered 403\n"));
+    T(search(path, notes, "", 0, moved, &u) == UPDATE_VERSION && strstr(said, "GitHub's API: no answer"));
+    T(search(path, notes, FOUND, NEWS("v0.40", ""), moved, &u) == UPDATE_VERSION && !strcmp(u.version, "0.41") && strstr(said, "no package for this system"));
+    T(search(path, notes, REFUSED, good, "", &u) == UPDATE_NOT_KNOWN && !*u.version && !*u.address && strstr(said, "GitHub's page: no answer")); /* what comes with a refusal is not news */
+    T(search(path, notes, REFUSED, "", "HTTP/2 429\r\n\r\n", &u) == UPDATE_NOT_KNOWN && strstr(said, "GitHub's page answered 429: no version in it"));
+    T(search(path, notes, REFUSED, "", "HTTP/2 302\r\nlocation: https://example.com/v0.41\r\n\r\n", &u) == UPDATE_NOT_KNOWN && !strstr(said, "example"));
+    T(search(path, notes, REFUSED, "", "HTTP/2 200\r\nlocation: " PAGE "v0.41\r\n\r\n", &u) == UPDATE_NOT_KNOWN);
 }
 
 /* --- The package ---------------------------------------------------------------------- */
@@ -349,33 +446,24 @@ static void places(const char *beginning) {} /* no application of this system's 
 /* What the log says of an update that fails, or not: never the player's folder. */
 static void says_nothing_of(const char *beginning, const char *notes)
 {
-    static char said[1 << 16];
     char folder[700], missing[800];
     const char *end = strrchr(beginning, '/');
     snprintf(folder, sizeof folder, "%.*s", end ? (int)(end - beginning) : 0, beginning);
     snprintf(missing, sizeof missing, "%s/no folder of ann's/", folder);
     journal_home(folder);
-    fflush(stderr);
-    int own = dup(2);
-    T(freopen(notes, "wb", stderr) != 0);
+    hear(notes);
     places(beginning); /* some fail there, on a Mac */
     strcat(missing, "x.app");
     T(!update_can_put(missing));
     T(!update_fetch("http://127.0.0.1/x", missing, 1000));
-    fflush(stderr);
-    dup2(own, 2);
-    close(own);
-    FILE *f = fopen(notes, "rb");
-    size_t n = f ? fread(said, 1, sizeof said - 1, f) : 0;
-    if (f)
-        fclose(f);
-    said[n] = 0;
+    Answer is;
+    T(!update_ask("http://127.0.0.1/x", missing, 1000, 1, &is) && !is.code);
+    heard(notes);
     T(strstr(said, "nothing can be written at ~/...") && strstr(said, "/usr/bin/curl --fail: ended with "));
 #if defined(__APPLE__)
     T(strstr(said, "/usr/bin/hdiutil attach: ended with ")); /* what is not a disk image */
 #endif
     T(*folder && !strstr(said, folder) && !strstr(said, "ann's"));
-    remove(notes);
 }
 #else
 static void says_nothing_of(const char *beginning, const char *notes) { places(beginning); }
@@ -383,12 +471,14 @@ static void says_nothing_of(const char *beginning, const char *notes) { places(b
 
 int main(int count, char **words)
 {
-    char path[600];
+    char path[600], notes[600];
     if (count < 2)
         return 2;
     snprintf(path, sizeof path, "%s.tmp", words[1]);
     answers();
     versions();
+    snprintf(notes, sizeof notes, "%s.said", words[1]);
+    two_ways(path, notes);
     digests(path);
     unzips(path);
     says_nothing_of(words[1], path);

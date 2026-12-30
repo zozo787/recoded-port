@@ -67,7 +67,7 @@ opens the system's frameworks when it starts.
 | `journal.c`, `journal.h`, `told.h` | The journal: what went on, counted and written in `Recoded.log`. The game's side tells of each frame it sends (`told.h`). |
 | `saved_game.c`, `saved_game.h` | What a save holds, for the launcher: place, level, time, munny, difficulty. The names of places and what the chips give are read in the player's ROM (`db/&.p2`, `db/db.p2`, `ui/smx_map.z`), as the game does. |
 | `settings.c`, `settings.h` | The player's choices, in one file with a part for each kind; it takes those of the files each kind had until 0.36. |
-| `update.c`, `update.h` | A new version: what GitHub answers about the last release, the package's SHA-256, and the reading of a zip. Each system's `update_*.c` fetches the package and puts it in the application's place. |
+| `update.c`, `update.h` | A new version: the two ways to ask GitHub for the last release and what it answers, the package's SHA-256, and the reading of a zip. Each system's `update_*.c` fetches the package and puts it in the application's place. |
 | `app.c`, `app.h` | What the applications do, whatever the system: their commands and options, the player's files, the device that plays, and the settings' window. Before the game that window is the launcher (the ROM, the options, Play); during it, it opens again from the menu. |
 
 The files of each system: [mac](../src/mac/README.md), [windows](../src/windows/README.md).
@@ -123,13 +123,19 @@ thread asks GitHub for the last published release (a draft is not seen). A newer
 downloaded, compared with the SHA-256 that GitHub gives, and put in the application's place
 by changes of name, so that the old one stays if anything fails; the launcher then opens
 again, or the next start is the new one if the game was started meanwhile. The settings
-keep whether this is on, and the last version put there: each is put there once. The game follows
+keep whether this is on, and the last version put there: each is put there once. "Check for
+Updates" does the same when the player asks, and says what came of it even when that is
+nothing; with automatic updates off, it only tells of the new version. GitHub's API can
+refuse (403: it takes 60 questions an hour from one address): the page of the last release
+is then asked, once, and the address it leads to has the version. Without the SHA-256,
+nothing is installed from it: the player is given the page. The game follows
 the system's time zone; a pause of more than half a second (the computer asleep)
 is not caught up with. Help > Diagnosis shows how things are now, for reports.
 
 The journal, `Recoded.log`, is what to join to a report. Each start begins with
 the date, the version, the computer and its system, and the settings (not where
-the ROM is). While the game runs, every ten seconds say: pictures made and shown
+the ROM is). While the game runs, every ten seconds (every minute while it is paused
+or its window hidden) say: pictures made and shown
 a second, the longest time between two and how many came late; what each took (the
 3D, copying, reading the ROM); for the 3D by the graphics chip, what the processor
 prepared, how long the chip was waited for, its own work (Metal and Direct3D say
@@ -144,14 +150,20 @@ whether the player had just been hit; a picture that those ready in advance made
 for is only counted. At once, with the time: pieces of the scene that go and come
 back within twenty frames; no picture for two seconds; a new place, a step of the
 story, a rift left and whether it was to its end; the settings that change; a
-controller, a version; the save written; and where the program was if it stops by an
-error. "the end" is the last line of a start that ended well. Past 3 MB the file
+controller, a version, what GitHub answered about it; the save written; what changes
+round the game (a pause, the window, full screen, the display, the power, the heat, the
+sound output, the settings open, the computer asleep), five times a minute at most for
+each; and where the program was if it stops by an error. The last lines of a start that
+ended well are the whole game in one ("in all") and "the end". Past 3 MB the file
 becomes `Recoded-before.log` and another begins.
 
 The player's own folder bears their name: `journal_clean` writes `~` for it, in what
 is noted and, at the start, in what the versions before had left in the file. Lines
 written another way must have no path; what the system's programs say is noted only
-when an update fails. Nothing of the journal is sent anywhere.
+when an update fails, and what GitHub says when it refuses, without the player's Internet
+address, which it gives there. Of a display or a sound output it notes the size or the
+kind, never the name: people name them after themselves. Controllers keep theirs, which
+is the model's. Nothing of the journal is sent anywhere.
 
 ## Where the game touches the hardware
 

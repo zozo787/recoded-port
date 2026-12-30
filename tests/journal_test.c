@@ -1,6 +1,6 @@
 /* What the journal notes (../src/journal.c), with a made-up game: what a report
-   needs is there, an ordinary game gives no line of its own, and no folder of the
-   player's is in it. */
+   needs is there, an ordinary game gives no line of its own, what nobody looks at
+   is not late, and no folder of the player's is in it. */
 #include <stdio.h>
 
 static char written[200000];
@@ -31,6 +31,7 @@ static int lines_with(const char *words)
 static double now = 100;
 static Told game = {.polygons = 1000, .vertices = 3000, .sight = {0, 0, 4096}, .mission = 101, .entry = 1, .world = 1, .room = 2, .progress = 8, .objective = 3, .health = 54, .full_health = 60};
 static Drawn chip; /* the 3D of each picture */
+static int frozen; /* the scene is not drawn */
 
 static void pictures(int count, double took, double drawing)
 {
@@ -42,7 +43,7 @@ static void pictures(int count, double took, double drawing)
         journal_picture(now);
         journal_shown(now);
         journal_watch(now);
-        if (i % 2 == 0) {
+        if (i % 2 == 0 && !frozen) {
             game.frame += 2;
             journal_told(&game);
         }
@@ -86,6 +87,194 @@ static void begin(void)
     journal_say(text, sizeof text, now);
     length = 0;
     *written = 0;
+}
+
+static const char *account(void)
+{
+    static char text[9000];
+    journal_say(text, sizeof text, now);
+    return text;
+}
+
+/* Start, as the game sees it; the test's clock is not the computer's. */
+static void press_start(void)
+{
+    journal_keys(8);
+    start_at = now;
+    journal_keys(0);
+}
+
+/* Paused, or hidden: counted apart; the picture that comes after is not late. */
+static void away(void)
+{
+    begin();
+    pictures(120, 0.0167, 0.002);
+    press_start();
+    frozen = 1;
+    pictures(150, 0.0167, 0.002);
+    T(lines_with("the game is paused, by Start\n") == 1 && lines_with("\n") == 1 && journal_away());
+    pictures(5, 0.050, 0.030);
+    const char *said = account();
+    T(strstr(said, "5 seconds, 2.5 of them in view (hidden 0.0, paused 2.3): 59.9 pictures/s") && strstr(said, "longest 17 ms, 0 late; on screen") && !strstr(said, "seen late"));
+    T(strstr(said, "out of view: ") && strstr(said, " of work each, most 35.0\n") && strstr(said, "; health 54 of 60, least 54, hit 0 times"));
+    pictures(300, 0.0167, 0.002);
+    said = account();
+    T(strstr(said, "5 seconds, 0.0 of them in view (hidden 0.0, paused 5.0)\nout of view: 59.9 pictures/s, 7.0 ms of work each, most 7.0\nmission 101"));
+    T(!strstr(said, "work: ") && !strstr(said, "scene: ") && strstr(said, "health 54 of 60, least 54, hit 0 times"));
+    now += 0.4; /* the first one after takes long */
+    frozen = 0;
+    length = 0, *written = 0;
+    pictures(1, 0.0167, 0.002);
+    T(lines_with("the game goes on, after 8 s\n") == 1 && !journal_away());
+    pictures(1, 0.060, 0.002);
+    pictures(60, 0.0167, 0.002);
+    said = account();
+    T(strstr(said, ", 0 late; on screen") && !strstr(said, "seen late") && lines_with("\n") == 1);
+    pictures(1, 0.060, 0.002); /* and those that follow count again */
+    pictures(60, 0.0167, 0.002);
+    said = account();
+    T(strstr(said, "seen late: 60 ms") && !strstr(said, "in view (") && !strstr(said, "out of view"));
+
+    /* Without Start, or in no mission, it is no pause; what is late is late. */
+    begin();
+    frozen = 1;
+    pictures(100, 0.0167, 0.002);
+    pictures(1, 0.060, 0.002);
+    T(!journal_away() && !*written && strstr(account(), "seen late: 60 ms"));
+    frozen = 0;
+    pictures(4, 0.0167, 0.002);
+    game.mission = -1;
+    pictures(4, 0.0167, 0.002);
+    press_start();
+    frozen = 1;
+    pictures(100, 0.0167, 0.002);
+    T(!journal_away() && !lines_with("paused"));
+    frozen = 0;
+    game.mission = 101;
+    pictures(4, 0.0167, 0.002);
+
+    /* The window goes and comes back: the time it takes is not the game's. */
+    begin();
+    pictures(120, 0.0167, 0.002);
+    now += 0.565;
+    journal_hidden(1, now);
+    journal_shown(now);
+    pictures(180, 0.0167, 0.002);
+    pictures(3, 0.200, 0.190);
+    now += 0.530;
+    journal_hidden(0, now);
+    journal_shown(now);
+    pictures(1, 0.300, 0.002);
+    pictures(100, 0.0167, 0.002);
+    T(lines_with("the window is hidden; the game goes on\n") == 1 && lines_with("the window is seen again, after 4 s\n") == 1 && lines_with("\n") == 2);
+    said = account();
+    T(strstr(said, "9 seconds, 3.0 of them in view (hidden 4.1, paused 0.0): 59.9 pictures/s, longest 17 ms, 0 late; on screen 59.9/s, longest 17 ms, 0 late\n") && !strstr(said, "seen late"));
+    journal_hidden(1, now);
+    T(lines_with("hidden; the game goes on") == 2);
+    for (int i = 0; i < 20; i++) /* it flickers */
+        journal_hidden(i & 1, now += 0.5);
+    T(lines_with("the window is") == 5 && lines_with("it changes often") == 1);
+    journal_hidden(0, now);
+    now += 61;
+    journal_hidden(1, now);
+    T(lines_with("the window is") == 6);
+    journal_hidden(0, now);
+    now += 1.1;
+    pictures(60, 0.0167, 0.002);
+
+    /* A life that comes to its end is 0. */
+    begin();
+    game.health = 0;
+    pictures(2, 0.0167, 0.002);
+    game.health = 60;
+    pictures(2, 0.0167, 0.002);
+    T(strstr(account(), "health 60 of 60, least 0, hit 1 times"));
+    pictures(2, 0.0167, 0.002);
+    T(strstr(account(), "health 60 of 60, least 60, hit 0 times"));
+    game.health = 54;
+    pictures(2, 0.0167, 0.002);
+
+    /* The computer slept: no picture is late for it. */
+    journal_watch(now);
+    begin();
+    now += 600;
+    journal_watch(now);
+    pictures(100, 0.0167, 0.002);
+    said = account();
+    T(lines_with("nothing ran for 600 s: the computer slept") == 1 && lines_with("\n") == 1 && strstr(said, "0 late; on screen") && !strstr(said, "seen late"));
+}
+
+/* The output: its gaps, those the player heard and the others; when it stops. */
+static void sound(void)
+{
+    unsigned asked = 480;
+    begin();
+    journal_counts(3, 4, asked, 7, 1, now);
+    account();
+    T(!strcmp(journal_sound("playing"), "playing"));
+    for (int i = 0; i < 100; i++) {
+        pictures(1, 0.0167, 0.002);
+        journal_counts(3 + (i > 50), 4 + 2 * (i > 50), asked += 480, 7 + (i > 20) + (i > 60), i < 40, now);
+    }
+    T(!*written && strstr(account(), "in view: 1 pictures shown twice, 2 not shown; sound gaps: 1 heard, 1 not\n"));
+    journal_hidden(1, now);
+    journal_counts(50, 60, asked += 480, 20, 1, now);
+    pictures(10, 0.0167, 0.002);
+    T(strstr(account(), "sound gaps: 0 heard, 11 not\n"));
+    journal_hidden(0, now);
+    now += 1.1;
+    length = 0, *written = 0;
+    for (int i = 0; i < 300; i++) {
+        pictures(1, 0.0167, 0.002);
+        journal_counts(50, 60, asked, 20, 1, now);
+    }
+    T(lines_with("the sound output asks for nothing any more\n") == 1 && lines_with("\n") == 1 && strstr(journal_sound("playing"), "asks for nothing since"));
+    journal_counts(50, 60, asked += 480, 21, 1, now += 0.1);
+    T(lines_with("the sound output asks again, after 6 s\n") == 1 && !strcmp(journal_sound("playing"), "playing"));
+}
+
+static Around round_it;
+static void look(double seconds)
+{
+    for (double t = 0; t < seconds; t += 0.25)
+        journal_around(&round_it, now += 0.25);
+}
+
+/* The window, the display, the power: each change once, a size once it stays. */
+static void around(void)
+{
+    length = 0, *written = 0;
+    round_it = (Around){.wide = 684, .high = 776, .display_wide = 1920, .display_high = 1080, .beat = 60, .scale = 1, .heat = "none", .sound = "playing", .output = "DisplayPort, 48000 a second"};
+    look(5);
+    T(lines_with("window 684 x 776; display 1920 x 1080 at 1, 60 a second at most; power: mains; heat: none; sound output: playing, DisplayPort, 48000 a second\n") == 1 && lines_with("\n") == 1);
+    length = 0, *written = 0;
+    for (int i = 0; i < 40; i++) {
+        round_it.wide++;
+        look(0.25);
+    }
+    T(!*written);
+    look(3);
+    T(lines_with("the window's size: 724 x 776\n") == 1 && lines_with("\n") == 1);
+    round_it.full = 1, round_it.wide = 1470, round_it.high = 923;
+    look(3);
+    round_it.settings = 1;
+    look(3);
+    round_it.settings = 0;
+    look(3);
+    T(lines_with(" full screen\n") == 1 && lines_with("the window's size: 1470 x 923\n") == 1 && lines_with("the settings are open; the game goes on\n") == 1 && lines_with("the settings are closed\n") == 1
+      && lines_with("\n") == 5);
+    length = 0, *written = 0;
+    round_it.display_wide = 1470, round_it.display_high = 956, round_it.scale = 2;
+    round_it.battery = round_it.frugal = 1;
+    round_it.heat = "fair";
+    round_it.sound = "stopped: error 6";
+    strcpy(round_it.output, "built in, 44100 a second");
+    look(3);
+    T(lines_with("the window is on another display, or it has changed: 1470 x 956 at 2, 60 a second at most\n") == 1 && lines_with("power: battery, the computer saves it\n") == 1);
+    T(lines_with("heat: fair\n") == 1 && lines_with("sound output: stopped: error 6\n") == 1 && lines_with("the sound goes to another output: built in, 44100 a second\n") == 1 && lines_with("\n") == 5);
+    round_it.frugal = 0, round_it.battery = -1;
+    look(1);
+    T(lines_with("power: not known\n") == 1);
 }
 
 int main(void)
@@ -228,6 +417,13 @@ int main(void)
     pictures(60, 0.0167, 0.002);
     journal_say(text, sizeof text, now);
     T(strstr(text, "2 refused, 1 unseen") && strstr(text, "between: 30 made, 4 not (2 for the camera's jump), 990 of 1000 shapes known"));
+
+    away();
+    sound();
+    around();
+    pictures(60, 0.0167, 0.002);
+    account();
+    T(journal_say_all(text, sizeof text, now) > 0 && strstr(text, " of them in view (hidden 9, paused 8): on screen ") && strstr(text, "pieces gone 3 times; sound gaps: 9 heard, 12 not"));
 
     /* When all goes wrong, whoever holds what; and no room. */
     begin();

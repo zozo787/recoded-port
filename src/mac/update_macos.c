@@ -72,6 +72,28 @@ static int run(const char *const words[])
 }
 #define RUN(...) run((const char *const[]){__VA_ARGS__, 0})
 
+int update_ask(const char *address, const char *path, long most, int follow, Answer *out)
+{
+    char size[24], heads[1100];
+    static char text[1 << 16];
+    size_t n = 0;
+    snprintf(size, sizeof size, "%ld", most);
+    snprintf(heads, sizeof heads, "%s.heads", path);
+    unlink(path);
+    unlink(heads);
+    RUN("/usr/bin/curl", "--silent", "--show-error", follow ? "--location" : "--no-location", "--proto", "=https", "--connect-timeout", "15",
+        "--max-time", "60", "--max-filesize", size, "--user-agent", "Recoded", "--dump-header", heads, "--output", path, address);
+    FILE *f = fopen(heads, "rb");
+    if (f) {
+        n = fread(text, 1, sizeof text - 1, f);
+        fclose(f);
+    }
+    text[n] = 0;
+    unlink(heads);
+    update_heads(text, out);
+    return out->code != 0;
+}
+
 int update_fetch(const char *address, const char *path, long most)
 {
     char size[24];

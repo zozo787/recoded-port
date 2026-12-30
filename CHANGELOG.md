@@ -2,6 +2,17 @@
 
 Each release takes its text from here: the part under its number. One line for each paragraph: GitHub would keep the line ends.
 
+## 0.39
+
+- **"Check for Updates"**, in the launcher under the View tab: it looks for a new version at once, as often as you like, and always says what came of it. It works with Automatic Updates unticked too, and then only tells you that a version is out
+- A new version is found even when GitHub refuses the launcher's question. A log showed four such refusals in a few minutes (error 403), three of them while 0.38 was out, and the launcher said nothing. It now asks GitHub's ordinary page as well; that page gives the version only, not what is needed to check the file, so the launcher shows the **Download…** button instead of installing. Why GitHub refused is not known for certain: it takes a limited number of questions an hour from one Internet address
+- The log says what GitHub answered to each search, how many questions it still takes and why it refuses, without your Internet address
+- The log tells what goes on round the game: a pause, the window hidden or resized, full screen, another display, the battery and power saving, the sound output that stops or changes, the computer asleep. Pictures are no longer counted as late while the window is hidden or the game paused, and a last line sums up the whole game
+
+If you have 0.33 or later, the launcher installs this version by itself. If it does not, GitHub may have refused its question: open it again later, or take Help > Latest Version…
+
+Known issues: those of 0.38. Keep a copy of your save.
+
 ## 0.38
 
 - In fights, the graphics chip has about a third less to do for each picture, with Metal, Direct3D 11 and Vulkan: fewer falls in FPS during combos and when Sora is hit, with the same picture

@@ -20,6 +20,7 @@
 #include <d2d1.h>
 #include <dbt.h>
 #include <dwmapi.h>
+#include <mmdeviceapi.h>
 #include <mmsystem.h>
 #include <psapi.h>
 #include <shellapi.h>
@@ -351,10 +352,29 @@ static void draw_gdi(void)
     drawn_by = "GDI";
 }
 
+static int is_dark; /* the display is off */
+
+/* Reduced, on another desktop, or behind a dark display. Windows does not say
+   that other windows cover it. */
+int sys_hidden(void)
+{
+    static HRESULT(WINAPI * ask)(HWND, DWORD, void *, DWORD);
+    static int tried;
+    DWORD apart = 0;
+    if (!tried++) {
+        HMODULE library = LoadLibraryW(L"dwmapi.dll");
+        ask = library ? (void *)GetProcAddress(library, "DwmGetWindowAttribute") : 0;
+    }
+    if (is_dark || IsIconic(window))
+        return 1;
+    return ask && SUCCEEDED(ask(window, 14 /* DWMWA_CLOAKED */, &apart, sizeof apart)) && apart;
+}
+
 static void show(void)
 {
     static int any, pointed, missed;
     unsigned *picture[2], *last[2];
+    journal_hidden(sys_hidden(), journal_now());
     int scales[2], widths[2], changed[2] = {0, 0}, fresh = front_take(picture, last, scales, widths);
     any |= fresh;
     if (fresh)
@@ -727,6 +747,110 @@ static double memory_used(void) /* in MB */
     return ask && ask(GetCurrentProcess(), &is, sizeof is) ? (double)(is.PrivateUsage ? is.PrivateUsage : is.WorkingSetSize) / (1 << 20) : 0;
 }
 
+/* What the sound goes to: the kind, not the name, which may be someone's. The
+   system tells when it changes, from a thread of its own; it is asked then. */
+static _Atomic int output_changed = 1;
+
+static HRESULT WINAPI ears_query(IMMNotificationClient *self, REFIID id, void **out) { (void)id; *out = self; return S_OK; }
+static ULONG WINAPI ears_count(IMMNotificationClient *self) { (void)self; return 1; }
+static HRESULT WINAPI ears_state(IMMNotificationClient *self, LPCWSTR id, DWORD state) { (void)self, (void)id, (void)state; return S_OK; }
+static HRESULT WINAPI ears_device(IMMNotificationClient *self, LPCWSTR id) { (void)self, (void)id; return S_OK; }
+static HRESULT WINAPI ears_property(IMMNotificationClient *self, LPCWSTR id, const PROPERTYKEY key) { (void)self, (void)id, (void)key; return S_OK; }
+static HRESULT WINAPI ears_default(IMMNotificationClient *self, EDataFlow flow, ERole role, LPCWSTR id)
+{
+    (void)self, (void)id;
+    if (flow == eRender && role == eConsole)
+        output_changed = 1;
+    return S_OK;
+}
+
+static void say_output(char *text, size_t size)
+{
+    static const GUID maker = {0xBCDE0395, 0xE52F, 0x467C, {0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E}};
+    static const GUID all = {0xA95664D2, 0x9614, 0x4F35, {0xA7, 0x46, 0xDE, 0x8D, 0xB6, 0x36, 0x17, 0xE6}};
+    static const PROPERTYKEY form = {{0x1DA5D803, 0xD492, 0x4EDD, {0x8C, 0x23, 0xE0, 0xC0, 0xFF, 0xEE, 0x7F, 0x0E}}, 0};
+    static const char *const kinds[] = {"on the network", "loudspeakers", "a line", "headphones", "a microphone", "a headset", "a handset", "digital", "S/PDIF", "HDMI or DisplayPort"};
+    static IMMNotificationClientVtbl does = {ears_query, ears_count, ears_count, ears_state, ears_device, ears_device, ears_default, ears_property};
+    static IMMNotificationClient ears = {&does};
+    static IMMDeviceEnumerator *devices;
+    static int tried;
+    IMMDevice *device = 0;
+    IPropertyStore *store = 0;
+    if (!tried++ && SUCCEEDED(CoCreateInstance(&maker, 0, CLSCTX_INPROC_SERVER, &all, (void **)&devices)))
+        IMMDeviceEnumerator_RegisterEndpointNotificationCallback(devices, &ears);
+    if (!devices || FAILED(IMMDeviceEnumerator_GetDefaultAudioEndpoint(devices, eRender, eConsole, &device)))
+        return;
+    PROPVARIANT is = {0};
+    if (SUCCEEDED(IMMDevice_OpenPropertyStore(device, STGM_READ, &store))) {
+        IPropertyStore_GetValue(store, &form, &is);
+        IPropertyStore_Release(store);
+    }
+    IMMDevice_Release(device);
+    snprintf(text, size, "%s", is.vt == VT_UI4 && is.ulVal < sizeof kinds / sizeof kinds[0] ? kinds[is.ulVal] : "of another kind");
+}
+
+static DEVMODEW display_now(void)
+{
+    MONITORINFOEXW display = {.cbSize = sizeof display};
+    DEVMODEW mode = {.dmSize = sizeof mode};
+    if (GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), (MONITORINFO *)&display))
+        EnumDisplaySettingsW(display.szDevice, ENUM_CURRENT_SETTINGS, &mode);
+    return mode;
+}
+
+void sys_look(Around *is)
+{
+    static char output[60];
+    static RECT r;
+    if (!IsIconic(window)) /* it keeps the size it had */
+        GetClientRect(window, &r);
+    is->wide = r.right, is->high = r.bottom, is->full = full_screen;
+    static DEVMODEW mode;
+    static HMONITOR on;
+    static int times;
+    HMONITOR monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+    if (monitor != on || times++ % 8 == 0) /* every two seconds: this one takes its time */
+        mode = display_now();
+    on = monitor;
+    is->display_wide = (int)mode.dmPelsWidth, is->display_high = (int)mode.dmPelsHeight, is->beat = (int)mode.dmDisplayFrequency;
+    is->scale = GetDpiForWindow(window) / 96.0;
+    is->settings = settings && IsWindowVisible(settings);
+    SYSTEM_POWER_STATUS power = {.ACLineStatus = 255};
+    GetSystemPowerStatus(&power);
+    is->battery = power.ACLineStatus == 255 ? -1 : power.ACLineStatus == 0;
+    is->frugal = power.SystemStatusFlag == 1;
+    is->sound = sound_state;
+    if (output_changed) {
+        output_changed = 0;
+        *output = 0;
+        say_output(output, sizeof output);
+    }
+    memcpy(is->output, output, sizeof output);
+}
+
+/* The computer sleeps and wakes; its display, for which the window has asked. */
+static const GUID display_state = {0x6FE69556, 0x704A, 0x47A0, {0x8F, 0x24, 0xC2, 0x8D, 0x93, 0x6F, 0xDA, 0x47}};
+
+static void on_power(WPARAM what, LPARAM more)
+{
+    const POWERBROADCAST_SETTING *is = (const POWERBROADCAST_SETTING *)more;
+    if (what == PBT_APMSUSPEND)
+        journal_note("the computer goes to sleep");
+    if (what == PBT_APMRESUMEAUTOMATIC)
+        journal_note("the computer is awake again");
+    if (what != PBT_POWERSETTINGCHANGE || !is || !IsEqualGUID(&is->PowerSetting, &display_state))
+        return;
+    int dark = *is->Data == 0; /* 1: lit, 2: about to go dark */
+    if (dark != is_dark)
+        journal_note(dark ? "the display goes dark" : "the display is lit again");
+    is_dark = dark;
+}
+
+static void hear_power(void)
+{
+    RegisterPowerSettingNotification(window, &display_state, DEVICE_NOTIFY_WINDOW_HANDLE);
+}
+
 void sys_say_now(char *text, size_t size)
 {
     int pad = app_active_pad(), at;
@@ -734,17 +858,14 @@ void sys_say_now(char *text, size_t size)
     GetClientRect(window, &r);
     SYSTEM_POWER_STATUS power = {0};
     GetSystemPowerStatus(&power);
-    MONITORINFOEXW display = {.cbSize = sizeof display};
-    DEVMODEW mode = {.dmSize = sizeof mode};
-    if (GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), (MONITORINFO *)&display))
-        EnumDisplaySettingsW(display.szDevice, ENUM_CURRENT_SETTINGS, &mode);
+    DEVMODEW mode = display_now();
     at = snprintf(text, size,
                   "window: %ld x %ld%s%s%s on a display of %lu x %lu at %u dpi, %lu a second; %s\n"
                   "power: %s%s; memory: %.0f MB\n"
                   "sound output: %s\nstylus: %d presses, last at %ld,%ld\ncontrollers: %d",
-                  r.right, r.bottom, full_screen ? ", full screen" : "", GetForegroundWindow() == window ? "" : ", not in front", IsIconic(window) ? ", not seen" : "",
+                  r.right, r.bottom, full_screen ? ", full screen" : "", GetForegroundWindow() == window ? "" : ", not in front", sys_hidden() ? ", not seen" : "",
                   mode.dmPelsWidth, mode.dmPelsHeight, GetDpiForWindow(window), mode.dmDisplayFrequency, drawn_by, power.ACLineStatus == 0 ? "battery" : "mains",
-                  power.SystemStatusFlag ? ", battery saver" : "", memory_used(), sound_state, presses, last_press.x, last_press.y, pads_count());
+                  power.SystemStatusFlag ? ", battery saver" : "", memory_used(), journal_sound(sound_state), presses, last_press.x, last_press.y, pads_count());
     for (int i = 0; i < pads_count() && (size_t)at + 200 < size; i++) {
         at += snprintf(text + at, size - (size_t)at, "\n%s", i == pad ? "* " : "- ");
         at += pads_say(i, text + at, (unsigned)(size - (size_t)at));
@@ -992,6 +1113,7 @@ static LRESULT CALLBACK on_message(HWND w, UINT message, WPARAM a, LPARAM b)
         return 0;
     }
     case WM_DEVICECHANGE: pads_changed(); return 1;
+    case WM_POWERBROADCAST: on_power(a, b); return 1;
     case WM_CLOSE: case WM_ENDSESSION:
         if (message == WM_CLOSE || a)
             leave(0);
@@ -1153,8 +1275,11 @@ void ui_show(Part p, int yes)
 
 void ui_enable(Part p, int yes)
 {
-    if (IsWindowEnabled(p) != (yes != 0))
-        EnableWindow(p, yes != 0);
+    if (IsWindowEnabled(p) == (yes != 0))
+        return;
+    if (!yes && GetFocus() == (HWND)p) /* it would keep the keys, and do nothing with them */
+        SetFocus(settings);
+    EnableWindow(p, yes != 0);
 }
 
 void ui_listen(void)
@@ -1418,6 +1543,7 @@ int main(void)
     if (!window)
         return 1;
     pads_changed();
+    hear_power();
     if (play_now)
         app_do(DO_PLAY, 0);
     if (!app_playing)
