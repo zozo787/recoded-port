@@ -27,4 +27,8 @@ typedef struct {
    it opens the menu of the field; in a scene it is also the way to skip it. */
 enum { PAUSE_NONE, PAUSE_ON, PAUSE_SKIPS }; /* the last: the scene was chosen to be skipped */
 
+/* The game's menu, one for the title, the field and the save points: its pages, in
+   the order of the game's own table (gPrimaryMenuFirstOverlayId), and none. */
+enum { MENU_CLOSED = -1, MENU_MAIN };
+
 #endif

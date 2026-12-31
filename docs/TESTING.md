@@ -27,7 +27,7 @@ runs on Linux; there, Wine can run the Windows one, `build/native/windows-x86_64
 | `KH_3D_FINE` | "24-bit Colours". 1: at 2 or 4, colours of 8 bits a channel from the renderer to the window, instead of 5: light and shade make no steps. On in the applications. |
 | `KH_3D_CRISP` | "Texture and Text Smoothing". 1: at 2 or 4, slanted lines without steps in the textures and in the texts and pictures in front of the 3D (`crisp.h`). On in the applications, for the screens without 3D too. |
 | `KH_3D_SMOOTH` | "60 FPS". 1, at 2 or 4: the game makes 30 frames a second in 3D; a moment halfway between two of them is drawn too, from the shapes of both, so 60 are shown, one refresh later. The shapes are paired as the new frame's camera sees both, so that a block is not taken for its neighbour when the camera turns fast; a jump of the camera gets no moment between (`KH_TRACE=camera`: its moves), and a body that turns on its heels keeps its form. With this or `KH_3D_WIDE`, the game's own tests of what is in view take in more (`kh_view_planes`, `kh_view_half`): what comes in is already there. `KH_TRACE=smooth` counts the shapes found from one frame to the next. On in the applications. |
-| `KH_3D_WIDE` | "Upper Screen in 16:9". 1, at 2 or 4: a picture of 16:9 (342 pixels of the DS across, not 256). The view goes on to the left and right, nothing is stretched; what the game shows near a border, in 2D or in flat 3D, moves to the picture's (`kh_spread`). Dialogues, menus and the lower screen keep 256; the application may stretch them. |
+| `KH_3D_WIDE` | "Upper Screen in 16:9". 1, at 2 or 4: a picture of 16:9 (342 pixels of the DS across, not 256). The view goes on to the left and right, nothing is stretched; what the game shows near a border, in 2D or in flat 3D, moves to the picture's (`kh_spread`); flat 3D with a texture is told by its depth, for the mark on an enemy stays on them. Dialogues, menus and the lower screen keep 256; the application may stretch them. |
 | `KH_SHOT_EVERY`, `KH_SHOT_DIR` | Write both screens as `shot_NNNNNN.png` every n frames into a directory that exists. |
 | `KH_SHOT_FROM` | The first frame `KH_SHOT_EVERY` counts from. |
 | `KH_MEM_DUMP` | `1`: with each screenshot, the main memory too, to compare two builds. |
@@ -100,13 +100,13 @@ They need no ROM. Every build runs them first, and stops when one fails;
 | `update_test.c` | New versions: GitHub's answer, also cut or altered; its refusals and the page asked then, with a stand-in for GitHub, and what the log says of them; the package's SHA-256; zips, damaged ones too; and on a Mac or Windows, an application replaced by another, or left as it was when the package is wrong. |
 | `controls_test.c` | The keys, the mouse's and the controllers' buttons, and the lines of the settings that keep the choices. |
 | `picture_test.c` | Where the two screens go in every arrangement of the options and several shapes of window, how they are drawn, and the parts of the settings for them and for the sound, damaged ones too. |
-| `raster_test.c` | The 3D renderer: simple frames whose picture is known, then random ones, which must be the same drawn 8 pixels at a time by several threads and pixel by pixel. |
+| `raster_test.c` | The 3D renderer: simple frames whose picture is known, then random ones, which must be the same drawn 8 pixels at a time by several threads and pixel by pixel. And who draws: the engine chosen, or the next one when there is no chip that can. |
 | `gpu_test.c` | The same frames as `raster_test.c`, drawn by this computer's graphics chip and by the processor. On Windows, by Microsoft's software one (`KH_GPU=warp`). Skipped on Linux, where `raster_test.c` runs the chip's program as C. |
 | `vulkan_test.c` | The same by Vulkan: on a Mac by MoltenVK, elsewhere if the computer has it; skipped otherwise. On Ubuntu, `mesa-vulkan-drivers` is enough. The build shows which chip has drawn. |
 | `shader_spirv.py --check` (in `tools`) | The program compiled for Vulkan is that of `raster_shader.h` as it is now. |
-| `between_test.c` | The pictures drawn between two of the game's at 60 FPS: the camera is where the game would have put it, however fast it turns; blocks that spin, and how far blocks are drawn. |
+| `between_test.c` | The pictures drawn between two of the game's at 60 FPS: the camera is where the game would have put it, however fast it turns; blocks that spin, and how far blocks are drawn. And what goes to the borders in 16:9: the code down both sides while a backdoor is looked for, not the mark on an enemy. |
 | `front_test.c` | The game's clock and the display's: with displays of 60 to 240 refreshes a second, no picture shown twice nor missed, though some take longer to draw; and the FPS counter, steady then, lower when something is lost. The time is simulated. |
-| `journal_test.c` | What the journal notes of a made-up game: late pictures, pieces that go and come back, the story, a game that stops, is paused or hidden, a scene skipped, what changes round it; nothing of an ordinary one, and never the player's folder. |
+| `journal_test.c` | What the journal notes of a made-up game: late pictures, pieces that go and come back, the story, a game that stops, is paused or hidden, a scene skipped, the menu, what changes round it; nothing of an ordinary one, and never the player's folder. |
 | `settings_test.c` | The settings' file: each part comes back whatever the others are, the files of 0.36 are taken once and removed only when the new one is written, and any file can be read. |
 | `console_test.c` | Decompression, checksums, division, roots, sorting and copies, against known results. |
 | `pads_test.c` | Every controller of `pads.txt`, the guess for the others, Sony's and Nintendo's reports. |
@@ -133,7 +133,15 @@ What `Recoded.log` holds is in [How the port works](HOW_IT_WORKS.md#the-applicat
 - "Paused" is the game's own pause, the box that Start opens, as the game itself says it is open. Only the player
   pauses the game: it goes on behind a hidden window and while the settings are open. One of less than two seconds has
   a single line, at its end. A scene skipped has a line of its own: the box was open for that, and its time counts as
-  paused. The menu of the field is no pause: the player is then in room -1.
+  paused. The menu is no pause: see below.
+- "The menu opens" and "the menu was open for N s" are of the game's own menu, the one Start opens in the field and the
+  one of a save point, with the time spent at each page, as the game itself says. What a player calls a pause is
+  often this. It hides nothing: its pictures count, and one that came late there says "in the menu". "In the menu for
+  N s", after the player's health, and "the menu opened N times" of the last line leave out the one of the title,
+  which loads the save. Meanwhile the player is in room -1, as also during a scene or a change of room.
+- "The window has not been in front for 1 s" is noted once that lasts a second, so it began a second before; "in front
+  again, after N s" counts from its beginning. Another application has the keys then, and the game goes on, seen.
+  Neither is said for the settings of the game nor for a hidden window, which have their own lines.
 - "The FPS counter at N at least" is the lowest value of "Show the FPS", shown or not, over the seconds in view from end
   to end and in a mission, then when that was and how many seconds were below 60. It counts what moves: a moment
   between two frames that could not be made is one less, though no picture was late; a change of room gives
@@ -149,8 +157,9 @@ What `Recoded.log` holds is in [How the port works](HOW_IT_WORKS.md#the-applicat
 - "Pieces gone" is counted, not seen: the scene lost a fifth of its polygons, then had nine tenths of them back
   within twenty frames. That is a defect, or a change of view, or the game's own doing: when a
   wall comes between Sora and the camera, the camera leaps forward and Sora leaves the picture. The line says how far
-  the camera went as they left: a defect is more likely when it hardly moved. It looks only at the game's
-  frames, not at the ones made between two of them for 60 FPS.
+  the camera went as they left: a defect is more likely when it hardly moved, but not beside a wall, where the game
+  hides Sora just before that leap, at the DS's own settings too. It looks only at the game's frames, not at the
+  ones made between two of them for 60 FPS.
 - Pictures "shown twice" and "not shown" are counted since the last account and in view, then, on the line of the
   display, since the start and wherever the window was.
 - "GitHub's API answered 403": it refused to say what the last release is. With "requests left: 0", its limit an

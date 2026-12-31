@@ -76,7 +76,7 @@ Controls tab, where the controller is chosen too.
 | Start | Return | Menu |
 | Select | Tab, Backspace or right Shift | Options |
 | D-pad | Arrows | D-pad or left stick |
-| Stylus | Left click on the lower screen | Right stick to aim, its click to touch |
+| Stylus | Left click on the lower screen | Right stick to aim (its sensitivity can be set), its click to touch |
 
 | Shortcut | Mac | Windows |
 |---|---|---|

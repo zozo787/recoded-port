@@ -266,6 +266,24 @@ int UpdatePanelActivation(void)
     return is;
 }
 
+/* The game's menu, for the journal: each of its pages is an overlay of its own, which
+   it loads as it turns to it; the title and the save points use the same. */
+extern int kh_game_LoadPrimarySubOverlay(int page);
+extern void kh_game_ShutdownOverlay(void);
+
+int LoadPrimarySubOverlay(int page)
+{
+    if (page >= MENU_MAIN)
+        kh_menu(page);
+    return kh_game_LoadPrimarySubOverlay(page);
+}
+
+void ShutdownOverlay(void)
+{
+    kh_menu(MENU_CLOSED); /* before: it does not come back when it resets the console */
+    kh_game_ShutdownOverlay();
+}
+
 /* KH_TRACE=pos: the player's place (units, thousandths), every tenth frame
    it changes. */
 void kh_trace_frame(kh_u32 frame)

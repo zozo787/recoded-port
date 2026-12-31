@@ -171,6 +171,38 @@ static void whole_height(void)
     viewport[1] = 0;
 }
 
+/* In 16:9, a rectangle of the display, with a texture or not, from one pixel of
+   the DS's screen to another: how far it goes to the side. */
+static float goes(int texture, int number, float depth, float from, float to, float top, float under)
+{
+    kh_u32 attr = poly_attr;
+    float across[4] = {from, from, to, to}, down[4] = {top, under, under, top};
+    Vertex v[4] = {{0}};
+    for (int i = 0; i < 4; i++)
+        v[i].x = across[i] / 128 - 1, v[i].y = 1 - down[i] / 96, v[i].z = depth, v[i].w = 1;
+    polys = poly_store[0], poly_count = vert_count = 0;
+    wide = flat = 1, tex_param = (kh_u32)texture << 26, poly_attr = attr | (kh_u32)number << 24;
+    place(v, 4);
+    float moved = poly_count == 1 ? polys[0].moved : 1e9f;
+    T(poly_count == 1 && fabsf(polys[0].v[0].x - (from + KH_SIDE + moved)) < 0.01f);
+    wide = flat = 0, tex_param = 0, poly_attr = attr;
+    return moved;
+}
+
+static void sides(void)
+{
+    const float veil = -0.99829f, mark = -0.9f; /* as the game has them */
+    T(goes(6, 3, veil, -12, 58, 0, 192) == -KH_SIDE); /* the code down both sides, */
+    T(goes(6, 3, veil, 198, 268, 0, 192) == KH_SIDE);
+    T(goes(6, 2, veil, 36, 37, 0, 192) == -KH_SIDE); /* its lines */
+    T(goes(6, 1, veil, 207, 224, 95, 113) == KH_SIDE); /* and its squares */
+    T(goes(6, 5, mark, 10, 30, 95, 113) == 0); /* the mark on an enemy stays on them */
+    T(goes(6, 0, mark, 10, 30, 95, 113) == 0);
+    T(goes(6, 0, -1, 200, 250, 10, 30) == KH_SIDE); /* the figures of a score */
+    T(goes(0, 0, mark, 2, 60, 120, 190) == -KH_SIDE); /* what is behind the commands */
+    T(goes(0, 0, mark, 100, 156, 120, 190) == 0);
+}
+
 /* With the picture between two frames, the next one is begun: it is then the
    one asked for. */
 static void next_begun(void)
@@ -207,6 +239,7 @@ int main(void)
     poly_attr = 31u << 16 | 3u << 6;
     viewport[2] = 255, viewport[3] = 191;
     whole_height();
+    sides();
     ring();
     far_blocks();
     for (float by = 0; by < 0.56f; by += 0.05f)

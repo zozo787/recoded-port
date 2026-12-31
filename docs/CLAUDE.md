@@ -27,6 +27,7 @@ Besides those of [CONTRIBUTING](../CONTRIBUTING.md#rules):
 
 - Every change is made in both applications *and tried in both* before it is called done.
 - Quality is never lowered by itself, and nothing may look blurred or melted.
+- The player chooses the 3D engine: no "Automatic" in the list. Another one draws only where the chosen one cannot.
 - Drawing faster must give the same picture, bit for bit.
 - The options' names are decided, in English and in French: those of `src/words.c`. The same everywhere.
 - How the launcher and the window behave is decided too
@@ -59,10 +60,10 @@ Besides those of [CONTRIBUTING](../CONTRIBUTING.md#rules):
 
 Tried for real, by playing:
 
-- **Mac**: yes, version after version up to 0.39, on an Apple M3 with Metal, at 60 FPS and × 4, automatic update
+- **Mac**: yes, version after version up to 0.40, on an Apple M3 with Metal, at 60 FPS and × 4, automatic update
   and "Check for Updates" included. 0.38 went through the first boss without a fall in FPS or a jump, in a window;
-  0.39 through about 12 minutes of Traverse Town in full screen, fluid. Still to be played since 0.38: the fights in
-  the rifts, a long walk on the island. What 0.40 brings is not tried there yet.
+  0.39 and 0.40 through Traverse Town in full screen, a rift included, fluid. Still to be played since 0.38: a long
+  walk on the island (the player's save is past it). What 0.41 brings is not tried there yet.
 - **Windows**: started and played up to 0.27 on a PC. Since then, still to be tried on one: Direct3D 11 and
   Vulkan with a real graphics card, and the automatic update.
 

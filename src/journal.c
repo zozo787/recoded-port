@@ -141,6 +141,7 @@ typedef struct {
     double second;
     Drawn drawn;
     Told scene;
+    int menu; /* the page */
 } Picture;
 
 static double spent[SPENT]; /* on the picture being made: the game's thread only */
@@ -159,6 +160,8 @@ static struct {
     double from; /* when these began */
     double viewed, made_in;        /* seconds: from one picture to the next, of those that count */
     double hidden, paused;         /* it may be both */
+    double in_menu;                /* in a mission; the game goes on being looked at */
+    int menus;                     /* times it opened there */
     int others;                    /* pictures nobody looked at: not in what follows */
     double other_work, most_other;
     unsigned kept, missed, gaps, other_gaps;
@@ -183,8 +186,8 @@ static struct {
     Counter counter;
 } since;
 static struct {
-    double from, viewed, hidden, paused, longest_shown;
-    int shown, shown_late, late, gone;
+    double from, viewed, hidden, paused, in_menu, longest_shown;
+    int menus, shown, shown_late, late, gone;
     unsigned gaps, other_gaps;
     Counter counter;
 } in_all;
@@ -199,6 +202,17 @@ static double hidden_at, paused_at, settled; /* the last one: from when pictures
 static int first_picture, first_shown;       /* the next one follows a time that does not count */
 static double counted_to;
 
+/* The game's menu. Its pages have the names of the English game; two were never met. */
+static const char *const menu_pages[] = {"main", "Stat Matrix", "Command Matrix", "Gear Matrix", "Quests", "Config", "saves", "shop", "shop, its goods",
+                                         "page 9", "page 10", "Debug Reports", "Trophies", "Collection", "Story", "Enemy Profiles", "Character Files",
+                                         "theater", "Tutorials"};
+enum { MENU_PAGES = sizeof menu_pages / sizeof *menu_pages };
+static struct {
+    int page, in_play; /* opened in a mission, not at the title */
+    double opened, turned;
+    double at[MENU_PAGES]; /* the time spent there */
+} menu = {.page = MENU_CLOSED};
+
 static int is_away(double now)
 {
     return hidden || paused || now < settled;
@@ -210,6 +224,7 @@ static void count_time(double now)
     double time = counted_to > 0 && now > counted_to ? now - counted_to : 0;
     since.hidden += hidden ? time : 0;
     since.paused += paused ? time : 0;
+    since.in_menu += menu.page != MENU_CLOSED && menu.in_play ? time : 0;
     counted_to = fmax(counted_to, now);
 }
 
@@ -221,7 +236,7 @@ static void begin_again(double from)
 }
 
 /* What may change many times is said five times a minute. 0: not this time. */
-enum { SAY_HIDDEN, SAY_PAUSED, SAY_WINDOW, SAY_FULL, SAY_DISPLAY, SAY_SETTINGS, SAY_POWER, SAY_HEAT, SAY_SOUND, SAY_OUTPUT, SAY_ASKING, SAY_KINDS };
+enum { SAY_HIDDEN, SAY_PAUSED, SAY_WINDOW, SAY_FULL, SAY_DISPLAY, SAY_SETTINGS, SAY_BEHIND, SAY_POWER, SAY_HEAT, SAY_SOUND, SAY_OUTPUT, SAY_ASKING, SAY_MENU, SAY_MENU_ENDS, SAY_KINDS };
 static int may_say(int kind, double now)
 {
     static struct {
@@ -297,6 +312,41 @@ void journal_paused(int how, double now)
         journal_note("a scene is skipped, with Start");
     else
         journal_note("the game was paused for %.1f s, by Start", stood);
+}
+
+/* The game says this itself too. What the player often calls a pause: the menu that Start
+   opens in the field, or a save point's. It goes on being looked at: its pictures count. */
+void journal_menu(int page, double now)
+{
+    char pages[400] = "";
+    if (page < MENU_CLOSED || page >= MENU_PAGES)
+        return;
+    pthread_mutex_lock(&lock);
+    int before = menu.page;
+    count_time(now);
+    if (before == page) {
+        pthread_mutex_unlock(&lock);
+        return;
+    }
+    if (before == MENU_CLOSED) {
+        memset(&menu, 0, sizeof menu);
+        menu.opened = now;
+        menu.in_play = last.mission >= 0;
+        since.menus += menu.in_play;
+    } else {
+        menu.at[before] += now - menu.turned;
+    }
+    menu.page = page;
+    menu.turned = now;
+    double stood = now - menu.opened;
+    for (int i = 0, n = 0; i < MENU_PAGES && page == MENU_CLOSED && n < (int)sizeof pages; i++)
+        if (menu.at[i] > 0)
+            n += snprintf(pages + n, sizeof pages - (size_t)n, "%s %s %.1f", n ? "," : ":", menu_pages[i], menu.at[i]);
+    pthread_mutex_unlock(&lock);
+    if (before == MENU_CLOSED && may_say(SAY_MENU, now))
+        journal_note("the menu opens: %s", menu_pages[page]);
+    else if (page == MENU_CLOSED && may_say(SAY_MENU_ENDS, now))
+        journal_note("the menu was open for %.1f s%s", stood, pages);
 }
 
 void journal_spent(int what, double seconds)
@@ -376,7 +426,7 @@ void journal_picture(double now)
         }
         count_drawn(spent[SPENT_DRAWING]);
         Picture *p = &recent[recent_count++ % 8];
-        *p = (Picture){.at = now, .took = took, .drawn = drawn, .scene = last, .hit = hit_at > 0 && now - hit_at < 1 ? now - hit_at : -1};
+        *p = (Picture){.at = now, .took = took, .drawn = drawn, .scene = last, .menu = menu.page, .hit = hit_at > 0 && now - hit_at < 1 ? now - hit_at : -1};
         memcpy(p->spent, spent, sizeof spent);
         if (is)
             p->hour = is->tm_hour, p->minute = is->tm_min, p->second = is->tm_sec + (double)(t.tv_nsec / 100000000) / 10;
@@ -434,7 +484,7 @@ static void keep_worst(double seen)
 static int say_late(const struct Run *run, char *text, size_t size)
 {
     const Picture *p = &run->worst;
-    char where[200], more[200] = "", chip[40] = "", many[80] = "", hit[40] = "";
+    char where[200], more[200] = "", chip[40] = "", many[80] = "", hit[40] = "", in_menu[60] = "";
     double work = p->took;
     for (int i = 0; i < SPENT; i++)
         work -= p->spent[i];
@@ -449,10 +499,12 @@ static int say_late(const struct Run *run, char *text, size_t size)
         snprintf(many, sizeof many, "%d pictures in %.1f s, the worst ", run->count, run->to - run->from + p->took);
     if (p->hit >= 0)
         snprintf(hit, sizeof hit, ", hit %.1f s before", p->hit);
-    int n = snprintf(text, size, "  %02d:%02d:%04.1f seen late: %s%.0f ms; %s %.0f ms: the game %.1f, 3D %.1f%s, copying %.1f, reading %.1f, waiting %.1f; %u polygons, %s%s\n",
+    if (p->menu != MENU_CLOSED)
+        snprintf(in_menu, sizeof in_menu, ", in the menu (%s)", menu_pages[p->menu]);
+    int n = snprintf(text, size, "  %02d:%02d:%04.1f seen late: %s%.0f ms; %s %.0f ms: the game %.1f, 3D %.1f%s, copying %.1f, reading %.1f, waiting %.1f; %u polygons, %s%s%s\n",
                      run->hour, run->minute, run->second, many, p->seen * 1000, p->took > LATE ? "made in" : "but made in", p->took * 1000, work * 1000,
                      p->spent[SPENT_DRAWING] * 1000, more, p->spent[SPENT_COPYING] * 1000, p->spent[SPENT_READING] * 1000, p->spent[SPENT_WAITING] * 1000,
-                     p->scene.polygons, where, hit);
+                     p->scene.polygons, where, in_menu, hit);
     return n < 0 ? 0 : (size_t)n < size ? n : size ? (int)size - 1 : 0;
 }
 
@@ -700,6 +752,27 @@ static int stays(int same_as_said, int same_as_before, double *from, double now)
     return !same_as_said && now - *from >= SETTLES;
 }
 
+/* Another application is in front, but the game can be seen: hidden, or behind its own
+   settings, other lines say it. */
+static void look_in_front(const Around *is, double now)
+{
+    static int said;
+    static double from;
+    pthread_mutex_lock(&lock);
+    int unseen = hidden;
+    pthread_mutex_unlock(&lock);
+    if (!is->behind || is->settings || unseen) {
+        if (said && (!is->behind || is->settings) && may_say(SAY_BEHIND, now)) /* the player is back to open them */
+            journal_note("the window is in front again, after %.0f s", now - from);
+        said = 0;
+        from = now;
+    } else if (!said && now - from >= SETTLES) {
+        said = 1;
+        if (may_say(SAY_BEHIND, now))
+            journal_note("the window has not been in front for %.0f s; the game goes on", now - from);
+    }
+}
+
 void journal_around(const Around *is, double now)
 {
     static Around said, before;
@@ -707,6 +780,7 @@ void journal_around(const Around *is, double now)
     static double window_from, display_from;
     static int any;
     char display[100], power[60];
+    look_in_front(is, now);
     say_display(is, display, sizeof display);
     say_power(is, power, sizeof power);
     if (!any++) {
@@ -804,6 +878,8 @@ static int say(char *text, size_t size, double now)
     if (last.mission >= 0)
         SAY("; the story at %d, objective %d; health %d of %d, least %d, hit %d times", last.progress, last.objective, last.health, last.full_health,
             since.least_health, since.hits);
+    if (since.in_menu > 0)
+        SAY("; in the menu for %.1f s%s%s", since.in_menu, menu.page == MENU_CLOSED ? "" : ", now at ", menu.page == MENU_CLOSED ? "" : menu_pages[menu.page]);
     SAY("\n");
     double by_chip = since.by_chip ? since.by_chip : 1;
     if (since.by_chip) {
@@ -826,6 +902,7 @@ static int say(char *text, size_t size, double now)
 static void add_up(void)
 {
     in_all.viewed += since.viewed, in_all.hidden += since.hidden, in_all.paused += since.paused;
+    in_all.in_menu += since.in_menu, in_all.menus += since.menus;
     in_all.shown += since.shown, in_all.shown_late += since.shown_late, in_all.late += since.late, in_all.gone += since.gone;
     in_all.gaps += since.gaps, in_all.other_gaps += since.other_gaps;
     most(&in_all.longest_shown, since.longest_shown);
@@ -836,8 +913,8 @@ int journal_say_all(char *text, size_t size, double now)
 {
     pthread_mutex_lock(&lock);
     int n = in_all.from > 0 ? more(text, size, "in all: %.0f seconds, %.0f of them in view (hidden %.0f, paused %.0f): on screen %.1f/s, longest %.0f ms, %d late%s, %d made late; "
-                                              "pieces gone %d times; sound gaps: %u heard, %u not", now - in_all.from, in_all.viewed, in_all.hidden, in_all.paused,
-                                   in_all.shown / (in_all.viewed > 0 ? in_all.viewed : 1), in_all.longest_shown * 1000, in_all.shown_late, say_counter(&in_all.counter), in_all.late, in_all.gone, in_all.gaps,
+                                              "pieces gone %d times; the menu opened %d times, %.0f s; sound gaps: %u heard, %u not", now - in_all.from, in_all.viewed, in_all.hidden, in_all.paused,
+                                   in_all.shown / (in_all.viewed > 0 ? in_all.viewed : 1), in_all.longest_shown * 1000, in_all.shown_late, say_counter(&in_all.counter), in_all.late, in_all.gone, in_all.menus, in_all.in_menu, in_all.gaps,
                                    in_all.other_gaps) : 0;
     pthread_mutex_unlock(&lock);
     return n;

@@ -31,7 +31,7 @@ int wide_lower, stretch_flat = 1;
 int full_view;                          /* the window fills the monitor */
 int lower_in_corner = 1, lower_hidden; /* where the lower screen is beside a wide one */
 int show_rate;                         /* the FPS, in a corner of the upper screen */
-int chosen_engine = DRAW_AUTOMATIC;    /* the 3D larger than the DS's: runtime_native.h */
+int chosen_engine = DRAW_SYSTEM;       /* the 3D larger than the DS's: runtime_native.h */
 long chosen_size = 4;                  /* the window's, in halves of the DS's */
 int upper_width = 256;                 /* the upper picture's now: the game has flat ones too */
 int lower_empty;                       /* nothing on the lower screen, as in the films and dialogues */
@@ -363,14 +363,15 @@ void move_pointer(PadState pad, unsigned keys)
     double took = (double)(now.tv_sec - before.tv_sec) + (double)(now.tv_nsec - before.tv_nsec) / 1e9;
     before = now;
     took = took > 0.05 ? 0.05 : took;
+    double pace = 260 * controls_pointer_speed / 100.0; /* pixels a second, the stick held to its end */
     int down = (keys & TOUCH) != 0, moved = 0;
     for (int s = 0; s < 2; s++) {
         double x = pad.x[s], y = pad.y[s];
         double far = x * x + y * y; /* squared: slow and exact near the middle */
         if (controls_stick[s] != STICK_POINTER || far < 0.03)
             continue;
-        pointer_x += x * far * 260 * took;
-        pointer_y -= y * far * 260 * took;
+        pointer_x += x * far * pace * took;
+        pointer_y -= y * far * pace * took;
         moved = 1;
     }
     pointer_x = pointer_x < 0 ? 0 : pointer_x > 255 ? 255 : pointer_x;
@@ -393,7 +394,7 @@ void set_detail(void)
     raster_use(chosen_engine);
 }
 
-static const char *const engine_names[] = {[DRAW_PROCESSOR] = "processor", [DRAW_AUTOMATIC] = "automatic", [DRAW_SYSTEM] = "system", [DRAW_VULKAN] = "vulkan"};
+static const char *const engine_names[] = {[DRAW_PROCESSOR] = "processor", [DRAW_SYSTEM] = "system", [DRAW_VULKAN] = "vulkan"};
 static const struct {
     const char *name;
     int *value, usual;
@@ -410,10 +411,12 @@ void write_detail(char out[SETTINGS_PART])
         n += snprintf(out + n, SETTINGS_PART - (size_t)n, "%s %s\n", picture_switches[i].name, *picture_switches[i].value ? "on" : "off");
 }
 
-/* The numbers of 3d.txt, before 0.37; an older one has the first ones only. */
+/* The numbers of 3d.txt, before 0.37; an older one has the first ones only. Its
+   engines: the processor, an automatic choice that is no more, the system's, Vulkan. */
 static void read_old_detail(const char *text)
 {
-    int detail = 0, engine = DRAW_AUTOMATIC;
+    static const int engines[] = {DRAW_PROCESSOR, DRAW_SYSTEM, DRAW_SYSTEM, DRAW_VULKAN};
+    int detail = 0, engine = 1;
     long size = 4;
     sscanf(text, "%d %d %d %d %d %d %d %d %d %d %ld %d %d %d", &detail, &fine_colors, &crisp_lines, &smooth_moves, &wide_view, &lower_in_corner, &lower_hidden,
            &wide_lower, &stretch_flat, &side_by_side, &size, &full_view, &show_rate, &engine);
@@ -421,7 +424,7 @@ static void read_old_detail(const char *text)
         *picture_switches[i].value = *picture_switches[i].value != 0;
     chosen_detail = detail;
     chosen_size = size;
-    chosen_engine = engine;
+    chosen_engine = engine >= 0 && engine < 4 ? engines[engine] : DRAW_SYSTEM;
 }
 
 void read_detail(const char *text)
@@ -429,7 +432,7 @@ void read_detail(const char *text)
     char word[40];
     for (int i = 0; i < PICTURE_CHOICES; i++)
         *picture_switches[i].value = picture_switches[i].usual;
-    chosen_engine = DRAW_AUTOMATIC;
+    chosen_engine = DRAW_SYSTEM; /* also for the "automatic" of 0.37 to 0.40 */
     if (*text >= '0' && *text <= '9' && !strstr(text, "resolution")) {
         read_old_detail(text);
     } else {
@@ -443,7 +446,6 @@ void read_detail(const char *text)
         chosen_size = settings_number(text, "window-size", 200) / 50;
     }
     chosen_detail = chosen_detail == 1 || chosen_detail == 4 ? chosen_detail : 2;
-    chosen_engine = chosen_engine >= DRAW_PROCESSOR && chosen_engine <= DRAW_VULKAN ? chosen_engine : DRAW_AUTOMATIC;
     chosen_size = chosen_size >= 2 && chosen_size <= 6 ? chosen_size : 4;
 }
 

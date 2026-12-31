@@ -6,6 +6,15 @@
  */
 #include "check.h"
 
+#include <time.h>
+
+static double clock_is; /* seconds */
+static int a_clock(struct timespec *out)
+{
+    out->tv_sec = (time_t)clock_is, out->tv_nsec = (long)((clock_is - (double)out->tv_sec) * 1e9);
+    return 0;
+}
+#define clock_gettime(which, out) a_clock(out)
 #include "../src/picture.c"
 
 static double volume;
@@ -159,7 +168,7 @@ static void choices(void)
     for (int n = 0; n < 300; n++) {
         int kept[11], detail = chosen_detail = details[any(3)];
         long size = chosen_size = 2 + any(5);
-        int engine = chosen_engine = any(4);
+        int engine = chosen_engine = any(3);
         for (int i = 0; i < 11; i++)
             kept[i] = *flags[i] = any(2);
         write_detail(part);
@@ -179,19 +188,20 @@ static void choices(void)
     static const char *const texts[] = {"resolution", "", "\n", "x y z", "\xff\xfe\x01", "9 9 9", "-1", "99999999999999 1", "3 1 1 1 1 1 1 1 1 1 77 1"};
     for (int i = 0; i < 9; i++) {
         read_detail(texts[i]);
-        T(chosen_detail == 2 && chosen_size == 4);
+        T(chosen_detail == 2 && chosen_size == 4 && chosen_engine == DRAW_SYSTEM);
         for (int k = 0; k < 11; k++)
             T(*flags[k] == 0 || *flags[k] == 1);
     }
     read_detail("4 0 1");
-    T(chosen_detail == 4 && !fine_colors && crisp_lines && smooth_moves && !wide_view && lower_in_corner && stretch_flat && !full_view && !show_rate && chosen_engine == DRAW_AUTOMATIC);
+    T(chosen_detail == 4 && !fine_colors && crisp_lines && smooth_moves && !wide_view && lower_in_corner && stretch_flat && !full_view && !show_rate && chosen_engine == DRAW_SYSTEM);
     read_detail("2 1 1 1 0 1 0 0 1 0 4 1"); /* 0.33 had no FPS to show */
     T(full_view && !show_rate);
+    static const int engines[] = {DRAW_PROCESSOR, DRAW_SYSTEM /* the automatic choice of then */, DRAW_SYSTEM, DRAW_VULKAN};
     for (int i = -1; i < 6; i++) { /* 0.35 had 0 and 1 only: the processor, or the chip */
         char text[60];
         snprintf(text, sizeof text, "4 1 1 1 0 1 0 0 1 0 4 0 1 %d", i);
         read_detail(text);
-        T(chosen_engine == (i < 0 || i > 3 ? DRAW_AUTOMATIC : i));
+        T(chosen_engine == (i < 0 || i > 3 ? DRAW_SYSTEM : engines[i]));
     }
 
     read_detail("smoothing off\nengine vulkan\nsomething else\nresolution 4\nshow-fps perhaps\nwindow-size 150%"); /* by hand, in any order */
@@ -200,7 +210,16 @@ static void choices(void)
     write_detail(part);
     T(chosen_engine == DRAW_PROCESSOR && strstr(part, "engine processor\n"));
     read_detail("resolution 3\nengine steam\nwindow-size 5000\n");
-    T(chosen_detail == 2 && chosen_engine == DRAW_AUTOMATIC && chosen_size == 4);
+    T(chosen_detail == 2 && chosen_engine == DRAW_SYSTEM && chosen_size == 4);
+    static const struct { const char *word; int is; } words[] = {{"automatic", DRAW_SYSTEM}, {"system", DRAW_SYSTEM}, {"vulkan", DRAW_VULKAN}, {"processor", DRAW_PROCESSOR}, {"", DRAW_SYSTEM}, {"1", DRAW_SYSTEM}};
+    for (int i = 0; i < 6; i++) { /* "automatic": until 0.40; written again as what it is now */
+        char text[60];
+        chosen_engine = i % 3;
+        snprintf(text, sizeof text, "resolution 4\nengine %s\nwindow-size 200%%\n", words[i].word);
+        read_detail(text);
+        write_detail(part);
+        T(chosen_engine == words[i].is && chosen_detail == 4 && !strstr(part, "automatic"));
+    }
     read_sound("volume 30");
     T(sound_on && sound_level == 30);
 
@@ -220,12 +239,36 @@ static void choices(void)
     }
 }
 
+/* Half a second of a stick held to its end, at each speed. */
+static void pointer(void)
+{
+    static const struct { int speed; double goes; } speeds[] = {{25, 32.5}, {50, 65}, {100, 130}, {150, 195}, {300, 255}}; /* no farther than the screen */
+    PadState none = {0}, held[4] = {{.x = {1, 1}}, {.x = {-1, -1}}, {.y = {-1, -1}}, {.y = {1, 1}}};
+    for (int i = 0; i < 5; i++)
+        for (int way = 0; way < 4; way++)
+            for (int s = 0; s < 2; s++) {
+                double *at = way < 2 ? &pointer_x : &pointer_y, goes = speeds[i].goes, end = way < 2 ? 255 : 191;
+                controls_stick[s] = STICK_POINTER, controls_stick[!s] = STICK_DIRECTIONS;
+                controls_pointer_speed = speeds[i].speed;
+                pointer_x = way == 0 ? 0 : 255, pointer_y = way == 2 ? 0 : 191;
+                clock_is += 1;
+                move_pointer(none, 0);
+                for (int k = 0; k < 30; k++)
+                    clock_is += 1 / 60.0, move_pointer(held[way], 0);
+                goes = goes > end ? end : goes;
+                T(near_to(way == 0 || way == 2 ? *at : end - *at, goes));
+            }
+    controls_reset();
+    pointer_time = 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2)
         return 2;
     every_arrangement();
     drawing(argv[1]);
+    pointer();
     choices();
     return result();
 }

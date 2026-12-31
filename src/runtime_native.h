@@ -17,9 +17,9 @@ void khn_finish(int code);          /* the front end's last word before the prog
 void raster_draw(unsigned char *ram, unsigned frame); /* a 3D frame (raster.h) */
 int raster_ahead(unsigned char *ram, unsigned frame); /* kh_raster_ahead */
 /* What draws the frames larger than the DS's: this processor (Software
-   Rendering), as at first, or the graphics chip, by Metal or Direct3D 11 (the
-   system's own way) or by Vulkan. */
-enum { DRAW_PROCESSOR, DRAW_AUTOMATIC, DRAW_SYSTEM, DRAW_VULKAN };
+   Rendering), as until raster_use, or the graphics chip, by Metal or Direct3D
+   11 (the system's own way, the player's usual choice) or by Vulkan. */
+enum { DRAW_PROCESSOR, DRAW_SYSTEM, DRAW_VULKAN };
 void raster_use(int engine);
 int raster_say(char *text, int size); /* for Diagnosis: each one that was used, and what it takes; gives the length */
 

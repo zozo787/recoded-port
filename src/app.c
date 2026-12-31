@@ -524,7 +524,7 @@ static void say_update(char *text, size_t size)
 
 /* --- The choices ---------------------------------------------------------------------- */
 
-static int sound_unwritten;
+static int sound_unwritten, keys_unwritten; /* a slider moves */
 
 static void note_sound(void)
 {
@@ -547,6 +547,7 @@ static void note_keys(void)
     char lines[SETTINGS_PART];
     controls_say(lines, sizeof lines);
     keep("keys", lines);
+    keys_unwritten = 0;
 }
 
 void app_read_choices(void)
@@ -585,6 +586,8 @@ void app_read_choices(void)
 void app_before_leaving(void)
 {
     note_sound();
+    if (keys_unwritten)
+        note_keys();
     khn_wait_for_save();
     say_what_went_on();
     say_all();
@@ -619,7 +622,7 @@ static const struct {
     {DO_FULL, &full_view, "Full Screen"},
     {DO_SOUND, &sound_on, "Sound On"}};
 enum { SWITCHES = sizeof switches / sizeof switches[0], PICTURE_SWITCHES = 10, LEFT_SWITCHES = 3 };
-static const int engines[4] = {DRAW_AUTOMATIC, DRAW_SYSTEM, DRAW_VULKAN, DRAW_PROCESSOR}; /* as the lists have them */
+static const int engines[3] = {DRAW_SYSTEM, DRAW_VULKAN, DRAW_PROCESSOR}; /* as the lists have them */
 static const int details[3] = {1, 2, 4}, sizes[4] = {2, 3, 4, 6};
 
 static const struct {
@@ -637,7 +640,7 @@ static const struct {
 
 static const char *engine_name(int engine)
 {
-    return engine == DRAW_SYSTEM ? gpu_system.name : engine == DRAW_VULKAN ? "Vulkan" : engine == DRAW_PROCESSOR ? say("Software Rendering") : say("Automatic");
+    return engine == DRAW_SYSTEM ? gpu_system.name : engine == DRAW_VULKAN ? "Vulkan" : say("Software Rendering");
 }
 
 const char *app_title(int command)
@@ -765,7 +768,7 @@ void app_do(int command, int value)
     case DO_ORIGINAL: original_settings(); fit = 1; break;
     case DO_LANGUAGE: choose_language(value + 1); return;
     case DO_PICK_DETAIL: chosen_detail = details[value > 0 && value < 3 ? value : 0]; break;
-    case DO_PICK_ENGINE: chosen_engine = engines[value > 0 && value < 4 ? value : 0]; break;
+    case DO_PICK_ENGINE: chosen_engine = engines[value > 0 && value < 3 ? value : 0]; break;
     case DO_PICK_SIZE: chosen_size = sizes[value > 0 && value < 4 ? value : 0]; fit = 1; break;
     case DO_WIDE:
         wide_view = !wide_view;
@@ -841,7 +844,7 @@ static void make_first_pages(int first)
     detail_menu = ui_menu(in, 18, 42, 116, DO_PICK_DETAIL);
     ui_label(in, 144, 16, 164, 20, say("3D engine"), STRONG);
     engine_menu = ui_menu(in, 144, 42, 164, DO_PICK_ENGINE);
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < 3; i++)
         ui_add(engine_menu, engine_name(engines[i]));
     for (int i = 0; i < 3; i++)
         ui_add(detail_menu, i == 0 ? say("Native (DS)") : i == 1 ? "× 2" : "× 4");
@@ -923,7 +926,7 @@ static void show_first_pages(void)
     for (int i = 0; i < 3; i++)
         if (details[i] == chosen_detail)
             ui_set(detail_menu, i);
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < 3; i++)
         if (engines[i] == chosen_engine)
             ui_set(engine_menu, i);
     ui_enable(engine_menu, matters(DO_PICK_ENGINE));
@@ -944,7 +947,7 @@ static void show_first_pages(void)
 /* --- The controls ---------------------------------------------------------------------- */
 
 static Part keys_line, keys_buttons[2][CONTROLS + 1]; /* keyboard and mouse, controller */
-static Part mouse_menus[MOUSE_INPUTS], alone_box, stick_menus[2];
+static Part mouse_menus[MOUSE_INPUTS], alone_box, stick_menus[2], speed_label, speed_slider;
 static Part device_menu, side_parts[2][40]; /* what is seen for the keyboard and mouse, for a controller */
 static int side, side_count[2];
 enum { MOST_PADS = 8 };
@@ -1016,6 +1019,10 @@ static void show_controls(void)
     ui_set(alone_box, controls_mouse_alone);
     for (int i = 0; i < 2; i++)
         ui_set(stick_menus[i], controls_stick[i]);
+    snprintf(text, sizeof text, say("Sensitivity: %d%%"), controls_pointer_speed);
+    ui_text(speed_label, text);
+    ui_set(speed_slider, controls_speed_place());
+    ui_enable(speed_slider, controls_stick[0] == STICK_POINTER || controls_stick[1] == STICK_POINTER);
 }
 
 static void say_usual_line(void)
@@ -1134,6 +1141,12 @@ static void choose_control(int command, int value)
         show_side(value);
         return;
     }
+    if (command == DO_POINTER_SPEED) {
+        controls_speed_at(value);
+        keys_unwritten = 1; /* as the sound's: once the slider rests */
+        stop_waiting();
+        return;
+    }
     if (command == DO_ALONE)
         controls_mouse_alone = !controls_mouse_alone;
     else if (command == DO_DELIVERED)
@@ -1178,6 +1191,10 @@ static void make_controls_page(void)
         } else if (which == 4) {
             on_side(1, ui_label(in, RIGHT_X, y, 70, 20, say("Touch"), PLAIN));
             keys_buttons[1][CONTROLS_TOUCH] = on_side(1, ui_button(in, 498, y - 4, 160, 27, "", DO_CHOICE + 100 + CONTROLS_TOUCH));
+        } else if (which == 5) {
+            speed_label = on_side(1, ui_label(in, RIGHT_X, y, 230, 20, "", PLAIN));
+        } else if (which == 6) {
+            speed_slider = on_side(1, ui_slider(in, RIGHT_X, y - 6, 234, DO_POINTER_SPEED));
         }
         if (which < MOUSE_INPUTS) {
             on_side(0, ui_label(in, RIGHT_X, y, 105, 20, controls_mouse_name(which), PLAIN));
@@ -1228,6 +1245,8 @@ void app_tick(void)
     keep_journal();
     if (sound_unwritten && ++sound_unwritten > 60)
         note_sound();
+    if (keys_unwritten && ++keys_unwritten > 60)
+        note_keys();
     if (!settings_made)
         return;
     list_devices(0);
@@ -1272,10 +1291,10 @@ static const char *save_word(void)
 
 static int say_view(char *text, size_t size)
 {
-    const char *const names[] = {"software rendering", "automatic", gpu_system.name, "Vulkan"}; /* DRAW_PROCESSOR... */
+    const char *const names[] = {"software rendering", gpu_system.name, "Vulkan"}; /* DRAW_PROCESSOR... */
     int more = chosen_detail > 1;
     return snprintf(text, size, "3D x %d%s%s%s%s by %s", chosen_detail, more && fine_colors ? " 24-bit" : "", more && crisp_lines ? " smoothing" : "",
-                    more && smooth_moves ? " 60fps" : "", is_wide() ? " wide" : "", names[chosen_engine & 3]);
+                    more && smooth_moves ? " 60fps" : "", is_wide() ? " wide" : "", names[chosen_engine]);
 }
 
 /* How things are now. */

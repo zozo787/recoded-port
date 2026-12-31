@@ -54,7 +54,7 @@ opens the system's frameworks when it starts.
 | `platform_wasm.c` | The platform layer, inside the module. |
 | `runtime_native.c`, `runtime_native.h`, `hooks.h` | Memory, files, clocks, thread stacks (fibers on Windows), the I/O page. |
 | `raster_native.c` | The renderer of the shell (`src/raster.c`), compiled for the machine and shared between several threads (`KH_3D_THREADS` sets how many). On a Mac they ask for its frugal cores; as soon as two pictures running take long, for the quick ones, until it is calm again. `KH_3D_SLOW=1` draws each pixel by itself, to compare. |
-| `raster_shader.h`, `raster_gpu.h`, `gpu.h` | The same renderer for the graphics chip, at × 2 and × 4: one text that Metal, Direct3D 11, Vulkan and C read, run for each pixel over the polygons that touch its tile, in their order; and what the processor prepares for it. Same rules, same picture, but for a pixel here and there where a division is rounded otherwise. The chip begins a picture as soon as it is known, while the game goes on: the one halfway at the VBlank, then the game's own; if a texture changes meanwhile, it is drawn anew. The processor draws ("Software Rendering") at the DS's size, while the chip gets ready, without a chip that can or when it fails, when it is chosen, and, with "Automatic", when it is the quicker of the two: the log and Help > Diagnosis say why. |
+| `raster_shader.h`, `raster_gpu.h`, `gpu.h` | The same renderer for the graphics chip, at × 2 and × 4: one text that Metal, Direct3D 11, Vulkan and C read, run for each pixel over the polygons that touch its tile, in their order; and what the processor prepares for it. Same rules, same picture, but for a pixel here and there where a division is rounded otherwise. The chip begins a picture as soon as it is known, while the game goes on: the one halfway at the VBlank, then the game's own; if a texture changes meanwhile, it is drawn anew. The processor draws ("Software Rendering") at the DS's size, while the chip gets ready, without a chip that can or when it fails, and when it is chosen; without a Vulkan that can, the system's own way does: the log and Help > Diagnosis say which and why. |
 | `mac/gpu_metal.c`, `windows/gpu_direct3d.c` | That chip, by the system's own way: Metal or Direct3D 11. |
 | `gpu_vulkan.c`, `vulkan_part.h` | That chip, by Vulkan, on both. On a Mac this is [MoltenVK](https://github.com/KhronosGroup/MoltenVK), which the build downloads and puts in the application. |
 | `raster_hlsl.h`, `vulkan_program.h` | What goes round `raster_shader.h` for Direct3D and Vulkan, and the program compiled for Vulkan. After a change in the first or in `raster_shader.h`: `python3 tools/shader_spirv.py`, or a test says that it is missing. |
@@ -64,7 +64,7 @@ opens the system's frameworks when it starts.
 | `words.c` | What the application says, in the cartridge's five languages. A text is `say("…")` in English everywhere else; a new one needs its line here. |
 | `picture.c` | Where the two screens go, how they are enlarged, the controller's pointer, the choices about picture and sound. |
 | `files.c`, `files.h` | The player's files: whether the ROM is the cartridge as it was sold (read whole on a thread of its own), which file is a save of the game and whether the game can read all of it (its own SHA-1, on each of its two games' two copies), and a save written so that the old one stays if it fails. |
-| `journal.c`, `journal.h`, `told.h` | The journal: what went on, counted and written in `Recoded.log`. The game's side tells of each frame it sends, and of its own pause (`told.h`, `trace.c`). |
+| `journal.c`, `journal.h`, `told.h` | The journal: what went on, counted and written in `Recoded.log`. The game's side tells of each frame it sends, of its own pause and of its menu (`told.h`, `trace.c`). |
 | `saved_game.c`, `saved_game.h` | What a save holds, for the launcher: place, level, time, munny, difficulty. The names of places and what the chips give are read in the player's ROM (`db/&.p2`, `db/db.p2`, `ui/smx_map.z`), as the game does. |
 | `settings.c`, `settings.h` | The player's choices, in one file with a part for each kind; it takes those of the files each kind had until 0.36. |
 | `update.c`, `update.h` | A new version: the two ways to ask GitHub for the last release and what it answers, the package's SHA-256, and the reading of a zip. Each system's `update_*.c` fetches the package and puts it in the application's place. |
@@ -115,7 +115,9 @@ keyboard and mouse to the controllers connected. The device chosen there is the
 only one that plays; while a chosen controller is not connected,
 the keyboard and mouse do. Each stick of a controller is the directions, a
 pointer on the lower screen, which a button of choice presses, or four more
-buttons; the four ways of its cross are buttons too. The Sound menu turns the
+buttons; the four ways of its cross are buttons too. The pointer's sensitivity
+is a slider: `controls_pointer_speed`, in hundredths of the usual 260 pixels of
+the DS a second, kept as `pointerSpeed` in `[keys]`. The Sound menu turns the
 sound off and sets its volume. The language, chosen
 in the launcher, is the system's at first; it is both the
 application's and the game's, which reads it when it starts. When the launcher opens, a
@@ -150,11 +152,11 @@ ready in advance made up for is only counted. At once, with the time: pieces of 
 scene that go and come back within twenty frames; no picture for two seconds; a new
 place, a step of the story, a rift left and whether it was to its end; the settings that
 change; a controller, a version, what GitHub answered about it; the save written; what
-changes round the game (a pause, a scene skipped, the window, full screen, the display,
-the power, the heat, the sound output, the settings open, the computer asleep), five
-times a minute at most for each; and where the program was if it stops by an error. The
-last lines of a start that ended well are the whole game in one ("in all") and "the
-end". Past 3 MB the file becomes `Recoded-before.log` and another begins.
+changes round the game (a pause, the menu and its pages, a scene skipped, the window,
+another application in front, full screen, the display, the power, the heat, the sound
+output, the settings open, the computer asleep), five times a minute at most for each;
+and where the program was if it stops by an error. The last lines of a start that ended
+well are the whole game in one ("in all") and "the end". Past 3 MB the file becomes `Recoded-before.log` and another begins.
 
 The player's own folder bears their name: `journal_clean` writes `~` for it, in what
 is noted and, at the start, in what the versions before had left in the file. Lines

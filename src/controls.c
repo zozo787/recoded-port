@@ -19,7 +19,7 @@ const char *const controls_pad[PAD_BUTTONS] = {"buttonA", "buttonB", "buttonX", 
                                                "leftStickUp", "leftStickDown", "leftStickLeft", "leftStickRight",
                                                "rightStickUp", "rightStickDown", "rightStickLeft", "rightStickRight",
                                                "crossUp", "crossDown", "crossLeft", "crossRight"};
-int controls_stick[2];
+int controls_stick[2], controls_pointer_speed = POINTER_USUAL;
 static const char *const stick_names[2] = {"leftStick", "rightStick"}, *const stick_uses[STICK_USES] = {"directions", "pointer", "buttons"};
 
 static const char *const mouse_names[MOUSE_INPUTS] = {"mouseRight", "mouseMiddle", "wheelUp", "wheelDown", "mouse4", "mouse5"};
@@ -190,6 +190,18 @@ const char *controls_mouse_name(int input)
     return say(names[input]);
 }
 
+int controls_speed_place(void)
+{
+    int from = controls_pointer_speed - POINTER_USUAL, room = from < 0 ? POINTER_USUAL - POINTER_SLOWEST : POINTER_FASTEST - POINTER_USUAL;
+    return 50 + (from * 50 + (from < 0 ? -room : room) / 2) / room;
+}
+
+void controls_speed_at(int place)
+{
+    int from = (place < 0 ? 0 : place > 100 ? 100 : place) - 50, room = from < 0 ? POINTER_USUAL - POINTER_SLOWEST : POINTER_FASTEST - POINTER_USUAL;
+    controls_pointer_speed = POINTER_USUAL + from * room / 50;
+}
+
 void controls_reset(void)
 {
     /* On a US keyboard: X Z S A Q W, Return and Enter, Tab, Backspace and
@@ -209,12 +221,13 @@ void controls_reset(void)
     controls_mouse_alone = 0;
     controls_stick[0] = STICK_DIRECTIONS;
     controls_stick[1] = STICK_POINTER;
+    controls_pointer_speed = POINTER_USUAL;
 }
 
 void controls_reset_only(int pad)
 {
     signed char keys[CODES], buttons[PAD_BUTTONS], mouse[MOUSE_INPUTS];
-    int alone = controls_mouse_alone, sticks[2] = {controls_stick[0], controls_stick[1]};
+    int alone = controls_mouse_alone, speed = controls_pointer_speed, sticks[2] = {controls_stick[0], controls_stick[1]};
     memcpy(keys, key_owner, sizeof keys);
     memcpy(buttons, button_owner, sizeof buttons);
     memcpy(mouse, mouse_owner, sizeof mouse);
@@ -226,6 +239,7 @@ void controls_reset_only(int pad)
     } else {
         memcpy(button_owner, buttons, sizeof buttons);
         memcpy(controls_stick, sticks, sizeof sticks);
+        controls_pointer_speed = speed;
     }
 }
 
@@ -254,6 +268,7 @@ void controls_say(char *out, size_t size)
     SAY("\n");
     for (int i = 0; i < 2; i++)
         SAY("%s %s\n", stick_names[i], stick_uses[controls_stick[i]]);
+    SAY("pointerSpeed %d\n", controls_pointer_speed);
     SAY("cross\n"); /* its directions are in the lines above */
     if (controls_mouse_alone)
         SAY("mouseAlone\n");
@@ -265,7 +280,7 @@ void controls_say(char *out, size_t size)
 void controls_read(const char *text)
 {
     signed char keys[CODES], buttons[PAD_BUTTONS], mouse[MOUSE_INPUTS];
-    int found[CONTROLS] = {0}, alone = 0, touch = 0, cross = 0, sticks[2] = {controls_stick[0], controls_stick[1]};
+    int found[CONTROLS] = {0}, alone = 0, touch = 0, cross = 0, speed = POINTER_USUAL, sticks[2] = {controls_stick[0], controls_stick[1]};
     char line[400];
     memset(keys, -1, sizeof keys);
     memset(buttons, -1, sizeof buttons);
@@ -283,6 +298,11 @@ void controls_read(const char *text)
             alone = 1;
         if (word && !strcmp(word, "cross"))
             cross = 1;
+        if (word && !strcmp(word, "pointerSpeed") && (word = strtok(0, " \t\r\n"))) {
+            char *end;
+            long is = strtol(word, &end, 10);
+            speed = *end ? POINTER_USUAL : is < POINTER_SLOWEST ? POINTER_SLOWEST : is > POINTER_FASTEST ? POINTER_FASTEST : (int)is;
+        }
         for (int i = 0; word && i < 2; i++)
             if (!strcmp(word, stick_names[i]) && (word = strtok(0, " \t\r\n")))
                 for (int use = 0; use < STICK_USES; use++)
@@ -329,5 +349,6 @@ void controls_read(const char *text)
     memcpy(button_owner, buttons, sizeof buttons);
     memcpy(mouse_owner, mouse, sizeof mouse);
     memcpy(controls_stick, sticks, sizeof sticks);
+    controls_pointer_speed = speed;
     controls_mouse_alone = alone;
 }

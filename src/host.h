@@ -68,6 +68,7 @@ int kh_spawn_writer(const char *command);
    what the player holds, the sound it plays. */
 void kh_told(const Told *is); /* once for each frame the game sends to be drawn */
 void kh_paused(int how);      /* when the game's pause begins, changes or ends (told.h) */
+void kh_menu(int page);       /* when the game's menu opens, turns to another page or closes (told.h) */
 int kh_window_open(void);
 /* Each 256x192 times its own scale both ways (see kh_gx_scale), in BGR555; in
    0x00BBGGRR, of 32 bits, where KH_FINE (raster.h) is added to the scale. */

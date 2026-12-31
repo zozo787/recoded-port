@@ -31,6 +31,7 @@ void journal_drawn(const Drawn *is);
 void journal_picture(double now);             /* it is ready */
 void journal_told(const Told *is);
 void journal_paused(int how, double now);     /* the game's own pause: PAUSE_... in told.h */
+void journal_menu(int page, double now);      /* the game's menu: its page, or MENU_CLOSED */
 
 /* From the window's. */
 void journal_shown(double now); /* it has a new picture */
@@ -47,6 +48,7 @@ typedef struct {
     int display_wide, display_high, beat; /* beat: pictures a second at most, 0 when it is not known */
     double scale;                 /* of the display: 2 where a point has 2 x 2 pixels */
     int settings;                 /* they are open */
+    int behind;                   /* another window is in front, the settings' or an application's */
     int battery, frugal;          /* 1, or 0; battery: -1 when it is not known */
     const char *heat;             /* a word, 0 when the system has none */
     const char *sound;            /* how the output is */

@@ -152,7 +152,6 @@ static struct {
 } engines[ENGINES] = {{&gpu_system}, {&gpu_vulkan}};
 static _Atomic int wanted; /* runtime_native.h: DRAW_PROCESSOR at first */
 static double times[ENGINES + 1]; /* what each takes for a picture lately, in seconds; 0 when it has not drawn */
-static int chip_better = 1;       /* than the processor: choose_drawer */
 
 void raster_use(int engine)
 {
@@ -185,45 +184,23 @@ static void ask_for(int engine)
         pthread_detach(thread);
 }
 
-/* An old chip may be slower than the processor. Told what each frame took and
-   who drew it, says who is to draw the next one: 1 the chip. When it takes long
-   for a while, the processor tries as many, and the quicker of the two stays. */
-static int choose_drawer(int by_chip, double took)
+/* The way to the chip that is asked for: the system's own where there is no
+   Vulkan. */
+static int way(void)
 {
-    enum { TRIAL = 90 };
-    static double chip_time, own_time;
-    static int chip_count, own_count, long_for, chosen = 1, settled;
-    if (settled)
-        return chosen;
-    if (by_chip) {
-        chip_time = chip_time * chip_count + took;
-        chip_time /= ++chip_count;
-        if (chip_count < TRIAL)
-            return 1;
-        chip_count = TRIAL - 1; /* from here on, a mean of the last ones */
-        long_for = chip_time > 0.011 ? long_for + 1 : 0;
-        return chosen = long_for < 2 * TRIAL;
-    }
-    own_time += took;
-    if (++own_count < TRIAL)
-        return 0;
-    settled = 1;
-    return chosen = chip_time < own_time / TRIAL;
+    return wanted == DRAW_VULKAN && engines[VULKAN].state != CHIP_NONE ? VULKAN : SYSTEM;
 }
 
-/* The one asked for. Without Vulkan, and when it is automatic, the system's own
-   way, as long as it is quicker than the processor. */
+/* The one asked for; the processor while the chip is not ready, and when there
+   is none that can. */
 static int who_draws(void)
 {
-    int asked = wanted;
-    if (frame.scale < 2 || asked == DRAW_PROCESSOR)
+    if (frame.scale < 2 || wanted == DRAW_PROCESSOR)
         return HERE;
-    int engine = asked == DRAW_VULKAN && engines[VULKAN].state != CHIP_NONE ? VULKAN : SYSTEM;
+    int engine = way();
     if (engines[engine].state == CHIP_UNKNOWN)
         ask_for(engine);
-    if (engines[engine].state != CHIP_READY || (asked != engine + DRAW_SYSTEM && !chip_better))
-        return HERE;
-    return engine;
+    return engines[engine].state == CHIP_READY ? engine : HERE;
 }
 
 static void has_failed(int engine)
@@ -344,16 +321,14 @@ static _Atomic int drawn_by = -1; /* the last frame; SYSTEM... or HERE */
 /* This processor draws ("software rendering", for the player): why. */
 static const char *why_here(void)
 {
-    int asked = wanted, engine = asked == DRAW_VULKAN && engines[VULKAN].state != CHIP_NONE ? VULKAN : SYSTEM, state = engines[engine].state;
-    return frame.scale < 2 ? "at the DS's own resolution" : asked == DRAW_PROCESSOR ? "as chosen" : state == CHIP_NONE ? "no graphics chip that can"
-           : state != CHIP_READY ? "the graphics chip gets ready" : asked != engine + DRAW_SYSTEM && !chip_better ? "quicker here than the graphics chip"
-           : "a frame too much for the graphics chip";
+    int state = engines[way()].state;
+    return frame.scale < 2 ? "at the DS's own resolution" : wanted == DRAW_PROCESSOR ? "as chosen" : state == CHIP_NONE ? "no graphics chip that can"
+           : state != CHIP_READY ? "the graphics chip gets ready" : "a frame too much for the graphics chip";
 }
 
 int raster_say(char *text, int size)
 {
-    static const char *const asked[] = {"software rendering", "automatic", "", "Vulkan"};
-    int engine = wanted, n = snprintf(text, size, "3D engine: %s\n", engine == DRAW_SYSTEM ? gpu_system.name : asked[engine & 3]);
+    int engine = wanted, n = snprintf(text, size, "3D engine: %s\n", engine == DRAW_PROCESSOR ? "software rendering" : engines[engine - DRAW_SYSTEM].is->name);
     for (int i = 0; i <= ENGINES && n < size; i++) {
         int state = i < ENGINES ? engines[i].state : CHIP_READY;
         const char *name = i < ENGINES ? engines[i].is->name : "software rendering", *what = i < ENGINES ? engines[i].what : "";
@@ -364,6 +339,8 @@ int raster_say(char *text, int size)
     }
     if (drawn_by == HERE && n < size)
         n += snprintf(text + n, size - n, "- now: software rendering, %s\n", why_here());
+    else if (drawn_by == SYSTEM && wanted == DRAW_VULKAN && n < size)
+        n += snprintf(text + n, size - n, "- now: %s, for there is no Vulkan that can\n", gpu_system.name);
     if (aheads && n < size)
         n += snprintf(text + n, size - n, "- begun ahead: %u%%\n", (unsigned)(aheads * 100ull / by_chip_all));
     return n < size ? n : size - 1;
@@ -419,7 +396,4 @@ void raster_draw(unsigned char *ram, unsigned at)
         note_time(engine, took);
     if (engine == HERE && helpers)
         hurried = pace(hurried, took);
-    int automatic = wanted == DRAW_AUTOMATIC || (wanted == DRAW_VULKAN && engines[VULKAN].state == CHIP_NONE);
-    if (automatic && frame.scale > 1 && engines[SYSTEM].state == CHIP_READY && (engine == SYSTEM) == chip_better)
-        chip_better = choose_drawer(engine == SYSTEM, took);
 }

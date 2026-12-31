@@ -2,6 +2,18 @@
 
 Each release takes its text from here: the part under its number. One line for each paragraph: GitHub would keep the line ends.
 
+## 0.41
+
+- In 16:9, while a backdoor is looked for, the lines of code that run down both sides of the upper screen start from the edges of the picture, as in 4:3: they stood a little inside it
+- **"Sensitivity"**, for the controller's pointer on the lower screen, in the Controls tab: from 25% to 300% of its usual pace, which is in the middle of the slider and stays the choice at first. It counts at once, during the game too, and "As Delivered" puts it back. The mouse, which goes straight to its place, does not need it
+- The log says when the game's menu opens, how long it stays open and which of its pages were seen (Stat Matrix, Command Matrix, Gear Matrix, Config, saves…), and how many times it was opened in the whole game. A pause in a scene keeps its own line
+- The log says when another application comes in front of the game, and for how long
+- In the 3D Engine list, "Automatic" is gone: Metal on a Mac or Direct3D 11 on Windows, Vulkan, or Software Rendering. Who had "Automatic" now has Metal or Direct3D 11, the usual choice. The port no longer goes over to Software Rendering by itself on a computer where that is quicker: choose it there. Without a graphics chip that can, or if it fails, the 3D is still drawn, by Software Rendering; without Vulkan, by Metal or Direct3D 11
+
+If you have 0.33 or later, the launcher installs this version by itself. If it does not, GitHub may have refused its question: open it again later, or take Help > Latest Version…
+
+Known issues: those of 0.38. Keep a copy of your save.
+
 ## 0.40
 
 - **"Show the FPS" is steady when the picture is**: it could go from 59 to 61 though the screen had missed nothing, for it looked at when pictures were made and not at when they were shown. What is really lost still shows

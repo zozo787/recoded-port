@@ -235,6 +235,49 @@ static void away(void)
     T(lines_with("nothing ran for 600 s: the computer slept") == 1 && lines_with("\n") == 1 && strstr(said, "0 late; on screen") && !strstr(said, "seen late"));
 }
 
+/* The menu: when it opened, how long and at which pages; it is no pause. At the title it
+   is said, but not counted. */
+static void menus(void)
+{
+    now += 61;
+    game.mission = -1;
+    pictures(1, 0.0167, 0.002);
+    begin();
+    journal_menu(6, now);
+    pictures(120, 0.0167, 0.002);
+    journal_menu(MENU_CLOSED, now);
+    journal_menu(MENU_CLOSED, now);
+    T(lines_with("the menu opens: saves\n") == 1 && lines_with("the menu was open for 2.0 s: saves 2.0\n") == 1 && lines_with("\n") == 2);
+    T(!strstr(account(), "in the menu"));
+    game.mission = 101;
+    pictures(2, 0.0167, 0.002);
+    begin();
+    journal_menu(MENU_MAIN, now);
+    pictures(60, 0.0167, 0.002);
+    journal_menu(MENU_MAIN, now);
+    journal_menu(1, now);
+    pictures(118, 0.0167, 0.002);
+    pictures(1, 0.060, 0.002);
+    T(lines_with("the menu opens: main\n") == 1 && lines_with("\n") == 1 && !journal_away());
+    const char *said = account();
+    T(strstr(said, "hit 0 times; in the menu for 3.0 s, now at Stat Matrix\n") && strstr(said, "seen late: 60 ms") && strstr(said, ", in the menu (Stat Matrix)\n"));
+    journal_menu(MENU_MAIN, now);
+    pictures(60, 0.0167, 0.002);
+    journal_menu(100, now); /* there is none */
+    journal_menu(MENU_CLOSED, now);
+    pictures(60, 0.0167, 0.002);
+    pictures(1, 0.060, 0.002);
+    T(lines_with("the menu was open for 4.0 s: main 2.0, Stat Matrix 2.0\n") == 1 && lines_with("\n") == 2);
+    said = account();
+    T(strstr(said, "; in the menu for 1.0 s\n") && strstr(said, "seen late: 60 ms") && !strstr(said, "in the menu ("));
+    now += 61;
+    for (int i = 0; i < 20; i++) /* it flickers */
+        journal_menu(i & 1 ? MENU_CLOSED : 3, now += 0.1);
+    T(lines_with("the menu opens") == 6 && lines_with("the menu was open") == 6);
+    account();
+    T(in_all.menus == 11 && !strstr(account(), "in the menu"));
+}
+
 /* The output: its gaps, those the player heard and the others; when it stops. */
 static void sound(void)
 {
@@ -306,6 +349,44 @@ static void around(void)
     round_it.frugal = 0, round_it.battery = -1;
     look(1);
     T(lines_with("power: not known\n") == 1);
+
+    /* Another application in front: once it lasts; not the settings, nor a window that is hidden. */
+    length = 0, *written = 0;
+    round_it.behind = 1;
+    look(0.75);
+    round_it.behind = 0;
+    look(3);
+    T(!*written);
+    round_it.behind = 1;
+    look(12);
+    T(lines_with("the window has not been in front for 1 s; the game goes on\n") == 1 && lines_with("\n") == 1);
+    round_it.behind = 0;
+    look(3);
+    T(lines_with("the window is in front again, after 12 s\n") == 1 && lines_with("\n") == 2);
+    length = 0, *written = 0;
+    round_it.behind = round_it.settings = 1;
+    look(5);
+    round_it.behind = round_it.settings = 0;
+    look(3);
+    T(lines_with("the settings are") == 2 && lines_with("\n") == 2);
+    length = 0, *written = 0; /* the settings opened on the way back */
+    look(61);
+    round_it.behind = 1;
+    look(5);
+    round_it.settings = 1;
+    look(3);
+    T(lines_with("the window has not been in front for 1 s; the game goes on\n") == 1 && lines_with("the window is in front again, after 5 s\n") == 1);
+    round_it.behind = round_it.settings = 0;
+    look(3);
+    T(lines_with("in front") == 2);
+    length = 0, *written = 0;
+    journal_hidden(1, now);
+    round_it.behind = 1;
+    look(5);
+    round_it.behind = 0;
+    journal_hidden(0, now);
+    look(3);
+    T(!lines_with("in front"));
 }
 
 int main(void)
@@ -452,9 +533,10 @@ int main(void)
     away();
     sound();
     around();
+    menus();
     pictures(60, 0.0167, 0.002);
     account();
-    T(journal_say_all(text, sizeof text, now) > 0 && strstr(text, " of them in view (hidden 9, paused 17): on screen ") && strstr(text, " late, the FPS counter at 57 at least (") && strstr(text, "), below 60 for 2 s, ") && strstr(text, "pieces gone 3 times; sound gaps: 9 heard, 12 not"));
+    T(journal_say_all(text, sizeof text, now) > 0 && strstr(text, " of them in view (hidden 14, paused 17): on screen ") && strstr(text, " late, the FPS counter at 57 at least (") && strstr(text, "), below 60 for 2 s, ") && strstr(text, "pieces gone 3 times; the menu opened 11 times, 5 s; sound gaps: 9 heard, 12 not"));
 
     /* When all goes wrong, whoever holds what; and no room. */
     begin();

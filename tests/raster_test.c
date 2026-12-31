@@ -301,19 +301,27 @@ static void paces(void)
     T(!hurry);
 }
 
-/* The chip stays while it is quick; when it is not, the quicker of the two. */
+/* Who draws: the one chosen; without Vulkan the system's own way, without any
+   chip the processor. And Diagnosis says it. */
 static void drawers(void)
 {
-    int by_chip = 1;
-    int tried = 0;
-    for (int i = 0; i < 5000 && by_chip; i++) /* a long one now and then is nothing */
-        by_chip = choose_drawer(1, i % 50 ? 0.003 : 0.05);
-    T(by_chip);
-    for (int i = 0; i < 1000; i++) {
-        by_chip = choose_drawer(by_chip, by_chip ? 0.03 : 0.012);
-        tried += !by_chip;
+    static const struct { int asked, scale, system, vulkan, is; } cases[] = {
+        {DRAW_PROCESSOR, 4, CHIP_READY, CHIP_READY, HERE}, {DRAW_SYSTEM, 4, CHIP_READY, CHIP_READY, SYSTEM}, {DRAW_VULKAN, 4, CHIP_READY, CHIP_READY, VULKAN},
+        {DRAW_SYSTEM, 1, CHIP_READY, CHIP_READY, HERE},    {DRAW_SYSTEM, 2, CHIP_NONE, CHIP_READY, HERE},    {DRAW_VULKAN, 2, CHIP_READY, CHIP_NONE, SYSTEM},
+        {DRAW_VULKAN, 2, CHIP_NONE, CHIP_NONE, HERE},      {DRAW_SYSTEM, 2, CHIP_OPENING, CHIP_READY, HERE}, {DRAW_VULKAN, 2, CHIP_READY, CHIP_OPENING, HERE}};
+    static const char *const said[] = {"as chosen", 0, 0, "at the DS's own", "no graphics chip", "for there is no Vulkan", "no graphics chip", "gets ready", "gets ready"};
+    int states[] = {engines[SYSTEM].state, engines[VULKAN].state}, scale = frame.scale;
+    for (int i = 0; i < 9; i++) {
+        char text[1000];
+        raster_use(cases[i].asked);
+        frame.scale = cases[i].scale, engines[SYSTEM].state = cases[i].system, engines[VULKAN].state = cases[i].vulkan;
+        drawn_by = who_draws();
+        T(drawn_by == cases[i].is);
+        raster_say(text, sizeof text);
+        const char *now = strstr(text, "- now: ");
+        T(said[i] ? now && strstr(now, said[i]) != 0 : !now);
     }
-    T(!by_chip && tried > 700);
+    frame.scale = scale, engines[SYSTEM].state = states[0], engines[VULKAN].state = states[1], drawn_by = -1;
 }
 
 int main(void)

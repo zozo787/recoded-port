@@ -34,6 +34,12 @@ enum { CONTROLS_TOUCH = CONTROLS, TOUCH = 4096 };
 /* What each stick does, 0 the left one and 1 the right. */
 enum { STICK_DIRECTIONS, STICK_POINTER, STICK_BUTTONS, STICK_USES };
 extern int controls_stick[2];
+/* How fast that pointer goes, in hundredths of its usual pace, and where that is
+   on a slider from 0 to 100: the usual pace is in the middle. */
+enum { POINTER_SLOWEST = 25, POINTER_USUAL = 100, POINTER_FASTEST = 300 };
+extern int controls_pointer_speed;
+int controls_speed_place(void);
+void controls_speed_at(int place);
 
 /* What a controller holds: a bit for each of its real buttons and of the
    cross's directions; its sticks each way from -1 to 1, right and up. */

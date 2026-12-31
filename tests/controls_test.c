@@ -222,6 +222,41 @@ int main(int c, char **v) {
         controls_read(p);
         T(controls_button(11) == TOUCH && controls_button(20) == UP && controls_button(23) == RIGHT);
     } /* from before the cross had a choice */
+    /* how fast the pointer goes: 100 in the middle of the slider, and each place comes back */
+    controls_reset();
+    T(controls_pointer_speed == 100 && controls_speed_place() == 50);
+    int last = 0;
+    for (int i = 0; i <= 100; i++) {
+        controls_speed_at(i);
+        T(controls_pointer_speed > last && controls_speed_place() == i);
+        last = controls_pointer_speed;
+        controls_say(p, sizeof p);
+        controls_reset();
+        T(controls_pointer_speed == 100);
+        controls_read(p);
+        T(controls_pointer_speed == last);
+    }
+    T(last == 300);
+    controls_speed_at(-7);
+    T(controls_pointer_speed == 25);
+    controls_speed_at(900);
+    T(controls_pointer_speed == 300);
+    controls_reset_only(0); /* the keyboard and the mouse */
+    T(controls_pointer_speed == 300);
+    controls_reset_only(1);
+    T(controls_pointer_speed == 100);
+    {
+        static const struct { const char *is; int then; } speeds[] = {{"pointerSpeed 40", 40}, {"pointerSpeed 0", 25}, {"pointerSpeed -90", 25},
+            {"pointerSpeed 5000", 300}, {"pointerSpeed 99999999999999999999", 300}, {"pointerSpeed", 100}, {"pointerSpeed fast", 100},
+            {"pointerSpeed 80%", 100}, {"", 100}}; /* the last one: a file from before 0.41 */
+        for (int i = 0; i < 9; i++) {
+            controls_reset();
+            controls_pointer_speed = 77;
+            snprintf(p, sizeof p, "A 49\nB 6\nX 1\nY 0\nL 12\nR 13\nSTART 36\n%s\nSELECT 48\nUP 126\nDOWN 125\nLEFT 123\nRIGHT 124\n", speeds[i].is);
+            controls_read(p);
+            T(controls_pointer_speed == speeds[i].then && controls_key(49) == A && controls_key(124) == RIGHT);
+        }
+    }
     printf("%d right, %d wrong\n", ok, bad);
     return bad;
 }

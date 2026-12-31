@@ -413,6 +413,8 @@ static void submit(const Vertex *in, int n)
 
 static kh_u32 refused, unseen; /* polygons without room, frames that came too early for the display: tell() */
 
+enum { VEIL = 0x8000 }; /* a depth, of 24 bits: just behind the glass */
+
 static void place(const Vertex *in, int n)
 {
     if (kh_trace("gxv")) {
@@ -489,11 +491,14 @@ static void place(const Vertex *in, int n)
             p->ymax = s->y;
     }
     int plain = !(tex_param >> 26 & 7), counter = !plain && !(poly_attr >> 24 & 63) && p->v[0].depth < 0 && p->ymax < 60;
-    if (wide && flat && (plain || counter)) {
+    int veil = !plain && !p->wbuffer && p->v[0].depth >= 0 && p->v[0].depth < VEIL;
+    if (wide && flat && (plain || counter || veil)) {
         /* A plain rectangle of the display, as behind the commands: it goes with
            them (video.c). So do the figures of a score, at the top and in front
            of everything; those of a blow and the mark on an enemy have a number
-           of their own. What covers the whole screen covers the picture. */
+           of their own. So does the veil of code down both sides while a backdoor
+           is looked for, with its lines and squares: it alone is that near. What
+           covers the whole screen covers the picture. */
         float from = 1e9f, to = -1e9f;
         for (int i = 0; i < n; i++) {
             float x = p->v[i].x - KH_SIDE;

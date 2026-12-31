@@ -931,6 +931,7 @@ void sys_look(Around *is)
     }
     is->display_wide = (int)whole.w, is->display_high = (int)whole.h, is->scale = scale, is->beat = (int)beat;
     is->settings = settings && SEND0(Bool, settings, "isVisible");
+    is->behind = !SEND0(Bool, window, "isKeyWindow");
     is->battery = battery;
     is->frugal = understands(process, "isLowPowerModeEnabled") && SEND0(Bool, process, "isLowPowerModeEnabled");
     is->heat = understands(process, "thermalState") ? heats[SEND0(long, process, "thermalState") & 3] : 0;
@@ -1642,7 +1643,6 @@ void sys_words(void)
     entry(menu, DO_CRISP, "");
     entry(menu, DO_SMOOTH, "");
     line(menu);
-    entry(menu, DO_ENGINE + DRAW_AUTOMATIC, "");
     entry(menu, DO_ENGINE + DRAW_SYSTEM, "");
     entry(menu, DO_ENGINE + DRAW_VULKAN, "");
     entry(menu, DO_ENGINE + DRAW_PROCESSOR, "");

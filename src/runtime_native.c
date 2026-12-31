@@ -532,6 +532,7 @@ void w2c_khn_sleep_ns(struct w2c_khn *h, u64 ns)
 
 void w2c_khn_told(struct w2c_khn *h, u32 at) { journal_told((const Told *)(ram + at)); }
 void w2c_khn_paused(struct w2c_khn *h, u32 how) { journal_paused((int)how, journal_now()); }
+void w2c_khn_menu(struct w2c_khn *h, u32 page) { journal_menu((int)page, journal_now()); }
 u32 w2c_khn_window_open(struct w2c_khn *h) { return (u32)front_open(); }
 u32 w2c_khn_window_input(struct w2c_khn *h) { return front_input(); }
 u32 w2c_khn_window_scale(struct w2c_khn *h) { return (u32)front_scale(); }

@@ -25,6 +25,7 @@ KHN(wall_seconds) kh_s64 khn_wall_seconds(void);
 KHN(sleep_ns) void khn_sleep_ns(kh_u64 ns);
 KHN(told) void khn_told(const Told *is);
 KHN(paused) void khn_paused(int how);
+KHN(menu) void khn_menu(int page);
 KHN(window_open) int khn_window_open(void);
 KHN(window_picture) void khn_window_picture(const void *top, int top_scale, const void *bottom, int bottom_scale);
 KHN(window_scale) int khn_window_scale(void);
@@ -111,6 +112,7 @@ int kh_spawn_writer(const char *command) { (void)command; return -1; }
 
 void kh_told(const Told *is) { khn_told(is); } /* journal.c */
 void kh_paused(int how) { khn_paused(how); }
+void kh_menu(int page) { khn_menu(page); }
 int kh_window_open(void) { return khn_window_open(); }
 void kh_window_picture(const void *top, int top_scale, const void *bottom, int bottom_scale)
 {
