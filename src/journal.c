@@ -17,9 +17,8 @@
 #define LATE_SHOWN 0.030 /* without the display's beat, the window looks every 0.0083 */
 #define MOST_LINES 8 /* of each kind, between two calls */
 #define RIFT 900 /* the mission a rift is */
-#define START 8u /* the key */
-#define STILL 30 /* pictures without a frame of the scene: it is no longer drawn */
 #define SETTLES 1.0 /* seconds: a window that comes back, a size that is being changed */
+#define SAID_AFTER 2.0 /* seconds: a pause is said while it lasts, else once it is over */
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -151,6 +150,11 @@ static int stopped; /* said already that no picture comes */
 static Picture recent[8]; /* the last ones, one after the other */
 static unsigned recent_count;
 
+typedef struct { /* what the FPS counter said, second after second, in a mission */
+    int least, below; /* 0: it said nothing; how many times it was not at 60 */
+    char at[12];      /* the time of the least */
+} Counter;
+
 static struct {
     double from; /* when these began */
     double viewed, made_in;        /* seconds: from one picture to the next, of those that count */
@@ -176,11 +180,13 @@ static struct {
     double turned; /* the most, from one frame to the next, in degrees */
     int gone;
     int hits, least_health;
+    Counter counter;
 } since;
 static struct {
     double from, viewed, hidden, paused, longest_shown;
     int shown, shown_late, late, gone;
     unsigned gaps, other_gaps;
+    Counter counter;
 } in_all;
 static double hit_at;
 static Told last, reported; /* the last frame, and that of the last call */
@@ -188,11 +194,10 @@ static Told last, reported; /* the last frame, and that of the last call */
 /* --- Whether somebody looks on ------------------------------------------------- */
 
 static int hidden, paused;
+static int skips, pause_said;                /* of this pause: it ends with the scene, it was noted */
 static double hidden_at, paused_at, settled; /* the last one: from when pictures count again */
 static int first_picture, first_shown;       /* the next one follows a time that does not count */
 static double counted_to;
-static int still;                            /* pictures since the scene was last drawn */
-static double told_at, start_at;             /* that time, and when Start was pressed */
 
 static int is_away(double now)
 {
@@ -264,28 +269,34 @@ int journal_away(void)
     return is;
 }
 
-/* Only the player pauses the game: the scene is no longer drawn from the moment
-   Start is pressed. Without Start it is a film, a menu or another place. */
-static int look_for_pause(double now)
+/* The game says it itself (trace.c). A scene skipped is no pause in the log, though
+   the game's box has to be opened for it: what it was is known at its end. */
+void journal_paused(int how, double now)
 {
-    if (paused || ++still != STILL || last.mission < 0 || start_at < told_at - 0.5)
-        return 0;
+    pthread_mutex_lock(&lock);
+    int ends = paused && !how, said = pause_said, scene = skips;
+    double stood = now - paused_at;
     count_time(now);
-    paused = 1;
-    paused_at = now;
-    begin_again(now);
-    return 1;
-}
-
-void journal_keys(unsigned held)
-{
-    static unsigned before; /* the game's thread only */
-    if (held & ~before & START) {
-        pthread_mutex_lock(&lock);
-        start_at = journal_now();
-        pthread_mutex_unlock(&lock);
+    if (how && !paused) {
+        paused = 1;
+        paused_at = now;
+        skips = pause_said = 0;
+        begin_again(now);
+    } else if (ends) {
+        paused = 0;
+        if (!hidden)
+            begin_again(fmax(settled, now));
     }
-    before = held;
+    skips |= how == PAUSE_SKIPS;
+    pthread_mutex_unlock(&lock);
+    if (!ends || !may_say(SAY_PAUSED, now))
+        return;
+    if (said)
+        journal_note("the game goes on, after %.0f s%s", stood, scene ? "; the scene is skipped" : "");
+    else if (scene)
+        journal_note("a scene is skipped, with Start");
+    else
+        journal_note("the game was paused for %.1f s, by Start", stood);
 }
 
 void journal_spent(int what, double seconds)
@@ -371,7 +382,8 @@ void journal_picture(double now)
             p->hour = is->tm_hour, p->minute = is->tm_min, p->second = is->tm_sec + (double)(t.tv_nsec / 100000000) / 10;
     }
     first_picture = is_away(now);
-    int again = stopped, stands = look_for_pause(now);
+    int again = stopped, stands = paused && !pause_said && !skips && now - paused_at > SAID_AFTER;
+    pause_said |= stands;
     stopped = 0;
     picture_at = now;
     memset(spent, 0, sizeof spent);
@@ -460,6 +472,29 @@ void journal_shown(double now)
     }
     first_shown = is_away(now);
     shown_at = now;
+    pthread_mutex_unlock(&lock);
+}
+
+static void add_counter(Counter *to, const Counter *more)
+{
+    int below = to->below + more->below;
+    if (more->least && (!to->least || more->least < to->least))
+        *to = *more;
+    to->below = below;
+}
+
+/* Only a second that was in view from its beginning to its end: the title and the
+   first pictures of all are not the game's pace. */
+void journal_counter(int rate, double from, double to)
+{
+    Counter is = {.least = rate, .below = rate < 60};
+    time_t second = time(0);
+    const struct tm *t = localtime(&second);
+    if (t)
+        strftime(is.at, sizeof is.at, "%H:%M:%S", t);
+    pthread_mutex_lock(&lock);
+    if (!is_away(to) && from >= settled && last.frame && last.mission >= 0)
+        add_counter(&since.counter, &is);
     pthread_mutex_unlock(&lock);
 }
 
@@ -554,16 +589,6 @@ void journal_told(const Told *is)
 {
     char words[500] = "", moved[250] = "", story[250] = "", place[160];
     pthread_mutex_lock(&lock);
-    double now = picture_at, stood = now - paused_at;
-    int goes_again = paused;
-    if (paused) {
-        count_time(now);
-        paused = 0;
-        if (!hidden)
-            begin_again(settled);
-    }
-    still = 0;
-    told_at = now;
     double turned = last.frame ? turn_between(last.sight, is->sight) : 0;
     int elsewhere = is->mission != last.mission || is->entry != last.entry || is->room != last.room;
     if (elsewhere || !last.frame)
@@ -604,8 +629,6 @@ void journal_told(const Told *is)
         snprintf(moved, sizeof moved, "the player is %s", place);
     }
     pthread_mutex_unlock(&lock);
-    if (goes_again && may_say(SAY_PAUSED, now))
-        journal_note("the game goes on, after %.0f s", stood);
     if (*moved)
         write_line(moved);
     if (*story)
@@ -740,6 +763,15 @@ static int more(char *text, size_t size, const char *format, ...)
     return n < 0 ? 0 : (size_t)n < size ? n : size ? (int)size - 1 : 0;
 }
 
+static const char *say_counter(const Counter *is)
+{
+    static char text[90];
+    *text = 0;
+    if (is->least)
+        snprintf(text, sizeof text, ", the FPS counter at %d at least (%s), below 60 for %d s", is->least, is->at, is->below);
+    return text;
+}
+
 static int say(char *text, size_t size, double now)
 {
     char place[160];
@@ -752,9 +784,9 @@ static int say(char *text, size_t size, double now)
     if (!whole)
         SAY(", %.1f of them in view (hidden %.1f, paused %.1f)", viewed, since.hidden, since.paused);
     if (since.pictures || whole)
-        SAY(": %.1f pictures/s, longest %.0f ms, %d late; on screen %.1f/s, longest %.0f ms, %d late\n"
+        SAY(": %.1f pictures/s, longest %.0f ms, %d late; on screen %.1f/s, longest %.0f ms, %d late%s\n"
             "work: %.1f ms a picture, most %.1f; 3D %.1f, most %.1f; copying %.1f, most %.1f; reading %.1f, most %.1f",
-            since.pictures / made_by, since.longest * 1000, since.late, since.shown / by, since.longest_shown * 1000, since.shown_late, since.work / count * 1000,
+            since.pictures / made_by, since.longest * 1000, since.late, since.shown / by, since.longest_shown * 1000, since.shown_late, say_counter(&since.counter), since.work / count * 1000,
             since.most_work * 1000, since.all[SPENT_DRAWING] / count * 1000, since.most[SPENT_DRAWING] * 1000, since.all[SPENT_COPYING] / count * 1000,
             since.most[SPENT_COPYING] * 1000, since.all[SPENT_READING] / count * 1000, since.most[SPENT_READING] * 1000);
     SAY("\n");
@@ -797,14 +829,15 @@ static void add_up(void)
     in_all.shown += since.shown, in_all.shown_late += since.shown_late, in_all.late += since.late, in_all.gone += since.gone;
     in_all.gaps += since.gaps, in_all.other_gaps += since.other_gaps;
     most(&in_all.longest_shown, since.longest_shown);
+    add_counter(&in_all.counter, &since.counter);
 }
 
 int journal_say_all(char *text, size_t size, double now)
 {
     pthread_mutex_lock(&lock);
-    int n = in_all.from > 0 ? more(text, size, "in all: %.0f seconds, %.0f of them in view (hidden %.0f, paused %.0f): on screen %.1f/s, longest %.0f ms, %d late, %d made late; "
+    int n = in_all.from > 0 ? more(text, size, "in all: %.0f seconds, %.0f of them in view (hidden %.0f, paused %.0f): on screen %.1f/s, longest %.0f ms, %d late%s, %d made late; "
                                               "pieces gone %d times; sound gaps: %u heard, %u not", now - in_all.from, in_all.viewed, in_all.hidden, in_all.paused,
-                                   in_all.shown / (in_all.viewed > 0 ? in_all.viewed : 1), in_all.longest_shown * 1000, in_all.shown_late, in_all.late, in_all.gone, in_all.gaps,
+                                   in_all.shown / (in_all.viewed > 0 ? in_all.viewed : 1), in_all.longest_shown * 1000, in_all.shown_late, say_counter(&in_all.counter), in_all.late, in_all.gone, in_all.gaps,
                                    in_all.other_gaps) : 0;
     pthread_mutex_unlock(&lock);
     return n;

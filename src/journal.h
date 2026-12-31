@@ -30,10 +30,11 @@ typedef struct {              /* what its 3D was, when the chip drew it */
 void journal_drawn(const Drawn *is);
 void journal_picture(double now);             /* it is ready */
 void journal_told(const Told *is);
-void journal_keys(unsigned held);             /* what the game sees held: bits of FRONT_PEN's */
+void journal_paused(int how, double now);     /* the game's own pause: PAUSE_... in told.h */
 
 /* From the window's. */
 void journal_shown(double now); /* it has a new picture */
+void journal_counter(int rate, double from, double to); /* what the FPS counter says of that second */
 void journal_watch(double now); /* often: notes when no picture comes */
 int journal_say(char *text, size_t size, double now); /* what went on since the last time; gives the length */
 void journal_last_words(void);  /* when all goes wrong: the same, in the file, whoever holds what */

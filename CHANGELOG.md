@@ -2,6 +2,15 @@
 
 Each release takes its text from here: the part under its number. One line for each paragraph: GitHub would keep the line ends.
 
+## 0.40
+
+- **"Show the FPS" is steady when the picture is**: it could go from 59 to 61 though the screen had missed nothing, for it looked at when pictures were made and not at when they were shown. What is really lost still shows
+- The log no longer takes a scene skipped with Start for a pause, and gives the lowest value of the FPS counter, when that was and for how long it was below 60, every ten seconds and for the whole game
+
+If you have 0.33 or later, the launcher installs this version by itself. If it does not, GitHub may have refused its question: open it again later, or take Help > Latest Version…
+
+Known issues: those of 0.38. Keep a copy of your save.
+
 ## 0.39
 
 - **"Check for Updates"**, in the launcher under the View tab: it looks for a new version at once, as often as you like, and always says what came of it. It works with Automatic Updates unticked too, and then only tells you that a version is out

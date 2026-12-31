@@ -23,4 +23,8 @@ typedef struct {
     int rift;                  /* how the last one went, once out of it: 1 to its end */
 } Told;
 
+/* The game's pause, which stops all but its own box. Start opens it, except where
+   it opens the menu of the field; in a scene it is also the way to skip it. */
+enum { PAUSE_NONE, PAUSE_ON, PAUSE_SKIPS }; /* the last: the scene was chosen to be skipped */
+
 #endif

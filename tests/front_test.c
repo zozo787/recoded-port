@@ -1,7 +1,20 @@
 /* The game's clock and the display's (front_beat in ../src/front.c): where they
    can go together, each refresh of the display has its new picture, though some
-   take long to draw. The time is simulated. */
+   take long to draw; and what the FPS counter says of it. The time is simulated. */
+#include <pthread.h>
+#include <time.h>
+
+static double clock_now;
+static int simulated_clock(clockid_t which, struct timespec *t)
+{
+    (void)which;
+    t->tv_sec = (time_t)clock_now;
+    t->tv_nsec = (long)((clock_now - (double)t->tv_sec) * 1e9);
+    return 0;
+}
+#define clock_gettime simulated_clock
 #include "../src/front.c"
+#undef clock_gettime
 #include "check.h"
 
 /* Seconds, a thousandth at most. */
@@ -21,6 +34,8 @@ static struct {
 static int doubled, missed;
 static double longest_wait; /* of a picture, before it is shown */
 static double pace; /* the mean one of the game's clock */
+static int stills;                 /* one picture in so many whose 3D has not moved, 0: none */
+static int least_count, most_count; /* what the counter said, once these have lasted two seconds */
 
 /* So many seconds with a display of this many refreshes a second. Every other
    picture takes `more` to draw, which begins once the one before is drawn;
@@ -32,8 +47,10 @@ static void play(double seconds, double refreshes, double work, double more, int
     if (refreshes != game.refreshes)
         game.refreshes = refreshes, game.next_beat = game.now;
     doubled = missed = 0, longest_wait = 0;
+    least_count = 1000, most_count = 0;
     while (game.now < end) {
         game.now += step;
+        clock_now = game.now;
         unsigned long long clock = front_clock((unsigned long long)(game.now * 1e9));
         T(clock >= before);
         before = clock;
@@ -46,6 +63,7 @@ static void play(double seconds, double refreshes, double work, double more, int
         if (game.ready && game.now >= game.ready) {
             game.ready = 0;
             store[filled].at = game.now;
+            store[filled].still = stills && game.pictures % stills == 0;
             missed += fresh > (beat_long > 0);
             put_picture(game.now);
         }
@@ -53,7 +71,12 @@ static void play(double seconds, double refreshes, double work, double more, int
             game.next_beat += 1 / refreshes;
             at = a_little();
             if (!heard || front_beat(game.now, 1 / refreshes)) {
-                int is = take_picture();
+                unsigned *picture[2], *last[2];
+                int scales[2], widths[2], is = front_take(picture, last, scales, widths), count = front_shown();
+                if (game.now > begun + 2.1) {
+                    least_count = count < least_count ? count : least_count;
+                    most_count = count > most_count ? count : most_count;
+                }
                 doubled += !is;
                 double waited = game.now - store[taken_now].at;
                 longest_wait = is && waited > longest_wait ? waited : longest_wait;
@@ -61,6 +84,49 @@ static void play(double seconds, double refreshes, double work, double more, int
         }
     }
     pace = (double)(before - clock_begun) / 1e9 / (game.now - begun);
+}
+
+/* The counter: steady where the screen is, however unevenly the pictures are
+   made; and what the player really sees less of is not hidden. */
+static void counter(void)
+{
+    static const double displays[] = {60, 59.94, 60.3, 120, 180, 240, 75, 100, 144, 165}; /* the last four on their own: what takes longer is missed there */
+    for (unsigned i = 0; i < sizeof displays / sizeof *displays; i++) {
+        play(8, displays[i], 0.006, 0, 1);
+        play(60, displays[i], 0.003, i < 6 ? 0.011 : 0.002, 1); /* every other one takes much longer */
+        printf("a display of %.2f, pictures made unevenly: %d twice, %d missed, the counter from %d to %d\n", displays[i], doubled, missed, least_count, most_count);
+        T((missed ? least_count >= 58 : least_count == 60) && most_count == 60);
+    }
+    front_no_beat();
+    play(20, 60, 0.006, 0, 0); /* the display is not heard */
+    printf("not heard: %d missed, the counter from %d to %d\n", missed, least_count, most_count);
+    play(8, 60, 0.006, 0, 1);
+    stills = 2; /* the game's own 30, nothing between */
+    play(10, 60, 0.003, 0.011, 1);
+    printf("30: %d to %d\n", least_count, most_count);
+    T(least_count == 30 && most_count == 30);
+    stills = 4; /* one in two of those between cannot be made */
+    play(10, 60, 0.003, 0.011, 1);
+    printf("45: %d to %d\n", least_count, most_count);
+    T(least_count == 45 && most_count == 45);
+    stills = 60; /* one in a second */
+    play(10, 60, 0.003, 0.011, 1);
+    T(least_count == 59 && most_count == 59);
+    stills = 0;
+    play(10, 60, 0.0222, 0, 1); /* too much for the chip */
+    printf("22 ms a picture: the counter from %d to %d\n", least_count, most_count);
+    T(least_count >= 43 && most_count <= 45);
+    play(8, 60, 0.006, 0, 1);
+    play(0.02, 60, 0.110, 0, 1); /* one that takes six beats */
+    play(3, 60, 0.006, 0, 1);
+    int before = front_shown();
+    T(before == 60);
+    /* The window was not seen, or the computer slept: the next second is not known. */
+    game.now += 20, game.next_beat = game.now, game.last_picture = (double)front_clock((unsigned long long)(game.now * 1e9)) / 1e9;
+    play(0.5, 60, 0.006, 0, 1);
+    T(front_shown() == 0);
+    play(2.5, 60, 0.006, 0, 1);
+    T(front_shown() == 60);
 }
 
 int main(void)
@@ -109,6 +175,7 @@ int main(void)
     T(doubled <= 6 && missed <= 6);
     play(1, 60, 0.008, 0.003, 1);
     T(doubled + missed == 0 && longest_wait < calm + 0.004);
+    counter();
     /* No common beat: the DS's own pace. So too when the display is not heard. */
     play(5, 75, 0.002, 0, 1);
     play(20, 75, 0.002, 0, 1);

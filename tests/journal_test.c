@@ -96,26 +96,20 @@ static const char *account(void)
     return text;
 }
 
-/* Start, as the game sees it; the test's clock is not the computer's. */
-static void press_start(void)
-{
-    journal_keys(8);
-    start_at = now;
-    journal_keys(0);
-}
-
 /* Paused, or hidden: counted apart; the picture that comes after is not late. */
 static void away(void)
 {
     begin();
     pictures(120, 0.0167, 0.002);
-    press_start();
+    journal_paused(PAUSE_ON, now);
     frozen = 1;
-    pictures(150, 0.0167, 0.002);
+    pictures(100, 0.0167, 0.002);
+    T(!*written && journal_away()); /* it may be to skip a scene */
+    pictures(50, 0.0167, 0.002);
     T(lines_with("the game is paused, by Start\n") == 1 && lines_with("\n") == 1 && journal_away());
     pictures(5, 0.050, 0.030);
     const char *said = account();
-    T(strstr(said, "5 seconds, 2.5 of them in view (hidden 0.0, paused 2.3): 59.9 pictures/s") && strstr(said, "longest 17 ms, 0 late; on screen") && !strstr(said, "seen late"));
+    T(strstr(said, "5 seconds, 2.0 of them in view (hidden 0.0, paused 2.8): 59.9 pictures/s") && strstr(said, "longest 17 ms, 0 late; on screen") && !strstr(said, "seen late"));
     T(strstr(said, "out of view: ") && strstr(said, " of work each, most 35.0\n") && strstr(said, "; health 54 of 60, least 54, hit 0 times"));
     pictures(300, 0.0167, 0.002);
     said = account();
@@ -124,9 +118,9 @@ static void away(void)
     now += 0.4; /* the first one after takes long */
     frozen = 0;
     length = 0, *written = 0;
+    journal_paused(PAUSE_NONE, now);
     pictures(1, 0.0167, 0.002);
     T(lines_with("the game goes on, after 8 s\n") == 1 && !journal_away());
-    pictures(1, 0.060, 0.002);
     pictures(60, 0.0167, 0.002);
     said = account();
     T(strstr(said, ", 0 late; on screen") && !strstr(said, "seen late") && lines_with("\n") == 1);
@@ -135,7 +129,30 @@ static void away(void)
     said = account();
     T(strstr(said, "seen late: 60 ms") && !strstr(said, "in view (") && !strstr(said, "out of view"));
 
-    /* Without Start, or in no mission, it is no pause; what is late is late. */
+    /* A short one is said once, at its end; a scene skipped is no pause, however long
+       its box was open; the menu of the field and a film, where the game says nothing,
+       are none: what is late there is late. */
+    now += 61;
+    pictures(1, 0.0167, 0.002);
+    begin();
+    journal_paused(PAUSE_NONE, now);
+    journal_paused(PAUSE_ON, now);
+    pictures(48, 0.0167, 0.002);
+    journal_paused(PAUSE_NONE, now);
+    T(lines_with("the game was paused for 0.8 s, by Start\n") == 1 && lines_with("\n") == 1 && !journal_away());
+    length = 0, *written = 0;
+    journal_paused(PAUSE_ON, now);
+    pictures(40, 0.0167, 0.002);
+    journal_paused(PAUSE_SKIPS, now);
+    pictures(200, 0.0167, 0.002);
+    journal_paused(PAUSE_NONE, now);
+    T(lines_with("a scene is skipped, with Start\n") == 1 && lines_with("\n") == 1 && !lines_with("paused"));
+    length = 0, *written = 0;
+    journal_paused(PAUSE_ON, now);
+    pictures(200, 0.0167, 0.002);
+    journal_paused(PAUSE_SKIPS, now);
+    journal_paused(PAUSE_NONE, now);
+    T(lines_with("the game is paused, by Start\n") == 1 && lines_with("the game goes on, after 3 s; the scene is skipped\n") == 1 && lines_with("\n") == 2);
     begin();
     frozen = 1;
     pictures(100, 0.0167, 0.002);
@@ -143,15 +160,29 @@ static void away(void)
     T(!journal_away() && !*written && strstr(account(), "seen late: 60 ms"));
     frozen = 0;
     pictures(4, 0.0167, 0.002);
+
+    /* The FPS counter: its lowest, of the seconds in view from end to end. */
+    begin();
+    journal_counter(60, now - 1, now);
+    journal_counter(57, now - 1, now);
+    journal_counter(59, now - 1, now);
+    journal_paused(PAUSE_ON, now);
+    pictures(60, 0.0167, 0.002);
+    journal_counter(30, now - 1, now);
+    journal_paused(PAUSE_NONE, now);
+    pictures(30, 0.0167, 0.002);
+    journal_counter(31, now - 1, now);
+    pictures(60, 0.0167, 0.002);
+    said = account();
+    T(strstr(said, " late, the FPS counter at 57 at least (") && strstr(said, "), below 60 for 2 s\nwork: "));
+    pictures(60, 0.0167, 0.002);
+    T(!strstr(account(), "FPS counter"));
     game.mission = -1;
-    pictures(4, 0.0167, 0.002);
-    press_start();
-    frozen = 1;
-    pictures(100, 0.0167, 0.002);
-    T(!journal_away() && !lines_with("paused"));
-    frozen = 0;
+    pictures(2, 0.0167, 0.002);
+    journal_counter(3, now - 1, now); /* at the title */
+    T(!strstr(account(), "FPS counter"));
     game.mission = 101;
-    pictures(4, 0.0167, 0.002);
+    pictures(2, 0.0167, 0.002);
 
     /* The window goes and comes back: the time it takes is not the game's. */
     begin();
@@ -423,7 +454,7 @@ int main(void)
     around();
     pictures(60, 0.0167, 0.002);
     account();
-    T(journal_say_all(text, sizeof text, now) > 0 && strstr(text, " of them in view (hidden 9, paused 8): on screen ") && strstr(text, "pieces gone 3 times; sound gaps: 9 heard, 12 not"));
+    T(journal_say_all(text, sizeof text, now) > 0 && strstr(text, " of them in view (hidden 9, paused 17): on screen ") && strstr(text, " late, the FPS counter at 57 at least (") && strstr(text, "), below 60 for 2 s, ") && strstr(text, "pieces gone 3 times; sound gaps: 9 heard, 12 not"));
 
     /* When all goes wrong, whoever holds what; and no room. */
     begin();

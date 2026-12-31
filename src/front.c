@@ -166,12 +166,24 @@ int front_rate(void)
 
 /* What the player sees, unlike front_rate: a picture whose 3D has not moved is no
    new one, nor is one the window had no time for. Where nothing moves at all, or
-   without 3D, every picture counts. */
+   without 3D, every picture counts. The time is that of the window, from one
+   picture it took to another: when they were made changes with the work they took,
+   and nobody sees it. */
 static _Atomic int shown_rate;
 
 int front_shown(void)
 {
     return shown_rate;
+}
+
+/* How far from its moment a picture may be taken: nothing where the game follows
+   the display, else a refresh, which a picture then waits for more or less. */
+static double least_step(void)
+{
+    pthread_mutex_lock(&beat_lock);
+    double step = beat_long > 0 ? 0 : beat_display > 0 ? beat_display : 0.0084; /* not heard: as often as the window looks */
+    pthread_mutex_unlock(&beat_lock);
+    return step;
 }
 
 static void count_shown(int still, double now)
@@ -181,9 +193,13 @@ static void count_shown(int still, double now)
     double took = now - since;
     all++;
     moved += !still;
-    if (took < 1)
+    if (fabs(took - all * DS_PICTURE) < least_step())
+        took = all * DS_PICTURE;
+    if (took < 1 - DS_PICTURE / 2) /* halfway between two pictures: the same number each time */
         return;
     shown_rate = took < 3 ? (int)((moved ? moved : all) / took + 0.5) : 0; /* longer: the first one, or the computer was asleep */
+    if (shown_rate)
+        journal_counter(shown_rate, since, now);
     since = now;
     all = moved = 0;
 }
@@ -291,8 +307,11 @@ int front_take(unsigned *now[2], unsigned *before[2], int scales[2], int widths[
     pthread_mutex_lock(&lock);
     int is = take_picture();
     pthread_mutex_unlock(&lock);
-    if (is)
-        journal_shown(seconds_now()), count_shown(store[taken_now].still, store[taken_now].at);
+    if (is) {
+        double at = seconds_now();
+        journal_shown(at);
+        count_shown(store[taken_now].still, at);
+    }
     for (int s = 0; s < 2; s++) {
         now[s] = store[taken_now].colors[s];
         before[s] = store[taken_before].colors[s];
@@ -375,7 +394,6 @@ unsigned front_input(void)
     }
     bits |= (unsigned)pen_x << 16 | (unsigned)pen_y << 24;
     pthread_mutex_unlock(&lock);
-    journal_keys(bits & 0xFFF);
     return bits;
 }
 

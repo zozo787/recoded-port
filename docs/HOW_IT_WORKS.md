@@ -58,13 +58,13 @@ opens the system's frameworks when it starts.
 | `mac/gpu_metal.c`, `windows/gpu_direct3d.c` | That chip, by the system's own way: Metal or Direct3D 11. |
 | `gpu_vulkan.c`, `vulkan_part.h` | That chip, by Vulkan, on both. On a Mac this is [MoltenVK](https://github.com/KhronosGroup/MoltenVK), which the build downloads and puts in the application. |
 | `raster_hlsl.h`, `vulkan_program.h` | What goes round `raster_shader.h` for Direct3D and Vulkan, and the program compiled for Vulkan. After a change in the first or in `raster_shader.h`: `python3 tools/shader_spirv.py`, or a test says that it is missing. |
-| `front.c` | Pictures, keys and sound between the game's thread and the window's; how many pictures a second were really shown, for "Show the FPS". The window tells it when the display begins a refresh: where that is 60 a second or a multiple, the game's clock follows the display's (0.3 % faster than the DS's 59.83), so that each refresh has its new picture, and two may wait their turn when one took long; elsewhere each goes its own way. |
+| `front.c` | Pictures, keys and sound between the game's thread and the window's; how many pictures a second were really shown, by the time the window took them, for "Show the FPS". The window tells it when the display begins a refresh: where that is 60 a second or a multiple, the game's clock follows the display's (0.3 % faster than the DS's 59.83), so that each refresh has its new picture, and two may wait their turn when one took long; elsewhere each goes its own way. |
 | `main_headless.c` | No window: scripts and screenshots, as the 32-bit build. `KH_WINDOW=1` adds the work a window asks for, to time it. |
 | `controls.c` | Which key of the keyboard, of the mouse and of a controller is which of the console's, and the lines of the settings that keep the choice. |
 | `words.c` | What the application says, in the cartridge's five languages. A text is `say("…")` in English everywhere else; a new one needs its line here. |
 | `picture.c` | Where the two screens go, how they are enlarged, the controller's pointer, the choices about picture and sound. |
 | `files.c`, `files.h` | The player's files: whether the ROM is the cartridge as it was sold (read whole on a thread of its own), which file is a save of the game and whether the game can read all of it (its own SHA-1, on each of its two games' two copies), and a save written so that the old one stays if it fails. |
-| `journal.c`, `journal.h`, `told.h` | The journal: what went on, counted and written in `Recoded.log`. The game's side tells of each frame it sends (`told.h`). |
+| `journal.c`, `journal.h`, `told.h` | The journal: what went on, counted and written in `Recoded.log`. The game's side tells of each frame it sends, and of its own pause (`told.h`, `trace.c`). |
 | `saved_game.c`, `saved_game.h` | What a save holds, for the launcher: place, level, time, munny, difficulty. The names of places and what the chips give are read in the player's ROM (`db/&.p2`, `db/db.p2`, `ui/smx_map.z`), as the game does. |
 | `settings.c`, `settings.h` | The player's choices, in one file with a part for each kind; it takes those of the files each kind had until 0.36. |
 | `update.c`, `update.h` | A new version: the two ways to ask GitHub for the last release and what it answers, the package's SHA-256, and the reading of a zip. Each system's `update_*.c` fetches the package and puts it in the application's place. |
@@ -132,30 +132,29 @@ nothing is installed from it: the player is given the page. The game follows
 the system's time zone; a pause of more than half a second (the computer asleep)
 is not caught up with. Help > Diagnosis shows how things are now, for reports.
 
-The journal, `Recoded.log`, is what to join to a report. Each start begins with
-the date, the version, the computer and its system, and the settings (not where
-the ROM is). While the game runs, every ten seconds (every minute while it is paused
-or its window hidden) say: pictures made and shown
-a second, the longest time between two and how many came late; what each took (the
-3D, copying, reading the ROM); for the 3D by the graphics chip, what the processor
-prepared, how long the chip was waited for, its own work (Metal and Direct3D say
-it), the textures made again and the length of the tiles' lists; the polygons of
-the scene and those without room; the moments made between two frames; the display,
-the sound, the window, the heat or the power, the memory; the mission, the room,
-the player's place, where the camera looks, how far the story of the world is, the
-number of the objective on the lower screen and the player's health. Under it are
-the pictures that came late on the screen, those one soon after the other in one
-line, the eight worst lines at most, each with its time, what took long and
-whether the player had just been hit; a picture that those ready in advance made up
-for is only counted. At once, with the time: pieces of the scene that go and come
-back within twenty frames; no picture for two seconds; a new place, a step of the
-story, a rift left and whether it was to its end; the settings that change; a
-controller, a version, what GitHub answered about it; the save written; what changes
-round the game (a pause, the window, full screen, the display, the power, the heat, the
-sound output, the settings open, the computer asleep), five times a minute at most for
-each; and where the program was if it stops by an error. The last lines of a start that
-ended well are the whole game in one ("in all") and "the end". Past 3 MB the file
-becomes `Recoded-before.log` and another begins.
+The journal, `Recoded.log`, is what to join to a report. Each start begins with the
+date, the version, the computer and its system, and the settings (not where the ROM is).
+While the game runs, every ten seconds (every minute while it is paused or its window
+hidden) say: pictures made and shown a second, the longest time between two, how many
+came late and the lowest value of the FPS counter; what each took (the 3D, copying,
+reading the ROM); for the 3D by the graphics chip, what the processor prepared, how long
+the chip was waited for, its own work (Metal and Direct3D say it), the textures made
+again and the length of the tiles' lists; the polygons of the scene and those without
+room; the moments made between two frames; the display, the sound, the window, the heat
+or the power, the memory; the mission, the room, the player's place, where the camera
+looks, how far the story of the world is, the number of the objective on the lower
+screen and the player's health. Under it are the pictures that came late on the screen,
+those one soon after the other in one line, the eight worst lines at most, each with its
+time, what took long and whether the player had just been hit; a picture that those
+ready in advance made up for is only counted. At once, with the time: pieces of the
+scene that go and come back within twenty frames; no picture for two seconds; a new
+place, a step of the story, a rift left and whether it was to its end; the settings that
+change; a controller, a version, what GitHub answered about it; the save written; what
+changes round the game (a pause, a scene skipped, the window, full screen, the display,
+the power, the heat, the sound output, the settings open, the computer asleep), five
+times a minute at most for each; and where the program was if it stops by an error. The
+last lines of a start that ended well are the whole game in one ("in all") and "the
+end". Past 3 MB the file becomes `Recoded-before.log` and another begins.
 
 The player's own folder bears their name: `journal_clean` writes `~` for it, in what
 is noted and, at the start, in what the versions before had left in the file. Lines

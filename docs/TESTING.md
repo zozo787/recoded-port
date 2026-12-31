@@ -105,8 +105,8 @@ They need no ROM. Every build runs them first, and stops when one fails;
 | `vulkan_test.c` | The same by Vulkan: on a Mac by MoltenVK, elsewhere if the computer has it; skipped otherwise. On Ubuntu, `mesa-vulkan-drivers` is enough. The build shows which chip has drawn. |
 | `shader_spirv.py --check` (in `tools`) | The program compiled for Vulkan is that of `raster_shader.h` as it is now. |
 | `between_test.c` | The pictures drawn between two of the game's at 60 FPS: the camera is where the game would have put it, however fast it turns; blocks that spin, and how far blocks are drawn. |
-| `front_test.c` | The game's clock and the display's: with displays of 60 to 240 refreshes a second, no picture shown twice nor missed, though some take longer to draw. The time is simulated. |
-| `journal_test.c` | What the journal notes of a made-up game: late pictures, pieces that go and come back, the story, a game that stops, is paused or hidden, what changes round it; nothing of an ordinary one, and never the player's folder. |
+| `front_test.c` | The game's clock and the display's: with displays of 60 to 240 refreshes a second, no picture shown twice nor missed, though some take longer to draw; and the FPS counter, steady then, lower when something is lost. The time is simulated. |
+| `journal_test.c` | What the journal notes of a made-up game: late pictures, pieces that go and come back, the story, a game that stops, is paused or hidden, a scene skipped, what changes round it; nothing of an ordinary one, and never the player's folder. |
 | `settings_test.c` | The settings' file: each part comes back whatever the others are, the files of 0.36 are taken once and removed only when the new one is written, and any file can be read. |
 | `console_test.c` | Decompression, checksums, division, roots, sorting and copies, against known results. |
 | `pads_test.c` | Every controller of `pads.txt`, the guess for the others, Sony's and Nintendo's reports. |
@@ -130,9 +130,14 @@ What `Recoded.log` holds is in [How the port works](HOW_IT_WORKS.md#the-applicat
 - "N of them in view": no picture is late while the window is hidden or the game paused, nor in the second after the
   window comes back. The first line and "seen late" are of the time in view alone; "out of view" says how fast the game
   ran meanwhile and what its pictures took. To compare two logs, take their "in all" lines, at the end of each game.
-- "Paused" is the game's own pause: Start was pressed and the scene is no longer drawn. Only the player pauses the
-  game: it goes on behind a hidden window and while the settings are open. The menu of the field, where Sora is
-  drawn, is no pause: the player is then in room -1.
+- "Paused" is the game's own pause, the box that Start opens, as the game itself says it is open. Only the player
+  pauses the game: it goes on behind a hidden window and while the settings are open. One of less than two seconds has
+  a single line, at its end. A scene skipped has a line of its own: the box was open for that, and its time counts as
+  paused. The menu of the field is no pause: the player is then in room -1.
+- "The FPS counter at N at least" is the lowest value of "Show the FPS", shown or not, over the seconds in view from end
+  to end and in a mission, then when that was and how many seconds were below 60. It counts what moves: a moment
+  between two frames that could not be made is one less, though no picture was late; a change of room gives
+  much less for a second. Where "60 FPS" is off, 30 is the full pace.
 - "Hidden" on a Mac: reduced, wholly covered, on another desktop, or the display is dark. On Windows: the same, but a
   window that others cover is not known to be hidden.
 - The power: "the computer saves it" is Low Power Mode on a Mac, the battery saver on Windows, and explains a game that

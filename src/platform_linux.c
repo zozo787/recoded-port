@@ -86,6 +86,7 @@ void kh_fatal(const char *fmt, ...)
 
 /* No window (common has one). */
 void kh_told(const Told *is) { (void)is; }
+void kh_paused(int how) { (void)how; }
 int kh_raster_ahead(const Raster *frame) { (void)frame; return 0; } /* no graphics chip here */
 int kh_window_open(void) { return 0; }
 void kh_window_picture(const void *top, int top_scale, const void *bottom, int bottom_scale)

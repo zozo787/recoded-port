@@ -59,9 +59,10 @@ Besides those of [CONTRIBUTING](../CONTRIBUTING.md#rules):
 
 Tried for real, by playing:
 
-- **Mac**: yes, version after version up to 0.38, on an Apple M3 with Metal, at 60 FPS and × 4, automatic update
-  included. 0.38 went through the first boss without a fall in FPS or a jump, in a window; still to be played with
-  it: full screen, the fights in the rifts, a long walk on the island. What 0.39 brings is not tried there yet.
+- **Mac**: yes, version after version up to 0.39, on an Apple M3 with Metal, at 60 FPS and × 4, automatic update
+  and "Check for Updates" included. 0.38 went through the first boss without a fall in FPS or a jump, in a window;
+  0.39 through about 12 minutes of Traverse Town in full screen, fluid. Still to be played since 0.38: the fights in
+  the rifts, a long walk on the island. What 0.40 brings is not tried there yet.
 - **Windows**: started and played up to 0.27 on a PC. Since then, still to be tried on one: Direct3D 11 and
   Vulkan with a real graphics card, and the automatic update.
 
@@ -75,9 +76,11 @@ Being worked on:
 - blocks of the scenery that come a little late: one cause corrected in 0.38 (the game's own distance for some
   blocks); whether it is the one the players see is not known;
 - GitHub's API refusing the launcher (403), seen in a player's log: 0.39 asks the release's page then, and notes
-  why it refuses. The limit of requests an hour is likely, not proven;
+  why it refuses. The limit of requests an hour is likely, not proven: it has not come back since, with 56 to 59
+  requests left of 60;
 - pictures that jump after late ones: corrected in 0.38 with a simulated display; three late in four minutes of
-  the boss on the Mac, where 0.37 had 149 in five, but full screen then.
+  the boss on the Mac, where 0.37 had 149 in five, but full screen then; with 0.39 in full screen, two late
+  in play in 12 minutes, elsewhere.
 
 ## Declined for now: do not propose again unasked
 

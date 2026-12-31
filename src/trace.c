@@ -248,6 +248,24 @@ void kh_trace_place(Told *is)
     kh_memcpy(is->place, field, sizeof field);
 }
 
+/* The game's own pause, for the journal: the main loop asks each time whether it is
+   on, before all the rest, and runs nothing else meanwhile. */
+typedef struct {
+    kh_u8 to_choice[0xB4];
+    int skips; /* the scene: chosen in the box; 0 again once it closes */
+} PauseBox;
+extern PauseBox *gPanelState;
+extern int kh_game_UpdatePanelActivation(void);
+
+int UpdatePanelActivation(void)
+{
+    static int told = -1;
+    int is = kh_game_UpdatePanelActivation(), how = !is ? PAUSE_NONE : gPanelState->skips ? PAUSE_SKIPS : PAUSE_ON;
+    if (how != told)
+        kh_paused(told = how);
+    return is;
+}
+
 /* KH_TRACE=pos: the player's place (units, thousandths), every tenth frame
    it changes. */
 void kh_trace_frame(kh_u32 frame)
